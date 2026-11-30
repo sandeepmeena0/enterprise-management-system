@@ -49,20 +49,23 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
 
   const canGrantAccess = canUserGrantPermissions(currentUser);
 
-  // Smart calculation of next available employee code
+  // Smart calculation of next available employee code (ignores outlier test codes >= 900 like EMP-999)
   const getNextAvailableCode = () => {
-    const existingCodes = (employees || []).map(e => e.employeeCode || e.employeeId || '');
-    let maxNum = 0;
+    const existingCodes = (employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim()).filter(Boolean);
+    const nums = [];
     existingCodes.forEach(code => {
-      const match = String(code).match(/\d+/g);
+      const match = code.match(/\d+/g);
       if (match) {
         const num = parseInt(match[match.length - 1], 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
+        if (!isNaN(num)) nums.push(num);
       }
     });
+    const normalNums = nums.filter(n => n < 900);
+    const pool = normalNums.length > 0 ? normalNums : nums;
+    const maxNum = pool.length > 0 ? Math.max(...pool) : 0;
     const candidate = maxNum > 0 ? maxNum + 1 : (employees?.length || 0) + 1;
     let nextCode = `EMP-${String(candidate).padStart(3, '0')}`;
-    
+
     // Ensure uniqueness
     let counter = candidate;
     while (existingCodes.some(c => c.toLowerCase() === nextCode.toLowerCase())) {
@@ -209,14 +212,19 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (isOpen) {
       const code = getNextAvailableCode();
+      const existingCodes = new Set((employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim().toLowerCase()).filter(Boolean));
       const currentSettings = getCompanySettings();
       const currentDefaultShift = `${currentSettings.shiftStartTime || '10:00 AM'} - ${currentSettings.shiftEndTime || '07:00 PM'}`;
-      setFormData(prev => ({
-        ...prev,
-        employeeCode: prev.employeeCode || code,
-        password: prev.password || generateRandomPassword(),
-        shiftTiming: prev.shiftTiming || currentDefaultShift
-      }));
+      setFormData(prev => {
+        const prevCode = String(prev.employeeCode || '').trim();
+        const shouldRegenerate = !prevCode || existingCodes.has(prevCode.toLowerCase());
+        return {
+          ...prev,
+          employeeCode: shouldRegenerate ? code : prev.employeeCode,
+          password: prev.password || generateRandomPassword(),
+          shiftTiming: prev.shiftTiming || currentDefaultShift
+        };
+      });
     }
   }, [isOpen, employees]);
 

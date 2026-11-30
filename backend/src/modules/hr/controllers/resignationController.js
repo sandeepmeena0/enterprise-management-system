@@ -20,6 +20,29 @@ exports.getResignations = async (req, res) => {
       if (selfOr.length > 0) filter = { $or: selfOr };
     }
     const list = await Resignation.find(filter).sort({ createdAt: -1 }).lean();
+    const todayStr = getIstDateString();
+
+    // Auto-relieve approved resignations whose last working day has already passed
+    const expiredApproved = list.filter(r => r.status === 'approved' && !r.isRelieved && r.approvedLastWorkingDay && r.approvedLastWorkingDay < todayStr);
+    if (expiredApproved.length > 0) {
+      await Promise.all(expiredApproved.map(async (r) => {
+        try {
+          await Resignation.updateOne({ _id: r._id }, { $set: { isRelieved: true, relievedDate: r.approvedLastWorkingDay } });
+          const empOr = [];
+          if (r.employeeId && mongoose.Types.ObjectId.isValid(r.employeeId)) empOr.push({ _id: r.employeeId });
+          if (r.employeeCode) empOr.push({ employeeCode: String(r.employeeCode).toUpperCase() });
+          if (empOr.length > 0) {
+            await Employee.findOneAndUpdate(
+              { $or: empOr },
+              { $set: { status: 'resigned', relievedDate: r.approvedLastWorkingDay, 'resignation.isRelieved': true } }
+            );
+          }
+          r.isRelieved = true;
+          r.relievedDate = r.approvedLastWorkingDay;
+        } catch (_) {}
+      }));
+    }
+
     res.json({
       success: true,
       data: list
@@ -102,10 +125,18 @@ exports.reviewResignation = async (req, res) => {
     resignation.reviewedByName = reviewedByName || resignation.reviewedByName;
     resignation.approvedLastWorkingDay = approvedLastWorkingDay || resignation.proposedLastWorkingDay;
 
-    if (isRelieved || status === 'approved') {
-      resignation.isRelieved = !!isRelieved;
-      if (isRelieved) {
-        resignation.relievedDate = getIstDateString();
+    const todayStr = getIstDateString();
+    const effectiveRelieved = Boolean(
+      isRelieved ||
+      (status === 'approved' && resignation.approvedLastWorkingDay && resignation.approvedLastWorkingDay < todayStr)
+    );
+
+    if (effectiveRelieved || status === 'approved') {
+      resignation.isRelieved = effectiveRelieved;
+      if (effectiveRelieved) {
+        resignation.relievedDate = resignation.approvedLastWorkingDay && resignation.approvedLastWorkingDay < todayStr
+          ? resignation.approvedLastWorkingDay
+          : todayStr;
       }
     }
 
@@ -116,12 +147,13 @@ exports.reviewResignation = async (req, res) => {
       'resignation.status': status,
       'resignation.approvedLastWorkingDay': resignation.approvedLastWorkingDay,
       'resignation.reviewRemarks': reviewRemarks,
-      'resignation.approvedBy': reviewedByName
+      'resignation.approvedBy': reviewedByName,
+      'resignation.isRelieved': effectiveRelieved
     };
 
-    if (isRelieved) {
+    if (effectiveRelieved) {
       empUpdate.status = 'resigned'; // Archived as Ex-Employee in DB
-      empUpdate.relievedDate = getIstDateString();
+      empUpdate.relievedDate = resignation.relievedDate || todayStr;
     } else if (status === 'rejected') {
       empUpdate['resignation.status'] = 'rejected';
       empUpdate.status = 'active';
@@ -132,7 +164,7 @@ exports.reviewResignation = async (req, res) => {
     if (resignation.employeeCode) empOrReview.push({ employeeCode: String(resignation.employeeCode).toUpperCase() });
     let updatedEmp = null;
     if (empOrReview.length > 0) {
-      const updateOps = isRelieved
+      const updateOps = effectiveRelieved
         ? { $set: empUpdate, $inc: { tokenVersion: 1 } }
         : { $set: empUpdate };
       updatedEmp = await Employee.findOneAndUpdate(
@@ -150,7 +182,7 @@ exports.reviewResignation = async (req, res) => {
         delete safeObj.password;
         delete safeObj.adminVaultPassword;
         emitToAll('employee:updated', { action: 'update', item: safeObj });
-        if (isRelieved) {
+        if (effectiveRelieved) {
           const revokePayload = {
             employeeId: String(updatedEmp._id),
             employeeCode: updatedEmp.employeeCode,

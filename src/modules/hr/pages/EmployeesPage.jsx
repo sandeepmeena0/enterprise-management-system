@@ -34,6 +34,7 @@ import { ManagePermissionsModal } from '../components/employees/ManagePermission
 import { EmployeeCredentialsModal } from '../components/employees/EmployeeCredentialsModal';
 import { EmployeeHandoverModal } from '../components/resignations/EmployeeHandoverModal';
 import { getRoles } from '../../../shared/services/roleManagementService';
+import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import {
   isAdmin,
   isHRorAdmin,
@@ -136,11 +137,20 @@ export const EmployeesPage = () => {
   const departments = Array.from(new Set((employees || []).map(e => e.department).filter(Boolean)));
   const systemRoles = getRoles();
 
-  const activeCount = (employees || []).filter(e => e.status !== 'resigned' && e.status !== 'relieved').length;
-  const archivedCount = (employees || []).filter(e => e.status === 'resigned' || e.status === 'relieved').length;
+  const todayStr = getLocalDateString();
+  const isEmployeeArchived = (e) => {
+    if (!e) return false;
+    if (e.status === 'resigned' || e.status === 'relieved' || e.resignation?.isRelieved) return true;
+    if (e.resignation?.status === 'approved' && e.resignation?.approvedLastWorkingDay && e.resignation.approvedLastWorkingDay < todayStr) {
+      return true;
+    }
+    return false;
+  };
+  const activeCount = (employees || []).filter(e => !isEmployeeArchived(e)).length;
+  const archivedCount = (employees || []).filter(e => isEmployeeArchived(e)).length;
 
   const filteredEmployees = (employees || []).filter(e => {
-    const isArchived = e.status === 'resigned' || e.status === 'relieved';
+    const isArchived = isEmployeeArchived(e);
     if (activeTab === 'active' && isArchived) return false;
     if (activeTab === 'archived' && !isArchived) return false;
 
