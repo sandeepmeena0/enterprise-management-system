@@ -167,10 +167,11 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
 
     // 3. Tasks worked (enrich with startTime & endTime from timesheets or task timestamps)
     const enrichedTasks = (breakdown?.tasksWorked || []).map((t, idx) => {
+      const resolvedTitle = t.taskTitle || t.title || 'Task Session';
       const matchedTs = dayTimesheets.find(ts =>
         (t.taskCode && ts.taskCode && String(ts.taskCode).toLowerCase() === String(t.taskCode).toLowerCase()) ||
         (t.taskId && ts.taskId && String(ts.taskId) === String(t.taskId)) ||
-        (t.title && ts.taskTitle && ts.taskTitle.toLowerCase().trim() === t.title.toLowerCase().trim())
+        (resolvedTitle && ts.taskTitle && ts.taskTitle.toLowerCase().trim() === resolvedTitle.toLowerCase().trim())
       );
 
       let startLabel = null;
@@ -199,7 +200,7 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
         kind: 'task',
         timeLabel: timeRange,
         sortMins,
-        title: `${t.taskCode ? `#${t.taskCode} • ` : ''}${t.title}`,
+        title: `${t.taskCode ? `#${t.taskCode} • ` : ''}${t.taskTitle || t.title || matchedTs?.taskTitle || 'Task Session'}`,
         subtitle: `${t.projectName || 'General Work'}${matchedTs?.memo ? ` • ${matchedTs.memo}` : ''}`,
         durationText: t.durationText || formatDurationHMS(t.durationSeconds || 0),
         isRunning: Boolean(t.isRunning),
