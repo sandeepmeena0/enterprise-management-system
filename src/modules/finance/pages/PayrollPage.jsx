@@ -26,7 +26,7 @@ import {
 import { useHR } from '../../hr/context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { isHRorAdmin, canAccessModule, canManagePayroll, canExportData, isEmployeeActiveInMonth } from '../../../shared/utils/permissionUtils';
+import { isHRorAdmin, canAccessModule, canManagePayroll, canExportData, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
 import { PayslipModal } from '../components/PayslipModal';
 import { SalaryIncrementModal } from '../components/SalaryIncrementModal';
 import { getCompanySettings, saveCompanySettings } from '../../../shared/services/companySettingsService';
@@ -510,12 +510,8 @@ export const PayrollPage = () => {
   // =========================================================================
   // VIEW 2: ADMIN & HR ENTERPRISE PAYROLL MATRIX & COMPENSATION HUB
   // =========================================================================
-  // Active employees in selected payroll month (includes ex-employees ONLY up to the month they left for final settlement)
-  const [monthNameStr, yearStr] = String(selectedMonth || '').split(' ');
-  const payrollYear = parseInt(yearStr, 10) || new Date().getFullYear();
-  const mIdx = PAYROLL_MONTH_NAMES.indexOf(monthNameStr);
-  const payrollMonthNum = mIdx !== -1 ? (mIdx + 1) : (new Date().getMonth() + 1);
-  const activePayrollEmployees = (employees || []).filter(emp => isEmployeeActiveInMonth(emp, payrollYear, payrollMonthNum));
+  // Active employees only for payroll (exclude resigned / relieved ex-employees)
+  const activePayrollEmployees = (employees || []).filter(emp => !isEmployeeArchived(emp));
   const departments = ['all', ...Array.from(new Set(activePayrollEmployees.map(e => e.department).filter(Boolean)))];
 
   const filteredEmployees = activePayrollEmployees.filter(emp => {
@@ -780,7 +776,7 @@ export const PayrollPage = () => {
           </div>
 
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
-            Showing {filteredEmployees.length} of {employees.length} employees
+            Showing {filteredEmployees.length} of {activePayrollEmployees.length} employees
           </div>
         </div>
 

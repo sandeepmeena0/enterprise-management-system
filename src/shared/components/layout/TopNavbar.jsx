@@ -38,6 +38,7 @@ import { useWork } from '../../../modules/work/context/WorkContext';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { getWorkerTaskTimer, getWorkerDailySessionSeconds, isTaskRunningForUser, getLocalDateString } from '../../utils/timerUtils';
+import { getActiveEmployees } from '../../utils/permissionUtils';
 
 // Modals
 import { EditProfileModal } from '../modals/EditProfileModal';
@@ -265,7 +266,7 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
   // Search Results
   const filteredTasks = (tasks || []).filter(t => (t.title || '').toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 3);
   const filteredProjects = (projects || []).filter(p => (p.name || '').toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 3);
-  const filteredEmployees = (employees || []).filter(e => (e.name || '').toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 3);
+  const filteredEmployees = getActiveEmployees(employees).filter(e => (e.name || '').toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 3);
 
   const [workingMode, setWorkingMode] = useState(() => {
     return currentUser?.workMode || currentUser?.workingMode || localStorage.getItem('ems_working_mode') || 'Office';

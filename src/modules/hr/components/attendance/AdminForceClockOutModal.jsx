@@ -3,6 +3,7 @@ import { Modal } from '../common/Modal';
 import { useHR } from '../../context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { ShieldAlert, AlertTriangle, LogOut, Clock, User } from 'lucide-react';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 
 export const AdminForceClockOutModal = ({ isOpen, onClose, targetEmployee = null }) => {
   const { employees, adminForceClockOut, currentUser, attendance } = useHR();
@@ -76,7 +77,7 @@ export const AdminForceClockOutModal = ({ isOpen, onClose, targetEmployee = null
               onChange={(e) => setSelectedEmpId(e.target.value)}
               className="filter-select w-full h-10"
             >
-              {employees.map(e => (
+              {getActiveEmployees(employees).map(e => (
                 <option key={e._id} value={e._id}>
                   {e.name} ({e.role}) — #{e.employeeCode || e._id}
                 </option>

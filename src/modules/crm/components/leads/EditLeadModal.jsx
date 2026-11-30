@@ -22,6 +22,7 @@ import {
 import { useCRM } from '../../../../shared/context/CRMContext';
 import { useHR } from '../../../hr/context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 
 export const EditLeadModal = ({ lead, isOpen, onClose }) => {
   const { updateLead } = useCRM();
@@ -220,7 +221,7 @@ export const EditLeadModal = ({ lead, isOpen, onClose }) => {
                 onChange={e => handleChange('leadOwnerId', e.target.value)}
                 className={selectClass}
               >
-                {employees.map(emp => (
+                {getActiveEmployees(employees).map(emp => (
                   <option key={emp._id || emp.id || emp.employeeCode} value={emp._id || emp.id}>
                     {emp.name} — {emp.role} ({emp.department})
                   </option>

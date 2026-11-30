@@ -30,7 +30,7 @@ import { LeaveDetailModal } from '../components/leaves/LeaveDetailModal';
 import { RejectLeaveModal } from '../../../shared/components/modals/RejectLeaveModal';
 import { CancelLeaveModal } from '../../../shared/components/modals/CancelLeaveModal';
 import { ResignationsListPanel } from '../components/resignations/ResignationsListPanel';
-import { canApproveLeaves, canViewAllLeaves, isHRorAdmin, isAdmin, canReviewResignations, getUserModulePermissions, canCancelLeave, canReviewLeave, isLeaveApplicant, isLeaveDesignatedApprover, canExportData } from '../../../shared/utils/permissionUtils';
+import { canApproveLeaves, canViewAllLeaves, isHRorAdmin, isAdmin, canReviewResignations, getUserModulePermissions, canCancelLeave, canReviewLeave, isLeaveApplicant, isLeaveDesignatedApprover, canExportData, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesSearch } from '../../../shared/utils/filterUtils';
 import { Pagination } from '../../../shared/components/common/Pagination';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
@@ -551,7 +551,7 @@ export const LeavesPage = () => {
               className="filter-select dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
             >
               <option value="all">All Employees</option>
-              {employees.map(emp => (
+              {getActiveEmployees(employees).map(emp => (
                 <option key={emp._id} value={emp._id}>{emp.name}</option>
               ))}
             </select>

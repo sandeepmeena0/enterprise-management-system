@@ -24,7 +24,7 @@ import { useCRM } from '../../../shared/context/CRMContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useHR } from '../../hr/context/HRContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { isHRorAdmin } from '../../../shared/utils/permissionUtils';
+import { isHRorAdmin, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { useModalUX } from '../../../shared/hooks/useModalUX';
 
@@ -256,7 +256,7 @@ export const AddExpenseModal = ({ isOpen, onClose }) => {
                   onChange={e => handleChange('employeeId', e.target.value)}
                   className="w-full h-[38px] px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-[13px] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer focus:border-blue-500 transition-colors"
                 >
-                  {employees.map(emp => (
+                  {getActiveEmployees(employees).map(emp => (
                     <option key={emp._id} value={emp._id}>
                       {emp.name} — {emp.role}
                     </option>

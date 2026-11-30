@@ -24,6 +24,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 
 const CATEGORIES = [
   'Web & Web App Development',
@@ -440,7 +441,7 @@ export const AddProjectModal = ({ isOpen, onClose }) => {
 
               {/* Member Chips */}
               <div className="flex flex-wrap gap-1.5 max-h-[110px] overflow-y-auto p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
-                {employees && employees.map(emp => {
+                {employees && getActiveEmployees(employees).map(emp => {
                   const isCreator = String(emp._id) === String(currentUserId);
                   const isSelected = isCreator || formData.selectedMembers.includes(emp._id);
 

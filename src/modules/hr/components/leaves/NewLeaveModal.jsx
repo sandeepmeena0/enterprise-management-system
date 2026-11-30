@@ -3,7 +3,7 @@ import { Modal } from '../common/Modal';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useToast } from '../../../../shared/context/ToastContext';
-import { canApproveLeaves, isAdmin } from '../../../../shared/utils/permissionUtils';
+import { canApproveLeaves, isAdmin, getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
 import { UserCheck, ShieldAlert, Calendar, Clock, AlertCircle } from 'lucide-react';
 
@@ -280,7 +280,7 @@ export const NewLeaveModal = ({ isOpen, onClose }) => {
                 }}
                 className="filter-select w-full h-[42px] rounded-lg [color-scheme:light] bg-white text-slate-900"
               >
-                {employees.map(emp => (
+                {getActiveEmployees(employees).map(emp => (
                   <option key={emp._id} value={emp._id} className="bg-white text-slate-900">
                     {emp.name} ({emp.role}) {emp._id === activeUser?._id ? "— You" : ''}
                   </option>

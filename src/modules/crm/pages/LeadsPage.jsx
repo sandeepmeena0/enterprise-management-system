@@ -38,7 +38,7 @@ import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { confirmDialog } from '../../../shared/context/ConfirmContext';
-import { getUserModulePermissions, isAdmin, isHRorAdmin, canDeleteLead, canCreateLeads, canExportData, canAccessModule } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isAdmin, isHRorAdmin, canDeleteLead, canCreateLeads, canExportData, canAccessModule, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesDateRange, matchesSearch } from '../../../shared/utils/filterUtils';
 
 // Components
@@ -727,7 +727,7 @@ export const LeadsPage = () => {
                 {canViewAllLeads ? (
                   <>
                     <option value="all">All Lead Owners</option>
-                    {employees.map(emp => (
+                    {getActiveEmployees(employees).map(emp => (
                       <option key={emp._id || emp.id || emp.employeeCode} value={emp._id || emp.id}>{emp.name} ({emp.role})</option>
                     ))}
                   </>

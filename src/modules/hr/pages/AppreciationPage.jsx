@@ -26,7 +26,8 @@ import {
   canDeleteAppreciation,
   canExportData,
   isHRorAdmin,
-  canAccessModule
+  canAccessModule,
+  getActiveEmployees
 } from '../../../shared/utils/permissionUtils';
 import { Pagination } from '../../../shared/components/common/Pagination';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
@@ -277,7 +278,7 @@ export const AppreciationPage = () => {
               className="h-[30px] px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 outline-none cursor-pointer w-full sm:w-auto"
             >
               <option value="all">All Employees</option>
-              {employees.map(emp => (
+              {getActiveEmployees(employees).map(emp => (
                 <option key={emp._id} value={emp._id}>{emp.name}</option>
               ))}
             </select>

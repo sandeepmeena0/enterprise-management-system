@@ -38,7 +38,7 @@ import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { dateMemoryService } from '../services/dateMemoryService';
 import { holidaySyncService } from '../../hr/services/holidaySyncService';
 import { getCompanySettings } from '../../../shared/services/companySettingsService';
-import { isProjectVisibleToUser, isTaskVisibleToUser, canManageEvents, isHRorAdmin } from '../../../shared/utils/permissionUtils';
+import { isProjectVisibleToUser, isTaskVisibleToUser, canManageEvents, isHRorAdmin, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 
 const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -804,7 +804,7 @@ export const CalendarPage = () => {
                 {isPrivileged ? (
                   <>
                     <option value="all">All Employees</option>
-                    {employees.map(emp => (
+                    {getActiveEmployees(employees).map(emp => (
                       <option key={emp._id || emp.id || emp.employeeCode} value={emp._id || emp.id}>
                         {emp.name} {emp._id === currentUser?._id || emp.id === currentUser?._id ? "[It's You]" : ''}
                       </option>

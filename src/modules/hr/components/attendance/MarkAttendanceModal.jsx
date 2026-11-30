@@ -5,6 +5,7 @@ import { useToast } from '../../../../shared/context/ToastContext';
 import { ShieldAlert, AlertCircle, Info, History, Edit2 } from 'lucide-react';
 import { getCompanySettings } from '../../../../shared/services/companySettingsService';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 import { DayActivityTimelinePanel } from './DayActivityTimelinePanel';
 
 const toTimeInput = (timeStr, fallback = '10:00') => {
@@ -204,7 +205,7 @@ export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null, defau
             onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
             className="filter-select w-full h-10"
           >
-            {employees.map(emp => {
+            {getActiveEmployees(employees).map(emp => {
               const isSelf = currentUser && (String(emp._id || emp.id) === String(currentUser._id || currentUser.id) || (emp.employeeCode && currentUser.employeeCode && String(emp.employeeCode).toUpperCase() === String(currentUser.employeeCode).toUpperCase()) || (emp.email && currentUser.email && emp.email.toLowerCase() === currentUser.email.toLowerCase()));
               return (
                 <option key={emp._id} value={emp._id}>
