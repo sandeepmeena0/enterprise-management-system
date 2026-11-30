@@ -58,6 +58,9 @@ export const ScreenShareModal = ({
   const viewerStreamRef = useRef(null);
   const [viewerStatus, setViewerStatus] = useState('connecting');
   const [isAudioMuted, setIsAudioMuted] = useState(false);
+  const [isViewerMicMuted, setIsViewerMicMuted] = useState(false);
+  const viewerMicStreamRef = useRef(null);
+  const hostViewerAudioRef = useRef(new Map());
 
   useEffect(() => {
     viewerStreamRef.current = viewerStream;
@@ -69,6 +72,15 @@ export const ScreenShareModal = ({
     if (videoRef.current) {
       videoRef.current.muted = isHost || next;
     }
+  };
+
+  const toggleViewerMicMute = () => {
+    if (!viewerMicStreamRef.current) return;
+    const nextMuted = !isViewerMicMuted;
+    viewerMicStreamRef.current.getAudioTracks().forEach(track => {
+      track.enabled = !nextMuted;
+    });
+    setIsViewerMicMuted(nextMuted);
   };
 
   const videoRef = useRef(null);
@@ -128,6 +140,34 @@ export const ScreenShareModal = ({
             console.warn('[ScreenShare] Error adding track:', err);
           }
         });
+
+        // Receive viewer's microphone audio so viewers can ask questions during screen share
+        pc.ontrack = (event) => {
+          if (event.track?.kind !== 'audio') return;
+          const remoteAudioStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+          let audioEl = hostViewerAudioRef.current.get(viewerSocketId);
+          if (!audioEl) {
+            audioEl = document.createElement('audio');
+            audioEl.autoplay = true;
+            audioEl.playsInline = true;
+            audioEl.volume = 1.0;
+            audioEl.style.display = 'none';
+            document.body.appendChild(audioEl);
+            hostViewerAudioRef.current.set(viewerSocketId, audioEl);
+          }
+          audioEl.srcObject = remoteAudioStream;
+          const tryPlay = () => {
+            audioEl.play().catch(() => {
+              const unlock = () => {
+                audioEl.play().catch(() => {});
+              };
+              window.addEventListener('click', unlock, { once: true });
+              window.addEventListener('touchstart', unlock, { once: true });
+            });
+          };
+          tryPlay();
+          event.track.onunmute = tryPlay;
+        };
 
         pc.onicecandidate = (event) => {
           if (event.candidate) {
@@ -199,6 +239,15 @@ export const ScreenShareModal = ({
         try { pc.close(); } catch (_) {}
         viewersMapRef.current.delete(data.viewerSocketId);
       }
+      const audioEl = hostViewerAudioRef.current.get(data.viewerSocketId);
+      if (audioEl) {
+        try {
+          audioEl.pause();
+          audioEl.srcObject = null;
+          if (audioEl.parentNode) audioEl.parentNode.removeChild(audioEl);
+        } catch (_) {}
+        hostViewerAudioRef.current.delete(data.viewerSocketId);
+      }
     });
 
     return () => {
@@ -209,6 +258,14 @@ export const ScreenShareModal = ({
         try { p.close(); } catch (_) {}
       });
       viewersMapRef.current.clear();
+      hostViewerAudioRef.current.forEach(el => {
+        try {
+          el.pause();
+          el.srcObject = null;
+          if (el.parentNode) el.parentNode.removeChild(el);
+        } catch (_) {}
+      });
+      hostViewerAudioRef.current.clear();
       hostCandidatesQueue.current.clear();
     };
   }, [isOpen, isHost, stream, effectiveConvId, currentUser, hostInfo?.startedAt]);
@@ -322,6 +379,32 @@ export const ScreenShareModal = ({
 
           await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
 
+          // Capture & attach viewer's microphone track before createAnswer so 2-way voice works
+          try {
+            if (!viewerMicStreamRef.current && navigator.mediaDevices?.getUserMedia) {
+              const micStream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                  echoCancellation: true,
+                  noiseSuppression: true,
+                  autoGainControl: true
+                },
+                video: false
+              });
+              viewerMicStreamRef.current = micStream;
+              setIsViewerMicMuted(false);
+            }
+            if (viewerMicStreamRef.current) {
+              const existingIds = new Set(pc.getSenders().map(s => s.track?.id).filter(Boolean));
+              viewerMicStreamRef.current.getAudioTracks().forEach(track => {
+                if (!existingIds.has(track.id)) {
+                  try { pc.addTrack(track, viewerMicStreamRef.current); } catch (_) {}
+                }
+              });
+            }
+          } catch (micErr) {
+            console.warn('[ScreenShare] Viewer mic unavailable (view-only mode):', micErr);
+          }
+
           // Flush queued candidates
           for (const cand of viewerCandidatesQueue.current) {
             try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
@@ -372,6 +455,13 @@ export const ScreenShareModal = ({
         try { viewerPcRef.current.close(); } catch (_) {}
         viewerPcRef.current = null;
       }
+      if (viewerMicStreamRef.current) {
+        viewerMicStreamRef.current.getTracks().forEach(t => {
+          try { t.stop(); } catch (_) {}
+        });
+        viewerMicStreamRef.current = null;
+      }
+      setIsViewerMicMuted(false);
       setViewerStream(null);
       viewerCandidatesQueue.current = [];
     };
@@ -599,6 +689,23 @@ export const ScreenShareModal = ({
               >
                 <MonitorOff size={14} />
                 <span>Stop Sharing</span>
+              </button>
+            )}
+
+            {/* Viewer Mic Mute/Unmute Toggle (2-way voice) */}
+            {!isHost && activeStream && (
+              <button
+                type="button"
+                onClick={toggleViewerMicMute}
+                className={`p-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors border cursor-pointer ${
+                  isViewerMicMuted
+                    ? 'bg-rose-950/80 text-rose-300 border-rose-800'
+                    : 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70 hover:bg-emerald-900/60'
+                }`}
+                title={isViewerMicMuted ? 'Unmute your microphone to speak' : 'Mute your microphone'}
+              >
+                {isViewerMicMuted ? <MicOff size={14} className="text-rose-400" /> : <Mic size={14} className="text-emerald-400" />}
+                <span className="hidden sm:inline">{isViewerMicMuted ? 'Mic Off' : 'Mic On'}</span>
               </button>
             )}
 
