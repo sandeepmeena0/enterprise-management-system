@@ -62,6 +62,8 @@ export const CallAndScreenProvider = ({ children }) => {
   // ── Global Screen Share State ──
   const [screenStream, setScreenStream] = useState(null);
   const screenStreamRef = useRef(null);
+  const screenMicStreamRef = useRef(null);
+  const [isScreenMicMuted, setIsScreenMicMuted] = useState(false);
   const [isScreenShareOpen, setIsScreenShareOpen] = useState(false);
   const [isScreenShareHost, setIsScreenShareHost] = useState(false);
   const [screenShareSessionConv, setScreenShareSessionConv] = useState(null);
@@ -126,6 +128,14 @@ export const CallAndScreenProvider = ({ children }) => {
       setScreenStream(null);
     }
 
+    if (screenMicStreamRef.current) {
+      screenMicStreamRef.current.getTracks().forEach(track => {
+        try { track.stop(); } catch (_) {}
+      });
+      screenMicStreamRef.current = null;
+    }
+    setIsScreenMicMuted(false);
+
     setIsScreenShareHost(false);
     setIsScreenShareOpen(false);
     setScreenShareSessionConv(null);
@@ -184,6 +194,26 @@ export const CallAndScreenProvider = ({ children }) => {
           video: { cursor: 'always' },
           audio: false
         });
+      }
+
+      // Also capture presenter's microphone voice so viewers hear the presenter while screen sharing (Google Meet style)
+      try {
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        });
+        screenMicStreamRef.current = micStream;
+        micStream.getAudioTracks().forEach(track => {
+          track.enabled = true;
+          stream.addTrack(track);
+        });
+        setIsScreenMicMuted(false);
+      } catch (micErr) {
+        console.warn('[ScreenShare] Microphone unavailable for screen share:', micErr);
       }
 
       const activeIsChannel = activeConv?.type === 'channel';
@@ -270,6 +300,15 @@ export const CallAndScreenProvider = ({ children }) => {
   const openScreenShareModal = useCallback(() => {
     setIsScreenShareOpen(true);
   }, []);
+
+  const toggleScreenMicMute = useCallback(() => {
+    if (!screenMicStreamRef.current) return;
+    const nextMuted = !isScreenMicMuted;
+    screenMicStreamRef.current.getAudioTracks().forEach(track => {
+      track.enabled = !nextMuted;
+    });
+    setIsScreenMicMuted(nextMuted);
+  }, [isScreenMicMuted]);
 
   // Global screen:stopped listener so localStorage & viewer state always clear immediately
   useEffect(() => {
@@ -1221,12 +1260,14 @@ export const CallAndScreenProvider = ({ children }) => {
   const value = {
     // Screen Share
     screenStream,
+    isScreenMicMuted,
     isScreenShareOpen,
     isScreenShareHost,
     screenShareSessionConv,
     screenShareSessionData,
     startScreenShare,
     stopScreenShare,
+    toggleScreenMicMute,
     watchScreenShare,
     openScreenShareModal,
     closeScreenShareModal,

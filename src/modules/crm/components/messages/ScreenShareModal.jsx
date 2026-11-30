@@ -12,10 +12,13 @@ import {
   ShieldAlert,
   Loader2,
   Volume2,
-  VolumeX
+  VolumeX,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import { useTimer } from '../../../../shared/context/TimerContext';
 import { useToast } from '../../../../shared/context/ToastContext';
+import { useCallAndScreen } from '../../../../shared/context/CallAndScreenContext';
 import { emitSocketEvent, subscribeSocketEvent } from '../../../../shared/services/socketService';
 
 const RTC_CONFIG = {
@@ -46,6 +49,7 @@ export const ScreenShareModal = ({
 }) => {
   const { isClockedIn } = useTimer();
   const { addToast } = useToast();
+  const { isScreenMicMuted, toggleScreenMicMute } = useCallAndScreen();
 
   const [isMinimized, setIsMinimized] = useState(false);
   const [shareDuration, setShareDuration] = useState(0);
@@ -53,7 +57,7 @@ export const ScreenShareModal = ({
   const [viewerStream, setViewerStream] = useState(null);
   const viewerStreamRef = useRef(null);
   const [viewerStatus, setViewerStatus] = useState('connecting');
-  const [isAudioMuted, setIsAudioMuted] = useState(true);
+  const [isAudioMuted, setIsAudioMuted] = useState(false);
 
   useEffect(() => {
     viewerStreamRef.current = viewerStream;
@@ -268,8 +272,10 @@ export const ScreenShareModal = ({
           pc.ontrack = (event) => {
             let remoteStream = event.streams && event.streams[0];
             if (!remoteStream) {
-              remoteStream = new MediaStream();
-              remoteStream.addTrack(event.track);
+              remoteStream = viewerStreamRef.current || new MediaStream();
+              if (!remoteStream.getTracks().some(t => t.id === event.track.id)) {
+                remoteStream.addTrack(event.track);
+              }
             }
             viewerStreamRef.current = remoteStream;
             setViewerStream(remoteStream);
@@ -278,10 +284,12 @@ export const ScreenShareModal = ({
               if (videoRef.current.srcObject !== remoteStream) {
                 videoRef.current.srcObject = remoteStream;
               }
+              videoRef.current.muted = false;
               videoRef.current.play().catch(() => {
                 // Guaranteed autoplay fallback for modern browser policies
                 if (videoRef.current) {
                   videoRef.current.muted = true;
+                  setIsAudioMuted(true);
                   videoRef.current.play().catch(() => {});
                 }
               });
@@ -563,6 +571,23 @@ export const ScreenShareModal = ({
               <Maximize2 size={14} />
               <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
             </button>
+
+            {/* Host Mic Mute Toggle */}
+            {isHost && (
+              <button
+                type="button"
+                onClick={toggleScreenMicMute}
+                className={`p-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors border cursor-pointer ${
+                  isScreenMicMuted
+                    ? 'bg-rose-950/80 text-rose-300 border-rose-800'
+                    : 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70 hover:bg-emerald-900/60'
+                }`}
+                title={isScreenMicMuted ? 'Unmute your microphone' : 'Mute your microphone'}
+              >
+                {isScreenMicMuted ? <MicOff size={14} className="text-rose-400" /> : <Mic size={14} className="text-emerald-400" />}
+                <span className="hidden sm:inline">{isScreenMicMuted ? 'Mic Off' : 'Mic On'}</span>
+              </button>
+            )}
 
             {/* Stop Sharing Button (Host only) */}
             {isHost && (
