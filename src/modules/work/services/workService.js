@@ -1003,11 +1003,19 @@ export const workService = {
       ? `${authUser.name || 'User'} (${authUser.employeeCode})`
       : (authUser?.name || 'Administrator');
 
+    const durationSecs = Number(entryData.totalDurationSeconds) || 0;
+    const nowDate = new Date();
+    const formatClock12 = (d) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const computedEndTime = entryData.endTime || formatClock12(nowDate);
+    const computedStartTime = entryData.startTime || formatClock12(new Date(nowDate.getTime() - durationSecs * 1000));
+
     const enrichedData = {
       ...entryData,
       employeeId: resolvedEmpId || authUser?._id || authUser?.employeeCode || '',
       employeeCode: resolvedEmpCode || authUser?.employeeCode || '',
       employeeName: resolvedEmpName || authUser?.name || 'Employee',
+      startTime: computedStartTime,
+      endTime: computedEndTime,
       loggedBy: entryData.loggedBy || actorLabel,
       loggedById: entryData.loggedById || (authUser?._id ? String(authUser._id) : ''),
       loggedByCode: entryData.loggedByCode || authUser?.employeeCode || '',
@@ -1044,7 +1052,6 @@ export const workService = {
 
     const timesheets = getCollection(KEYS.TIMESHEETS) || [];
     const targetDate = entryData.date || getLocalDateString();
-    const durationSecs = Number(entryData.totalDurationSeconds) || 0;
     const targetEmpId = String(enrichedData.employeeId || '');
 
     // Check if a timesheet for this task on this date already exists
@@ -1068,6 +1075,8 @@ export const workService = {
       timesheets[existingIdx] = {
         ...timesheets[existingIdx],
         ...enrichedData,
+        startTime: timesheets[existingIdx].startTime || enrichedData.startTime,
+        endTime: entryData.endTime || enrichedData.endTime,
         totalDurationSeconds: effectiveDuration,
         totalDurationText: entryData.totalDurationText || formatSecondsSafe(effectiveDuration),
         updatedAt: new Date().toISOString()
@@ -1186,17 +1195,23 @@ export const workService = {
       const eSecs = String(effectiveSecs % 60).padStart(2, '0');
       const effectiveDurationText = `${eHrs}:${eMins}:${eSecs}`;
 
+      const nowDate = new Date();
+      const formatClock12 = (d) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
       timesheets[existingIdx] = {
         ...timesheets[existingIdx],
         totalDurationSeconds: effectiveSecs,
         totalDurationText: effectiveDurationText,
-        endTime: endTime || new Date().toTimeString().split(' ')[0],
+        startTime: timesheets[existingIdx].startTime || startTime || formatClock12(new Date(nowDate.getTime() - effectiveSecs * 1000)),
+        endTime: endTime || formatClock12(nowDate),
         memo: memo || timesheets[existingIdx].memo,
         status: 'stopped',
-        updatedAt: new Date().toISOString()
+        updatedAt: nowDate.toISOString()
       };
       finalLog = timesheets[existingIdx];
     } else {
+      const nowDate = new Date();
+      const formatClock12 = (d) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
       finalLog = {
         _id: `time_${Date.now()}`,
         taskId: task?._id || taskId,
@@ -1209,13 +1224,13 @@ export const workService = {
         employeeAvatar: task?.assignedToAvatar || authUser?.avatar || '',
         employeeRole: task?.assignedToRole || authUser?.role || '',
         date: targetDate,
-        startTime: startTime || new Date(Date.now() - totalDurationSeconds * 1000).toTimeString().split(' ')[0],
-        endTime: endTime || new Date().toTimeString().split(' ')[0],
+        startTime: startTime || formatClock12(new Date(nowDate.getTime() - totalDurationSeconds * 1000)),
+        endTime: endTime || formatClock12(nowDate),
         totalDurationSeconds,
         totalDurationText: durationText,
-        memo: memo || 'Work session saved',
+        memo: memo || 'Live work session completed',
         status: 'stopped',
-        createdAt: new Date().toISOString()
+        createdAt: nowDate.toISOString()
       };
       timesheets.unshift(finalLog);
     }

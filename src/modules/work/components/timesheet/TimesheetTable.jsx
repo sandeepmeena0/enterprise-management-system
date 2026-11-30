@@ -26,6 +26,26 @@ const STATUS_CONFIG = {
   rejected: { label: 'Rejected', className: 'text-red-600 bg-red-50 dark:bg-red-950/60 dark:text-red-400', dot: 'bg-red-500' }
 };
 
+const formatTimesheetClock = (timeStr, fallbackDateObj = null) => {
+  if (timeStr && typeof timeStr === 'string') {
+    const trimmed = timeStr.trim();
+    if (/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(trimmed)) return trimmed;
+    const match24 = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (match24) {
+      let h = Number(match24[1]);
+      const m = match24[2];
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+    }
+    return trimmed;
+  }
+  if (fallbackDateObj && !Number.isNaN(fallbackDateObj.getTime())) {
+    return fallbackDateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+  return '—';
+};
+
 export const TimesheetTable = ({ timesheets: propTimesheets }) => {
   const { timesheets: contextTimesheets, deleteTimesheet } = useWork();
   const { currentUser } = useAuth();
@@ -123,7 +143,7 @@ export const TimesheetTable = ({ timesheets: propTimesheets }) => {
               <th className="px-2.5 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
                 Status
               </th>
-              <th className="px-2.5 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right whitespace-nowrap">
+              <th className="px-2.5 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right whitespace-nowrap sticky right-0 z-10 bg-slate-50 dark:bg-slate-800/90 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
                 Actions
               </th>
             </tr>
@@ -190,12 +210,26 @@ export const TimesheetTable = ({ timesheets: propTimesheets }) => {
 
                   {/* Start Time */}
                   <td className="px-2.5 py-[7px] text-[11.5px] text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap">
-                    {entry.startTime || '10:00:00'}
+                    {(() => {
+                      const endObj = entry.updatedAt ? new Date(entry.updatedAt) : (entry.createdAt ? new Date(entry.createdAt) : null);
+                      const validEnd = endObj && !Number.isNaN(endObj.getTime()) ? endObj : null;
+                      const durSecs = Number(entry.totalDurationSeconds) || 0;
+                      const fallbackStart = validEnd ? new Date(validEnd.getTime() - durSecs * 1000) : null;
+                      return formatTimesheetClock(entry.startTime, fallbackStart);
+                    })()}
                   </td>
 
                   {/* End Time */}
                   <td className="px-2.5 py-[7px] text-[11.5px] text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap">
-                    {entry.endTime || (entry.status === 'active' ? '— (Running)' : '18:00:00')}
+                    {entry.status === 'active' && !entry.endTime ? (
+                      <span className="text-sky-600 dark:text-sky-400 font-semibold">— (Running)</span>
+                    ) : (
+                      (() => {
+                        const endObj = entry.updatedAt ? new Date(entry.updatedAt) : (entry.createdAt ? new Date(entry.createdAt) : null);
+                        const validEnd = endObj && !Number.isNaN(endObj.getTime()) ? endObj : null;
+                        return formatTimesheetClock(entry.endTime, validEnd);
+                      })()
+                    )}
                   </td>
 
                   {/* Total Duration */}
@@ -228,7 +262,7 @@ export const TimesheetTable = ({ timesheets: propTimesheets }) => {
                   </td>
 
                   {/* Actions */}
-                  <td className="px-2.5 py-[7px] text-right relative whitespace-nowrap">
+                  <td className="px-2.5 py-[7px] text-right relative whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-slate-900 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
                     {canDeleteEntry(entry) ? (
                       <>
                         <button
