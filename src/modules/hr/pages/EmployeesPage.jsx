@@ -44,14 +44,16 @@ import {
   canViewEmployeeDetails,
   canManageCredentials,
   canUserGrantPermissions,
-  canManagePayroll
+  canManagePayroll,
+  isEmployeeArchived as checkIsEmployeeArchived,
+  getEmployeeLeftDate
 } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesSearch } from '../../../shared/utils/filterUtils';
 import { Pagination } from '../../../shared/components/common/Pagination';
 
 export const EmployeesPage = () => {
   const navigate = useNavigate();
-  const { employees, deleteEmployee, currentUser } = useHR();
+  const { employees, resignations = [], deleteEmployee, currentUser } = useHR();
   const { addToast } = useToast();
   const { confirm } = useConfirm();
 
@@ -138,14 +140,7 @@ export const EmployeesPage = () => {
   const systemRoles = getRoles();
 
   const todayStr = getLocalDateString();
-  const isEmployeeArchived = (e) => {
-    if (!e) return false;
-    if (e.status === 'resigned' || e.status === 'relieved' || e.resignation?.isRelieved) return true;
-    if (e.resignation?.status === 'approved' && e.resignation?.approvedLastWorkingDay && e.resignation.approvedLastWorkingDay < todayStr) {
-      return true;
-    }
-    return false;
-  };
+  const isEmployeeArchived = (e) => checkIsEmployeeArchived(e, todayStr);
   const activeCount = (employees || []).filter(e => !isEmployeeArchived(e)).length;
   const archivedCount = (employees || []).filter(e => isEmployeeArchived(e)).length;
 
@@ -422,11 +417,28 @@ export const EmployeesPage = () => {
                                                         </td>
 
                                                           <td className="p-2 px-2.5 text-[11.5px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                                                            {emp.status === 'resigned' || emp.status === 'relieved' ? (
-                                                              <span className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-semibold">
-                                                                Relieved: {emp.relievedDate || 'Archived'}
-                                                              </span>
-                                                            ) : (
+                                                            {isEmployeeArchived(emp) ? (() => {
+                                                              const resRec = (resignations || []).find(r =>
+                                                                (emp._id && r.employeeId && String(r.employeeId) === String(emp._id)) ||
+                                                                (emp.employeeCode && r.employeeCode && String(r.employeeCode).toUpperCase() === String(emp.employeeCode).toUpperCase())
+                                                              );
+                                                              const resignedOn = emp.resignation?.submittedAt || resRec?.submissionDate || '';
+                                                              const leftOn = getEmployeeLeftDate(emp) || resRec?.approvedLastWorkingDay || resRec?.relievedDate || 'Archived';
+                                                              const approvedBy = emp.resignation?.approvedBy || resRec?.reviewedByName || '';
+                                                              return (
+                                                                <div
+                                                                  className="flex flex-col gap-0.5 text-[11px]"
+                                                                  title={`${resignedOn ? `Resigned On: ${resignedOn}\n` : ''}Left Company: ${leftOn}${approvedBy ? `\nApproved By: ${approvedBy}` : ''}`}
+                                                                >
+                                                                  <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold">
+                                                                    Left: {leftOn}
+                                                                  </span>
+                                                                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                                                    {resignedOn ? `Resigned: ${resignedOn}` : `Joined: ${emp.joiningDate || '—'}`}
+                                                                  </span>
+                                                                </div>
+                                                              );
+                                                            })() : (
                                                               emp.joiningDate || '—'
                                                             )}
                                                           </td>

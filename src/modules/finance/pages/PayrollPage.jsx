@@ -26,7 +26,7 @@ import {
 import { useHR } from '../../hr/context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { isHRorAdmin, canAccessModule, canManagePayroll, canExportData } from '../../../shared/utils/permissionUtils';
+import { isHRorAdmin, canAccessModule, canManagePayroll, canExportData, isEmployeeActiveInMonth } from '../../../shared/utils/permissionUtils';
 import { PayslipModal } from '../components/PayslipModal';
 import { SalaryIncrementModal } from '../components/SalaryIncrementModal';
 import { getCompanySettings, saveCompanySettings } from '../../../shared/services/companySettingsService';
@@ -510,9 +510,8 @@ export const PayrollPage = () => {
   // =========================================================================
   // VIEW 2: ADMIN & HR ENTERPRISE PAYROLL MATRIX & COMPENSATION HUB
   // =========================================================================
-  // Active employees only for monthly payroll disbursal (exclude relieved/archived ex-employees)
-  const inactivePayrollStatuses = new Set(['resigned', 'inactive', 'terminated', 'suspended', 'archived']);
-  const activePayrollEmployees = (employees || []).filter(emp => !inactivePayrollStatuses.has(String(emp?.status || 'active').toLowerCase()));
+  // Active employees in selected payroll month (includes ex-employees ONLY up to the month they left for final settlement)
+  const activePayrollEmployees = (employees || []).filter(emp => isEmployeeActiveInMonth(emp, selectedYear, selectedMonth));
   const departments = ['all', ...Array.from(new Set(activePayrollEmployees.map(e => e.department).filter(Boolean)))];
 
   const filteredEmployees = activePayrollEmployees.filter(emp => {

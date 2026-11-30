@@ -25,7 +25,7 @@ import {
 import { useWork } from '../../context/WorkContext';
 import { useHR } from '../../../hr/context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
-import { isHRorAdmin, isProjectVisibleToUser } from '../../../../shared/utils/permissionUtils';
+import { isHRorAdmin, isProjectVisibleToUser, getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
 
@@ -63,11 +63,10 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
   const currentUser = workUser || hrUser;
 
   const employees = React.useMemo(() => {
-    const inactiveStatuses = new Set(['resigned', 'inactive', 'terminated', 'suspended', 'archived']);
     const raw = (workEmployees && workEmployees.length > 0)
       ? workEmployees
       : (hrEmployees && hrEmployees.length > 0 ? hrEmployees : (getCollection(KEYS.EMPLOYEES) || []));
-    return raw.filter(e => !inactiveStatuses.has(String(e?.status || 'active').toLowerCase()));
+    return getActiveEmployees(raw);
   }, [workEmployees, hrEmployees]);
 
   const getTodayStr = () => {

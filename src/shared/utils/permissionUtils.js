@@ -1897,3 +1897,53 @@ export const canAccessModule = (user, moduleId) => {
   return perms[permKey] !== false;
 };
 
+/**
+ * Canonical check: Is an employee archived / ex-employee (resigned, relieved, inactive, or past approved LWD)?
+ */
+export const isEmployeeArchived = (emp, todayStr = null) => {
+  if (!emp) return false;
+  const status = String(emp.status || '').toLowerCase().trim();
+  if (['resigned', 'relieved', 'inactive', 'terminated', 'suspended'].includes(status)) {
+    return true;
+  }
+  if (emp.isActive === false) return true;
+  if (emp.resignation?.isRelieved) return true;
+  if (emp.resignation?.status === 'approved') {
+    const lwd = emp.resignation.approvedLastWorkingDay || emp.resignation.requestedLastWorkingDay;
+    if (lwd) {
+      const d = new Date();
+      const today = todayStr || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (lwd < today) return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Resolve the effective date an ex-employee left the company (YYYY-MM-DD or '').
+ */
+export const getEmployeeLeftDate = (emp) => {
+  if (!emp) return '';
+  return emp.relievedDate || emp.resignation?.approvedLastWorkingDay || emp.resignation?.requestedLastWorkingDay || '';
+};
+
+/**
+ * Return only currently active employees (excludes resigned/relieved/ex-employees).
+ */
+export const getActiveEmployees = (employees = [], todayStr = null) => {
+  return (employees || []).filter(e => !isEmployeeArchived(e, todayStr));
+};
+
+/**
+ * Month-scoped check for Attendance/Payroll: Keep ex-employee visible in months up to & including the month they left.
+ */
+export const isEmployeeActiveInMonth = (emp, year, month) => {
+  if (!emp) return false;
+  if (!isEmployeeArchived(emp)) return true;
+  const leftDate = getEmployeeLeftDate(emp);
+  if (!leftDate || !/^\d{4}-\d{2}/.test(leftDate)) return false;
+  const targetPrefix = `${year}-${String(month).padStart(2, '0')}`;
+  return leftDate.slice(0, 7) >= targetPrefix;
+};
+
+

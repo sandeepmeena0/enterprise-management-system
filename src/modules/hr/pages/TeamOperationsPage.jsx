@@ -40,7 +40,7 @@ import { useToast } from '../../../shared/context/ToastContext';
 import { hrService } from '../services/hrService';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { DayTimeLogModal } from '../../../shared/components/modals/DayTimeLogModal';
-import { getUserModulePermissions, isHRorAdmin as checkIsHRorAdmin, isAdmin as checkIsAdmin, canAccessModule, canForceClockOut } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isHRorAdmin as checkIsHRorAdmin, isAdmin as checkIsAdmin, canAccessModule, canForceClockOut, isEmployeeArchived, getEmployeeLeftDate } from '../../../shared/utils/permissionUtils';
 import { subscribeToSyncEvents } from '../../../shared/services/realtimeSyncService';
 import { calculateShiftWorkSeconds, calculateAutoOvertimeSeconds, getTaskTodaySeconds, getLocalDateString, getIstTimeString, readTimerStorage, normalizePunchSessions, performShiftClockOut, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getUserDailyTaskBreakdown } from '../../../shared/utils/timerUtils';
 import { exportToCSV } from '../../../shared/utils/exportUtils';
@@ -762,12 +762,11 @@ export const TeamOperationsPage = () => {
 
   // Compute live states for active employees only (exclude relieved/archived ex-employees from live operations)
   const teamTodayStates = useMemo(() => {
-    const inactiveStatuses = new Set(['resigned', 'inactive', 'terminated', 'suspended', 'archived']);
     return (employees || [])
-      .filter(emp => !inactiveStatuses.has(String(emp?.status || 'active').toLowerCase()))
+      .filter(emp => !isEmployeeArchived(emp, todayStr))
       .map(emp => getEmployeeTodayState(emp))
       .filter(Boolean);
-  }, [employees, getEmployeeTodayState, syncTick]);
+  }, [employees, getEmployeeTodayState, syncTick, todayStr]);
 
   // Overall KPI counts
   const kpiStats = useMemo(() => {
@@ -1318,7 +1317,12 @@ export const TeamOperationsPage = () => {
     const isToday = targetDate === todayStr;
     const allTimesheets = getCollection(KEYS.TIMESHEETS, []);
 
-    let filteredEmployees = employees || [];
+    let filteredEmployees = (employees || []).filter(e => {
+      if (selectedAuditEmpId && selectedAuditEmpId !== 'all') return true;
+      if (!isEmployeeArchived(e, todayStr)) return true;
+      const leftDate = getEmployeeLeftDate(e);
+      return Boolean(leftDate && selectedAuditDate <= leftDate);
+    });
     if (selectedAuditEmpId && selectedAuditEmpId !== 'all') {
       filteredEmployees = filteredEmployees.filter(e =>
         String(e._id) === String(selectedAuditEmpId) ||

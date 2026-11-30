@@ -20,6 +20,7 @@ import { useHR } from '../../../hr/context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 
 const LEAD_STAGES = [
   { id: 'new', label: 'New Inquiry' },
@@ -263,7 +264,7 @@ export const AddLeadModal = ({ isOpen, onClose }) => {
               onChange={(e) => handleChange('assignedToId', e.target.value)}
               className="w-full py-2.5 px-3 rounded-[10px] border border-slate-300 dark:border-slate-600 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100 outline-none bg-white dark:bg-slate-800 cursor-pointer focus:border-blue-600"
             >
-              {employees.map(emp => (
+              {getActiveEmployees(employees).map(emp => (
                 <option key={emp._id || emp.id || emp.employeeCode} value={emp._id || emp.id} className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium">
                   {emp.name} — {emp.role} ({emp.department || 'General'})
                 </option>

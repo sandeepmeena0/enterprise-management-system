@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Employee = require('../models/Employee');
 const asyncHandler = require('../../../shared/middleware/asyncHandler');
 const { hashPassword, isPasswordHashed, encryptVaultSecret, decryptVaultSecret, sanitizeEmployeeForResponse } = require('../../../shared/utils/authCrypto');
+const { getIstDateString } = require('../../../shared/utils/dateUtils');
 
 // ─── GET /api/employees ───────────────────────────────────────────────────────
 const getEmployees = asyncHandler(async (req, res) => {
@@ -24,6 +25,31 @@ const getEmployees = asyncHandler(async (req, res) => {
   }
 
   const employees = await Employee.find(query).select('-password -passwordHistory').sort({ createdAt: 1 });
+  const todayStr = getIstDateString();
+
+  // Auto-sync any approved resignations whose Last Working Day has passed
+  const expiredEmps = employees.filter(e =>
+    e.status !== 'resigned' &&
+    e.status !== 'relieved' &&
+    e.resignation?.status === 'approved' &&
+    e.resignation?.approvedLastWorkingDay &&
+    e.resignation.approvedLastWorkingDay < todayStr
+  );
+  if (expiredEmps.length > 0) {
+    await Promise.all(expiredEmps.map(async (emp) => {
+      try {
+        const lwd = emp.resignation.approvedLastWorkingDay;
+        await Employee.updateOne(
+          { _id: emp._id },
+          { $set: { status: 'resigned', relievedDate: lwd, 'resignation.isRelieved': true }, $inc: { tokenVersion: 1 } }
+        );
+        emp.status = 'resigned';
+        emp.relievedDate = lwd;
+        emp.resignation.isRelieved = true;
+      } catch (_) {}
+    }));
+  }
+
   const sanitized = employees.map(e => sanitizeEmployeeForResponse(e, req.user));
 
   res.json({

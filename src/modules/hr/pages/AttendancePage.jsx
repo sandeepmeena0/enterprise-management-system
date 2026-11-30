@@ -34,7 +34,8 @@ import {
   canExportData,
   canViewAllAttendance as checkCanViewAllAttendance,
   canEditAttendance as checkCanEditAttendance,
-  canForceClockOut as checkCanForceClockOut
+  canForceClockOut as checkCanForceClockOut,
+  isEmployeeActiveInMonth
 } from '../../../shared/utils/permissionUtils';
 import { matchesFilter } from '../../../shared/utils/filterUtils';
 import { AttendanceLegend } from '../components/attendance/AttendanceLegend';
@@ -679,8 +680,8 @@ export const AttendancePage = () => {
               >
                 {canViewAllAttendance ? (
                   <>
-                    <option value="all">All Employees ({employees.length})</option>
-                    {employees.map(emp => (
+                    <option value="all">All Employees ({employees.filter(e => isEmployeeActiveInMonth(e, selectedYear, selectedMonth)).length})</option>
+                    {employees.filter(e => isEmployeeActiveInMonth(e, selectedYear, selectedMonth)).map(emp => (
                       <option key={emp._id} value={emp._id}>
                         {emp.name} {isEmployeeSelf(emp) ? "— It's You" : ''}
                       </option>

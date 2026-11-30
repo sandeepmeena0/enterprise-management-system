@@ -37,7 +37,7 @@ import { useToast } from '../../../shared/context/ToastContext';
 import { useWork } from '../../work/context/WorkContext';
 import { useTimer } from '../../../shared/context/TimerContext';
 import { useCRM } from '../../../shared/context/CRMContext';
-import { ROLES, ROLE_CONFIGS, getUserRole, canAccessModule, canApproveLeaves, isAdmin, isHR, getUserModulePermissions, isLeaveApplicant, isLeaveDesignatedApprover, isProjectVisibleToUser, canDeleteTask as checkCanDeleteTask, canViewAllTasks, canViewAllTickets, canPostNotices, canForceClockOut } from '../../../shared/utils/permissionUtils';
+import { ROLES, ROLE_CONFIGS, getUserRole, canAccessModule, canApproveLeaves, isAdmin, isHR, getUserModulePermissions, isLeaveApplicant, isLeaveDesignatedApprover, isProjectVisibleToUser, canDeleteTask as checkCanDeleteTask, canViewAllTasks, canViewAllTickets, canPostNotices, canForceClockOut, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { hrService } from '../services/hrService';
 import { workService } from '../../work/services/workService';
@@ -961,11 +961,11 @@ export const DashboardPage = () => {
     };
   }, [attendance, leaves, tasks, todayStr, currentUser?._id, currentUser?.employeeCode, formatSeconds, liveTelemetryMap, breakSeconds, currentBreakSeconds]);
 
-  // Team live statistics for Admin
+  // Team live statistics for Admin (active employees only)
   const teamTodayStates = React.useMemo(() => {
     if (!isUserAdminOrHR) return [];
-    return (employees || []).map(e => getEmployeeTodayState(e)).filter(Boolean);
-  }, [employees, getEmployeeTodayState, syncTick, isUserAdminOrHR]);
+    return (employees || []).filter(e => !isEmployeeArchived(e, todayStr)).map(e => getEmployeeTodayState(e)).filter(Boolean);
+  }, [employees, getEmployeeTodayState, syncTick, isUserAdminOrHR, todayStr]);
 
   const teamStats = React.useMemo(() => {
     const total = teamTodayStates.length;

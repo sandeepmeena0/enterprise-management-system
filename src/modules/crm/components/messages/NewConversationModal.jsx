@@ -22,7 +22,7 @@ import {
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useHR } from '../../../hr/context/HRContext';
 import { useCRM } from '../../../../shared/context/CRMContext';
-import { canCreateChannels } from '../../../../shared/utils/permissionUtils';
+import { canCreateChannels, isEmployeeArchived } from '../../../../shared/utils/permissionUtils';
 import { useToast } from '../../../../shared/context/ToastContext';
 
 export const NewConversationModal = ({ isOpen, onClose }) => {
@@ -49,6 +49,7 @@ export const NewConversationModal = ({ isOpen, onClose }) => {
   const hasChannelPermission = canCreateChannels(currentUser);
 
   const availableEmployees = (employees || []).filter(emp => {
+    if (isEmployeeArchived(emp)) return false;
     const isMe = emp._id === currentUserId || emp.id === currentUserId || emp.employeeCode === currentUserId || emp.email === currentUser?.email;
     if (isMe) return false;
     const q = search.toLowerCase();
@@ -61,6 +62,7 @@ export const NewConversationModal = ({ isOpen, onClose }) => {
   });
 
   const memberCandidates = (employees || []).filter(emp => {
+    if (isEmployeeArchived(emp)) return false;
     const isMe = emp._id === currentUserId || emp.id === currentUserId || emp.employeeCode === currentUserId || emp.email === currentUser?.email;
     if (isMe) return false;
     const q = memberSearch.toLowerCase();

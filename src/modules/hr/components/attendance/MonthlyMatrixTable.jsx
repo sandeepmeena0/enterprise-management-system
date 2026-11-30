@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useHR } from '../../context/HRContext';
 import { MarkAttendanceModal } from './MarkAttendanceModal';
+import { isEmployeeActiveInMonth } from '../../../../shared/utils/permissionUtils';
 import { matchesFilter } from '../../../../shared/utils/filterUtils';
 import { getCompanySettings, getWeeklyOffDays } from '../../../../shared/services/companySettingsService';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
@@ -58,7 +59,7 @@ export const MonthlyMatrixTable = ({
       displayEmployees = [currentUser];
     }
   } else if (selectedEmployeeId === 'all') {
-    displayEmployees = employees;
+    displayEmployees = employees.filter(e => isEmployeeActiveInMonth(e, year, month));
   } else {
     displayEmployees = employees.filter(e =>
       String(e._id) === String(selectedEmployeeId) ||
