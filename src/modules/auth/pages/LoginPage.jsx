@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { getCompanySettings } from '../../../shared/services/companySettingsService';
+import { getCompanySettings, fetchCompanySettingsFromDB } from '../../../shared/services/companySettingsService';
 import { ForgotPasswordModal } from '../../../shared/components/modals/ForgotPasswordModal';
 
 export const LoginPage = () => {
@@ -34,6 +34,9 @@ export const LoginPage = () => {
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
   React.useEffect(() => {
+    fetchCompanySettingsFromDB().then((fresh) => {
+      if (fresh) setCompanySettings(fresh);
+    }).catch(() => {});
     const handleUpdate = () => setCompanySettings(getCompanySettings());
     window.addEventListener('company-settings-updated', handleUpdate);
     return () => window.removeEventListener('company-settings-updated', handleUpdate);
@@ -67,11 +70,13 @@ export const LoginPage = () => {
     }
   };
 
-  const displayCompanyName = companySettings?.showCompanyNameOnLogin && companySettings?.companyName
-    ? companySettings.companyName
+  const showBrand = Boolean(companySettings?.showCompanyNameOnLogin);
+  const brandName = companySettings?.companyName || companySettings?.shortName || '';
+  const displayCompanyName = showBrand && brandName
+    ? brandName
     : 'ENTERPRISE WORKSPACE';
 
-  const displayTagline = companySettings?.showCompanyNameOnLogin && companySettings?.tagline
+  const displayTagline = showBrand && companySettings?.tagline
     ? companySettings.tagline
     : 'Enterprise Management System & CRM';
 

@@ -387,7 +387,19 @@ export const CompanyBrandingTab = ({ onNavigateTab }) => {
               <input
                 type="checkbox"
                 checked={!!formData.showCompanyNameOnLogin}
-                onChange={e => handleChange('showCompanyNameOnLogin', e.target.checked)}
+                onChange={async (e) => {
+                  const nextVal = e.target.checked;
+                  handleChange('showCompanyNameOnLogin', nextVal);
+                  try {
+                    await saveCompanySettings({ showCompanyNameOnLogin: nextVal }, currentUser);
+                    addToast(
+                      nextVal
+                        ? '🏢 Company name & logo are now visible on Login screen!'
+                        : '🔒 Login screen reverted to generic "Enterprise Workspace".',
+                      'success'
+                    );
+                  } catch (_) {}
+                }}
                 className="sr-only"
               />
               <span className={`block w-full h-full rounded-full transition-colors ${
