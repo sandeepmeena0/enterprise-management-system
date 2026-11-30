@@ -18,12 +18,11 @@ export const OverdueTaskModal = ({
   onContinueAnyway
 }) => {
   const { handleBackdropClick, handleCardClick } = useModalUX({ onClose, isOpen: Boolean(task) });
-
-  if (!task) return null;
-
   const [customDate, setCustomDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { addToast } = useToast();
+
+  if (!task) return null;
 
   const handleQuickExtend = async (days) => {
     setSubmitting(true);
