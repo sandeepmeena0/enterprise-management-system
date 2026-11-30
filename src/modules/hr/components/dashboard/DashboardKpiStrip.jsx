@@ -11,6 +11,7 @@ import {
   ListTodo,
   Calendar as CalendarIcon
 } from 'lucide-react';
+import { getActiveEmployees } from '../../../../shared/utils/permissionUtils';
 
 export const DashboardKpiStrip = ({
   isUserAdminOrHR,
@@ -50,7 +51,7 @@ export const DashboardKpiStrip = ({
               <Users size={13} color="#0284c7" />
             </div>
             <div className="text-lg font-extrabold text-slate-900 dark:text-white">
-              {(employees || []).length}
+              {teamStats.total ?? getActiveEmployees(employees).length}
             </div>
           </div>
 
