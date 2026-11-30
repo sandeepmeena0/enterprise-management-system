@@ -2269,7 +2269,7 @@ export const TeamOperationsPage = () => {
                     <th className="px-4 py-3 font-bold">Breaks Logged</th>
                     <th className="px-4 py-3 font-bold">Tasks Worked</th>
                     <th className="px-4 py-3 font-bold">Shift vs. Task Invariant</th>
-                    <th className="px-4 py-3 font-bold text-right">Audit Trail</th>
+                    <th className="px-4 py-3 font-bold text-right sticky right-0 z-10 bg-slate-50 dark:bg-slate-800/80 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Audit Trail</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2417,7 +2417,7 @@ export const TeamOperationsPage = () => {
                         </td>
 
                         {/* Action: Open Day Log Modal for that date */}
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
                           <button
                             onClick={() => handleOpenDayLog(record.emp, selectedAuditDate)}
                             className="inline-flex items-center gap-1 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-md py-1 px-2.5 text-xs font-bold cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors shadow-xs"

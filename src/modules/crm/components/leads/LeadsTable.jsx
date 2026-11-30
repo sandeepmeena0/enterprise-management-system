@@ -166,7 +166,7 @@ export const LeadsTable = ({
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-      <div className="overflow-x-auto min-h-[260px] max-h-[680px]">
+      <div className="overflow-x-auto min-h-[260px] max-h-[680px] relative">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">
@@ -203,7 +203,7 @@ export const LeadsTable = ({
                   Created <ArrowUpDown size={11} />
                 </div>
               </th>
-              <th className="w-[50px] py-2 px-2.5 text-center">Action</th>
+              <th className="w-[50px] py-2 px-2.5 text-center sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -217,7 +217,7 @@ export const LeadsTable = ({
                 return (
                   <tr
                     key={lead._id ? `${lead._id}_${lIdx}` : (lead.id ? `${lead.id}_${lIdx}` : `lead_${lIdx}`)}
-                    className={`border-b border-slate-100 dark:border-slate-800 transition-colors ${
+                    className={`group border-b border-slate-100 dark:border-slate-800 transition-colors ${
                       isSelected
                         ? 'bg-blue-50/70 dark:bg-blue-900/30'
                         : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
@@ -434,7 +434,11 @@ export const LeadsTable = ({
                     </td>
 
                     {/* Actions Menu */}
-                    <td className="py-[7px] px-2.5 text-center relative whitespace-nowrap">
+                    <td className={`py-[7px] px-2.5 text-center relative whitespace-nowrap sticky right-0 z-10 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)] ${
+                      isSelected
+                        ? 'bg-blue-50/70 dark:bg-blue-900/30'
+                        : 'bg-white dark:bg-slate-900 group-hover:bg-slate-50/80 dark:group-hover:bg-slate-800/60'
+                    }`}>
                       <button
                         onClick={(e) => handleToggleMenu(e, lead)}
                         className={`border-none rounded w-6 h-6 flex items-center justify-center cursor-pointer mx-auto transition-colors ${
