@@ -63,8 +63,13 @@ const applySingleItemMutation = (storageKey, payload, codeField = null) => {
       localStorage.setItem(storageKey, JSON.stringify(list));
     }
 
-    window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: storageKey, remote: true, action } }));
-    window.dispatchEvent(new CustomEvent('ems_remote_sync', { detail: { key: storageKey, action, item, id: targetId } }));
+    const appliedLocally = Boolean(action === 'delete' || (item && (action === 'create' || action === 'update' || action === 'comment')));
+    window.dispatchEvent(new CustomEvent('hrms_storage_change', {
+      detail: { key: storageKey, remote: true, action, fromSocketMutation: appliedLocally }
+    }));
+    if (!appliedLocally) {
+      window.dispatchEvent(new CustomEvent('ems_remote_sync', { detail: { key: storageKey, action, item, id: targetId } }));
+    }
   } catch (err) {
     console.warn(`[RealtimeSync] Failed applying mutation for ${storageKey}:`, err);
   }

@@ -294,9 +294,21 @@ export const HRProvider = ({ children }) => {
         setCurrentUser(null);
       }
     };
+    const hydrateFromLocalKey = (key) => {
+      if (key === KEYS.EMPLOYEES || key === 'ems_employees') setEmployees(getCollection(KEYS.EMPLOYEES) || []);
+      else if (key === KEYS.LEAVES || key === 'ems_leaves') setLeaves(getCollection(KEYS.LEAVES) || []);
+      else if (key === KEYS.HOLIDAYS) setHolidays(getCollection(KEYS.HOLIDAYS) || []);
+      else if (key === KEYS.APPRECIATIONS) setAppreciations(getCollection(KEYS.APPRECIATIONS) || []);
+      else if (key === KEYS.RESIGNATIONS) setResignations(getCollection(KEYS.RESIGNATIONS) || []);
+      else if (key === KEYS.ATTENDANCE || key === 'ems_attendance') setAttendance(getCollection(KEYS.ATTENDANCE) || []);
+    };
     const handleStorageUpdate = (e) => {
       if (e.detail?.key === 'ems_auth_session' || e.detail?.key === 'EMS_USER_PERMISSIONS') {
         syncAuthSessionUser();
+      }
+      if (e.detail?.fromSocketMutation && e.detail?.key) {
+        hydrateFromLocalKey(e.detail.key);
+        return;
       }
       if (isFetchingRef.current) return;
       if (e.detail?.key && hrKeys.includes(e.detail.key)) {

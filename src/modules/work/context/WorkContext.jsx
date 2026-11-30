@@ -1269,14 +1269,14 @@ export const WorkProvider = ({ children }) => {
       }
     });
 
-    // Socket-aware periodic safety-net sync (0ms live sync via Socket.IO; 120s poll when connected, 20s fallback when disconnected)
+    // Socket-aware periodic safety-net sync (0ms live sync via Socket.IO; 5m poll when connected, 60s fallback when disconnected)
     let pollTick = 0;
     const syncInterval = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       pollTick += 1;
-      if (isSocketConnected() && pollTick % 6 !== 0) return;
+      if (isSocketConnected() && pollTick % 5 !== 0) return;
       scheduleDebouncedLoad(true);
-    }, 20000);
+    }, 60000);
 
     const handleTelemetryUpdate = (e) => {
       const data = e?.detail;
@@ -1511,7 +1511,8 @@ export const WorkProvider = ({ children }) => {
     let lastFocusLoadTs = 0;
     const handleFocus = () => {
       const now = Date.now();
-      if (now - lastFocusLoadTs < 15000) return;
+      const cooldown = isSocketConnected() ? 300000 : 30000;
+      if (now - lastFocusLoadTs < cooldown) return;
       lastFocusLoadTs = now;
       scheduleDebouncedLoad(true);
     };

@@ -256,14 +256,18 @@ export const AuthProvider = ({ children }) => {
     // Initial check on mount
     syncCurrentSessionUser();
 
-    // Re-verify immediately whenever browser window gains focus
+    // Re-verify on window focus with a 3-minute cooldown (saves Render API calls)
+    let lastFocusCheck = Date.now();
     const onWindowFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusCheck < 180000) return;
+      lastFocusCheck = now;
       syncCurrentSessionUser();
     };
     window.addEventListener('focus', onWindowFocus);
 
-    // Periodic check every 2 minutes for cross-device live sync (saves bandwidth)
-    const intervalId = setInterval(syncCurrentSessionUser, 120000);
+    // Periodic check every 5 minutes for cross-device live sync (Socket.IO handles instant updates)
+    const intervalId = setInterval(syncCurrentSessionUser, 300000);
 
     // Subscribe to cross-tab broadcast events (0ms latency across tabs)
     const unsubscribeSync = subscribeToSyncEvents((event) => {

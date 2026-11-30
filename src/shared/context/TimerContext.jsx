@@ -2636,7 +2636,7 @@ export const TimerProvider = ({ children }) => {
     const hbInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       pulseHeartbeat();
-    }, 60000);
+    }, 180000);
     return () => clearInterval(hbInterval);
   }, [isClockedIn, isOnBreak, userKey, hydratedUserKey, targetEmpId, targetEmpCode, breakType]);
 

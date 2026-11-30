@@ -819,8 +819,9 @@ export const CRMProvider = ({ children }) => {
     const syncIfVisible = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         const now = Date.now();
-        // 20s cooldown prevents firing 12 duplicate HTTP requests when clicking between tabs
-        if (now - lastFocusSyncRef.current < 20000) return;
+        // When Socket.IO is connected, use 5-minute safety cooldown; when disconnected, 30s
+        const cooldownMs = isSocketConnected() ? 300000 : 30000;
+        if (now - lastFocusSyncRef.current < cooldownMs) return;
         lastFocusSyncRef.current = now;
         refreshAllCRM();
       }
@@ -845,7 +846,7 @@ export const CRMProvider = ({ children }) => {
       }
     };
 
-    const interval = setInterval(pollIfNeeded, 45000);
+    const interval = setInterval(pollIfNeeded, 90000);
     window.addEventListener('focus', syncIfVisible);
     document.addEventListener('visibilitychange', syncIfVisible);
     window.addEventListener('ems_remote_sync', handleRemoteSync);

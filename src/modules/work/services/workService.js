@@ -12,7 +12,7 @@ import { matchesFilter, matchesAssignee, matchesProject, matchesSearch, matchesD
 let backendOnlineCache = null;
 let lastCheckTime = 0;
 let backendCheckPromise = null;
-const CACHE_TTL_MS = 25000; // 25s cache to prevent repeated 500 error spam when backend is offline
+const CACHE_TTL_MS = 120000; // 2m cache to avoid repeated /health pings on Render
 
 const isBackendAvailable = async () => {
   const now = Date.now();
