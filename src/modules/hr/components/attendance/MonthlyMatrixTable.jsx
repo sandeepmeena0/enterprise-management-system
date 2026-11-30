@@ -221,7 +221,7 @@ export const MonthlyMatrixTable = ({
                     const inStr = safeRecord?.clockInTime || safeRecord?.clockIn;
                     const outStr = safeRecord?.clockOutTime || safeRecord?.clockOut;
                     const timeDetail = inStr ? ` | In: ${inStr}${outStr ? ` • Out: ${outStr}` : ' (Active)'}` : '';
-                    const canOpenCell = !isFuture && (canEdit || isSelf);
+                    const canOpenCell = !isFuture && (canEdit || isEmployeeSelf(emp));
 
                     return (
                       <td
