@@ -278,6 +278,51 @@ export const LeadsTable = ({
                             );
                           })()}
                         </div>
+                        {/* Latest Conversation / Activity Update Preview */}
+                        {(() => {
+                          const latestAct = Array.isArray(lead.activities) && lead.activities.length > 0 ? lead.activities[0] : null;
+                          if (latestAct) {
+                            const icon = latestAct.type === 'call' ? '📞' : latestAct.type === 'meeting' ? '🤝' : latestAct.type === 'email' ? '✉️' : '📝';
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => onViewLead(lead)}
+                                className="mt-1 text-left inline-flex items-center gap-1 max-w-[230px] py-0.5 px-1.5 rounded bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 dark:hover:border-blue-700 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors"
+                                title={`${latestAct.author || 'Team'}: ${latestAct.text}`}
+                              >
+                                <span className="shrink-0">{icon}</span>
+                                <span className="truncate font-medium">{latestAct.text}</span>
+                                {lead.activities.length > 1 && (
+                                  <span className="shrink-0 text-[9px] font-bold text-blue-600 dark:text-blue-400">
+                                    +{lead.activities.length - 1}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          }
+                          if (lead.notes) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => onViewLead(lead)}
+                                className="mt-1 text-left inline-flex items-center gap-1 max-w-[230px] py-0.5 px-1.5 rounded bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400 hover:text-blue-600 cursor-pointer transition-colors"
+                                title={lead.notes}
+                              >
+                                <span className="shrink-0">📝</span>
+                                <span className="truncate">{lead.notes}</span>
+                              </button>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => onViewLead(lead)}
+                              className="mt-0.5 text-left text-[9.5px] font-semibold text-blue-500/80 hover:text-blue-600 dark:text-blue-400/80 bg-transparent border-none p-0 cursor-pointer w-fit"
+                            >
+                              + Log conversation update
+                            </button>
+                          );
+                        })()}
                       </div>
                     </td>
 

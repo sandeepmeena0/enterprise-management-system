@@ -150,7 +150,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
               <th className="py-2 px-2.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider w-[115px]">
                 Status
               </th>
-              <th className="py-2 px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right w-[90px]">
+              <th className="py-2 px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right w-[90px] sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
                 Action
               </th>
             </tr>
@@ -178,7 +178,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                 <tr
                   key={task._id}
                   onClick={() => onSelectTask && onSelectTask(task)}
-                  className={`border-b border-slate-100 dark:border-slate-800/80 cursor-pointer transition-colors ${isSelected ? 'bg-slate-50 dark:bg-slate-800/60' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}`}
+                  className={`group border-b border-slate-100 dark:border-slate-800/80 cursor-pointer transition-colors ${isSelected ? 'bg-slate-50 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}`}
                 >
                   {/* Checkbox */}
                   <td className="py-1.5 px-2.5">
@@ -486,7 +486,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                   </td>
 
                   {/* Action Column with Quick Complete Button */}
-                  <td className="py-1.5 px-2.5 text-right relative whitespace-nowrap">
+                  <td className={`py-1.5 px-2.5 text-right relative whitespace-nowrap sticky right-0 z-10 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)] ${isSelected ? 'bg-slate-50 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-50/80 dark:group-hover:bg-slate-800/40'}`}>
                     <div className="inline-flex items-center gap-1">
                       {task.status !== 'completed' ? (
                         <button

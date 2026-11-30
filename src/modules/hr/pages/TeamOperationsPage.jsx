@@ -1797,7 +1797,7 @@ export const TeamOperationsPage = () => {
                     <th className="px-4 py-3 font-bold">Punch Times</th>
                     <th className="px-4 py-3 font-bold">Net Work Time</th>
                     <th className="px-4 py-3 font-bold">Active Running Task</th>
-                    <th className="px-4 py-3 font-bold text-right">Admin Overrides</th>
+                    <th className="px-4 py-3 font-bold text-right sticky right-0 z-10 bg-slate-50 dark:bg-slate-800/80 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Admin Overrides</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2031,7 +2031,7 @@ export const TeamOperationsPage = () => {
                           </td>
 
                           {/* Admin / Shift Control Actions (strictly gated by Force Clock-Out / Shift Control permission) */}
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
                             <div className="inline-flex items-center gap-1.5">
                               {/* Emergency Clock-In (Only if user has Shift Control permission or own row) */}
                               {!item.isClockedIn && (hasShiftControlPermission || isSelfEmployee(emp)) && (
