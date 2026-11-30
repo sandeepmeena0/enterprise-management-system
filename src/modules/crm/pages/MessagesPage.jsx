@@ -51,8 +51,8 @@ import { NewConversationModal } from '../components/messages/NewConversationModa
 import { ChatMediaViewerModal } from '../components/messages/ChatMediaViewerModal';
 import { VoiceMemoPlayer } from '../components/messages/VoiceMemoPlayer';
 import { LiveVoiceHuddleBar } from '../components/messages/LiveVoiceHuddleBar';
-import { ScreenShareModal } from '../components/messages/ScreenShareModal';
 import { CallAndScreenHistoryModal } from '../components/messages/CallAndScreenHistoryModal';
+import { useCallAndScreen } from '../../../shared/context/CallAndScreenContext';
 import { processFileForChat, downloadChatAttachment, fetchChatAttachmentMedia } from '../utils/chatMediaUtils';
 import { getDmPartner, getUnreadCountForUser } from '../utils/chatPrivacyUtils';
 import { useToast } from '../../../shared/context/ToastContext';
@@ -198,12 +198,13 @@ export const MessagesPage = () => {
   const [activeReactionPickerMsgId, setActiveReactionPickerMsgId] = useState(null);
   const typingTimeoutRef = useRef(null);
 
-  // Screen Share & Live Huddle State
-  const [screenStream, setScreenStream] = useState(null);
-  const [isScreenShareOpen, setIsScreenShareOpen] = useState(false);
-  const [isScreenShareHost, setIsScreenShareHost] = useState(false);
-  const [screenShareSessionConv, setScreenShareSessionConv] = useState(null);
-  const [screenShareSessionData, setScreenShareSessionData] = useState(null);
+  // Screen Share & Live Huddle State (globally persisted in CallAndScreenContext)
+  const {
+    screenStream,
+    startScreenShare: startGlobalScreenShare,
+    watchScreenShare,
+    openScreenShareModal
+  } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const messagesEndRef = useRef(null);
@@ -612,14 +613,11 @@ export const MessagesPage = () => {
     const unsubScreenStopped = subscribeSocketEvent('screen:stopped', (data) => {
       if (!data) return;
       const stoppedConvId = String(data.conversationId);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(`ems_screenshare_${stoppedConvId}`);
+      }
       if (stoppedConvId === String(activeConv?.id)) {
         setActiveScreenShare(null);
-      }
-      const activeSessionId = String(screenShareSessionConv?.id || screenShareSessionData?.convId || '');
-      if (!isScreenShareHost && activeSessionId && activeSessionId === stoppedConvId) {
-        setIsScreenShareOpen(false);
-        setScreenShareSessionConv(null);
-        setScreenShareSessionData(null);
       }
     });
 
@@ -629,7 +627,7 @@ export const MessagesPage = () => {
       unsubScreenStarted();
       unsubScreenStopped();
     };
-  }, [screenShareKey, syncScreenShare, activeConv?.id, isScreenShareHost, screenShareSessionConv?.id, screenShareSessionData?.convId]);
+  }, [screenShareKey, syncScreenShare, activeConv?.id]);
 
   // Auto-connect viewer stream if navigated from global IncomingScreenShareModal
   useEffect(() => {
@@ -652,152 +650,16 @@ export const MessagesPage = () => {
               startedAt: pending.startedAt || Date.now()
             };
             setActiveScreenShare(sessionData);
-            setScreenShareSessionData(sessionData);
-            setScreenShareSessionConv(activeConv);
-            setIsScreenShareHost(false);
-            setIsScreenShareOpen(true);
+            watchScreenShare(activeConv, sessionData);
           }
         }
       }
     } catch (_) {}
-  }, [activeConv?.id, activeConversationId]);
+  }, [activeConv, activeConversationId, watchScreenShare]);
 
-  // Screen share controls
-  const startScreenShare = async () => {
-    if (!isClockedIn) {
-      addToast('🔒 Shift Clock-In Required: You must clock into your shift to share your screen.', 'warning');
-      return;
-    }
-    if (isOnBreak) {
-      addToast('☕ Screen sharing is paused while on break.', 'warning');
-      return;
-    }
-    if (!canScreenShare(currentUser)) {
-      addToast('Screen share is disabled for your role.', 'error');
-      return;
-    }
-    if (!isSocketConnected()) {
-      addToast('📡 Real-time signaling server is currently reconnecting. Screen share will resume once connected.', 'warning');
-      return;
-    }
-
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        addToast('Screen sharing is not supported by your browser.', 'error');
-        return;
-      }
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: { cursor: 'always' },
-          audio: true
-        });
-      } catch (displayErr) {
-        if (displayErr.name === 'NotAllowedError') throw displayErr;
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: { cursor: 'always' },
-          audio: false
-        });
-      }
-
-      setScreenStream(stream);
-      setIsScreenShareHost(true);
-      setIsScreenShareOpen(true);
-      setScreenShareSessionConv(activeConv);
-
-      const targetPartner = !activeIsChannel ? getDmPartner(activeConv, currentUser, employees) : null;
-      const targetUserId = targetPartner?._id || targetPartner?.id;
-      const targetEmployeeCode = targetPartner?.employeeCode;
-      const targetEmail = targetPartner?.email;
-
-      const sessionData = {
-        hostId: String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || 'host'),
-        hostName: currentUser?.name || 'Teammate',
-        hostAvatar: currentUser?.avatar || '',
-        hostRole: currentUser?.role || 'Team Member',
-        convId: activeConv.id,
-        startedAt: Date.now()
-      };
-      setScreenShareSessionData(sessionData);
-      if (screenShareKey && typeof localStorage !== 'undefined') {
-        localStorage.setItem(screenShareKey, JSON.stringify(sessionData));
-        setActiveScreenShare(sessionData);
-        window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: screenShareKey } }));
-      }
-
-      emitSocketEvent('screen:start', {
-        conversationId: activeConv.id,
-        host: {
-          id: sessionData.hostId,
-          name: sessionData.hostName,
-          avatar: sessionData.hostAvatar,
-          role: sessionData.hostRole
-        },
-        targetUserId,
-        targetEmployeeCode,
-        targetEmail,
-        isChannel: activeIsChannel,
-        channelName: activeConv?.channelName || activeConv?.name || '',
-        startedAt: sessionData.startedAt
-      });
-
-      stream.getVideoTracks()[0].onended = () => {
-        stopScreenShare();
-      };
-
-      if (activeConv) {
-        sendMessage(activeConv.id, `🖥️ Started live screen share session.`);
-      }
-      addToast('🖥️ Live Screen Sharing started', 'success');
-    } catch (err) {
-      if (err.name !== 'NotAllowedError') {
-        console.error('Error starting screen share:', err);
-        addToast('Failed to start screen share.', 'error');
-      }
-    }
-  };
-
-  const stopScreenShare = () => {
-    const sessionConv = screenShareSessionConv || activeConv;
-    const sessionData = screenShareSessionData || activeScreenShare;
-    const targetPartner = !activeIsChannel ? getDmPartner(sessionConv, currentUser, employees) : null;
-    const targetUserId = targetPartner?._id || targetPartner?.id;
-    const targetEmployeeCode = targetPartner?.employeeCode;
-
-    const startedAt = sessionData?.startedAt || Date.now();
-    const durationSeconds = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
-    const mins = Math.floor(durationSeconds / 60);
-    const secs = durationSeconds % 60;
-    const durationText = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-
-    emitSocketEvent('screen:stop', {
-      conversationId: sessionConv?.id,
-      targetUserId,
-      targetEmployeeCode,
-      durationSeconds,
-      durationText
-    });
-
-    if (screenStream) {
-      screenStream.getTracks().forEach(track => track.stop());
-      setScreenStream(null);
-    }
-    setIsScreenShareHost(false);
-    setIsScreenShareOpen(false);
-    setScreenShareSessionConv(null);
-    setScreenShareSessionData(null);
-
-    const sKey = sessionConv?.id ? `ems_screenshare_${sessionConv.id}` : screenShareKey;
-    if (sKey && typeof localStorage !== 'undefined') {
-      localStorage.removeItem(sKey);
-      setActiveScreenShare(null);
-      window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: sKey } }));
-    }
-
-    if (activeConv) {
-      sendMessage(activeConv.id, `⏹️ Live screen share session ended.`);
-    }
-    addToast('Screen share stopped', 'info');
+  // Screen share control
+  const startScreenShare = () => {
+    if (activeConv) startGlobalScreenShare(activeConv);
   };
 
   const handleDeleteMessage = async (messageId) => {
@@ -1106,7 +968,7 @@ export const MessagesPage = () => {
                     {/* Screen Share Button */}
                     <button
                       type="button"
-                      onClick={screenStream ? () => setIsScreenShareOpen(true) : startScreenShare}
+                      onClick={screenStream ? openScreenShareModal : startScreenShare}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                         screenStream
                           ? 'bg-rose-500 text-white border-rose-600 shadow-md animate-pulse'
@@ -1176,12 +1038,7 @@ export const MessagesPage = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsScreenShareHost(false);
-                        setScreenShareSessionConv(activeConv);
-                        setScreenShareSessionData(activeScreenShare);
-                        setIsScreenShareOpen(true);
-                      }}
+                      onClick={() => watchScreenShare(activeConv, activeScreenShare)}
                       className="px-3 py-1 rounded-lg bg-white text-indigo-700 hover:bg-slate-100 font-extrabold text-xs cursor-pointer border-0 shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105 shrink-0"
                     >
                       <Eye size={13} />
@@ -1553,22 +1410,6 @@ export const MessagesPage = () => {
         attachment={viewerAttachment}
         conversationId={activeConv?.id}
         onClose={() => setViewerAttachment(null)}
-      />
-
-      <ScreenShareModal
-        isOpen={isScreenShareOpen}
-        onClose={() => {
-          setIsScreenShareOpen(false);
-          setScreenShareSessionConv(null);
-          setScreenShareSessionData(null);
-        }}
-        activeConv={screenShareSessionConv || activeConv}
-        currentUser={currentUser}
-        stream={screenStream}
-        isHost={isScreenShareHost}
-        hostInfo={screenShareSessionData || activeScreenShare}
-        targetUserId={!activeIsChannel ? getDmPartner(screenShareSessionConv || activeConv, currentUser, employees)?._id : null}
-        onStopSharing={stopScreenShare}
       />
 
       <CallAndScreenHistoryModal

@@ -344,6 +344,11 @@ export const ScreenShareModal = ({
     // 3. Presenter stopped sharing screen
     const unsubStopped = subscribeSocketEvent('screen:stopped', (data) => {
       if (!data || String(data.conversationId) !== String(effectiveConvId)) return;
+      if (typeof localStorage !== 'undefined') {
+        const sKey = `ems_screenshare_${effectiveConvId}`;
+        localStorage.removeItem(sKey);
+        window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: sKey } }));
+      }
       addToast('Screen share session ended by presenter', 'info');
       onClose();
     });

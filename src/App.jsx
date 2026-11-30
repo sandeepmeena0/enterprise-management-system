@@ -15,6 +15,7 @@ import { LoginPage } from './modules/auth/pages/LoginPage';
 import { HRProvider } from './modules/hr/context/HRContext';
 import { WorkProvider } from './modules/work/context/WorkContext';
 import { CRMProvider } from './shared/context/CRMContext';
+import { CallAndScreenProvider } from './shared/context/CallAndScreenContext';
 
 // Route-Level Code Splitting with Automatic Deployment Chunk-Refresh Recovery
 const isChunkLoadError = (err) => {
@@ -90,6 +91,7 @@ export function App() {
                 <WorkProvider>
                   <CRMProvider>
                   <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                    <CallAndScreenProvider>
                     <Suspense fallback={<RouteFallback />}>
                     <Routes>
                       {/* ── Public Auth Routes ── */}
@@ -154,6 +156,7 @@ export function App() {
                     </Route>
                   </Routes>
                   </Suspense>
+                  </CallAndScreenProvider>
                 </BrowserRouter>
               </CRMProvider>
             </WorkProvider>

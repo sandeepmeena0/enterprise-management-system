@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, ArrowLeft, Phone, PhoneOff, Mic, MicOff, Radio, MessageSquare } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
 import { useAuth } from '../../context/AuthContext';
 import { useHR } from '../../../modules/hr/context/HRContext';
 import { useCRM } from '../../context/CRMContext';
+import { useCallAndScreen } from '../../context/CallAndScreenContext';
 import { useUserShiftStatus } from '../../../modules/crm/utils/useUserShiftStatus';
 import { IncomingCallModal } from '../../../modules/crm/components/messages/IncomingCallModal';
 import { IncomingScreenShareModal } from '../../../modules/crm/components/messages/IncomingScreenShareModal';
+import { ScreenShareModal } from '../../../modules/crm/components/messages/ScreenShareModal';
 import { ringtoneService } from '../../../modules/crm/utils/ringtoneService';
 import { emitSocketEvent } from '../../services/socketService';
 import { canAccessModule } from '../../utils/permissionUtils';
@@ -292,6 +294,31 @@ export const Layout = () => {
 
   const requiredModule = getRequiredModuleForPath(location.pathname);
   const hasRouteAccess = !requiredModule || canAccessModule(effectiveUser, requiredModule);
+  const {
+    screenStream,
+    isScreenShareOpen,
+    isScreenShareHost,
+    screenShareSessionConv,
+    screenShareSessionData,
+    stopScreenShare,
+    closeScreenShareModal,
+    callState,
+    isMuted,
+    callDuration,
+    isCallTimerRunning,
+    activeCallConv,
+    activeCallPartner,
+    cancelCall,
+    endCall,
+    toggleMute
+  } = useCallAndScreen();
+
+  const isOnMessagesRoute = location.pathname.startsWith('/messages') || location.pathname.startsWith('/chat');
+  const formatFloatingTimer = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = Math.floor(secs % 60);
+    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+  };
 
   return (
     <div className="flex min-h-screen bg-slate-100 dark:bg-slate-950 overflow-x-hidden relative">
@@ -354,6 +381,71 @@ export const Layout = () => {
         onWatch={handleWatchIncomingScreen}
         onDismiss={() => setIncomingScreenShare(null)}
       />
+
+      {/* 🖥️ Global Persistent Live Screen Share Modal (survives CRM tab switches like Google Meet) */}
+      <ScreenShareModal
+        isOpen={isScreenShareOpen}
+        onClose={closeScreenShareModal}
+        activeConv={screenShareSessionConv}
+        currentUser={effectiveUser}
+        stream={screenStream}
+        isHost={isScreenShareHost}
+        hostInfo={screenShareSessionData}
+        onStopSharing={stopScreenShare}
+      />
+
+      {/* 📞 Global Floating Call Pill when navigating outside Messages */}
+      {callState !== 'idle' && !isOnMessagesRoute && (
+        <div className="fixed bottom-5 left-5 z-[1040] bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/90 px-3.5 py-2.5 flex items-center gap-3 animate-fade-in">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${callState === 'outgoing_ringing' ? 'bg-blue-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold truncate max-w-[160px]">
+                {activeCallPartner?.name || activeCallConv?.channelName || activeCallConv?.name || 'Voice Call'}
+              </div>
+              <div className="text-[10.5px] text-slate-300 font-semibold flex items-center gap-1.5">
+                {callState === 'outgoing_ringing' ? (
+                  <span>Ringing 📞...</span>
+                ) : isCallTimerRunning ? (
+                  <span className="font-mono text-emerald-400 font-bold">{formatFloatingTimer(callDuration)}</span>
+                ) : (
+                  <span>Waiting to join...</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {callState === 'connected' && (
+              <button
+                type="button"
+                onClick={toggleMute}
+                className={`p-1.5 rounded-lg border-0 cursor-pointer transition-colors ${isMuted ? 'bg-rose-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}`}
+                title={isMuted ? 'Unmute' : 'Mute'}
+              >
+                {isMuted ? <MicOff size={14} /> : <Mic size={14} />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('/messages')}
+              className="p-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold border-0 cursor-pointer flex items-center gap-1"
+              title="Return to Chat"
+            >
+              <MessageSquare size={12} />
+              <span>Chat</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => (callState === 'outgoing_ringing' ? cancelCall(false) : endCall())}
+              className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border-0 cursor-pointer"
+              title={callState === 'outgoing_ringing' ? 'Cancel Call' : 'End Call'}
+            >
+              <PhoneOff size={14} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
