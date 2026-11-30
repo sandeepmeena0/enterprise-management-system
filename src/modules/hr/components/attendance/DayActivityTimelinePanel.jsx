@@ -87,7 +87,10 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
     const allAudits = getCollection(KEYS.ATTENDANCE_AUDIT) || [];
 
     // Canonical task breakdown for this user + date
-    const breakdown = getUserDailyTaskBreakdown(employee, date, allTasks, allTimesheets, null);
+    const breakdown = getUserDailyTaskBreakdown(employee, date, {
+      tasks: allTasks,
+      timesheets: allTimesheets
+    });
 
     // Match timesheet rows for exact startTime / endTime windows
     const dayTimesheets = allTimesheets.filter(ts =>
@@ -163,7 +166,7 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
     });
 
     // 3. Tasks worked (enrich with startTime & endTime from timesheets or task timestamps)
-    const enrichedTasks = breakdown.tasks.map((t, idx) => {
+    const enrichedTasks = (breakdown?.tasksWorked || []).map((t, idx) => {
       const matchedTs = dayTimesheets.find(ts =>
         (t.taskCode && ts.taskCode && String(ts.taskCode).toLowerCase() === String(t.taskCode).toLowerCase()) ||
         (t.taskId && ts.taskId && String(ts.taskId) === String(t.taskId)) ||
@@ -241,7 +244,7 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
         clockIn: firstIn ? formatClock12(firstIn) : '—',
         clockOut: lastOut ? formatClock12(lastOut) : (attRecord?.status === 'present' && isToday ? '🟢 Active' : '—'),
         shiftDuration: shiftHoursText,
-        taskDuration: breakdown.totalDurationText || '0m',
+        taskDuration: breakdown?.totalTaskDurationText || '0m',
         taskCount: enrichedTasks.length,
         breakCount: breaks.length
       },
