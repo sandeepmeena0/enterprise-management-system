@@ -49,28 +49,30 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
 
   const canGrantAccess = canUserGrantPermissions(currentUser);
 
-  // Smart calculation of next available employee code (ignores outlier test codes >= 900 like EMP-999)
-  const getNextAvailableCode = () => {
+  // Smart calculation of next available employee/admin code by role prefix (ADM-XXX vs EMP-XXX)
+  const getNextAvailableCode = (role = formData?.systemRole || 'team_member') => {
+    const prefix = String(role || '').toLowerCase() === 'admin' ? 'ADM' : 'EMP';
     const existingCodes = (employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim()).filter(Boolean);
+    const prefixRegex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
     const nums = [];
     existingCodes.forEach(code => {
-      const match = code.match(/\d+/g);
-      if (match) {
-        const num = parseInt(match[match.length - 1], 10);
+      const m = code.match(prefixRegex);
+      if (m) {
+        const num = parseInt(m[1], 10);
         if (!isNaN(num)) nums.push(num);
       }
     });
-    const normalNums = nums.filter(n => n < 900);
+    const normalNums = prefix === 'EMP' ? nums.filter(n => n < 900) : nums;
     const pool = normalNums.length > 0 ? normalNums : nums;
     const maxNum = pool.length > 0 ? Math.max(...pool) : 0;
-    const candidate = maxNum > 0 ? maxNum + 1 : (employees?.length || 0) + 1;
-    let nextCode = `EMP-${String(candidate).padStart(3, '0')}`;
+    const candidate = maxNum + 1;
+    let nextCode = `${prefix}-${String(candidate).padStart(3, '0')}`;
 
-    // Ensure uniqueness
+    // Ensure uniqueness across all employees
     let counter = candidate;
     while (existingCodes.some(c => c.toLowerCase() === nextCode.toLowerCase())) {
       counter++;
-      nextCode = `EMP-${String(counter).padStart(3, '0')}`;
+      nextCode = `${prefix}-${String(counter).padStart(3, '0')}`;
     }
     return nextCode;
   };
@@ -211,13 +213,13 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   // Set default unique code & password when modal opens
   useEffect(() => {
     if (isOpen) {
-      const code = getNextAvailableCode();
       const existingCodes = new Set((employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim().toLowerCase()).filter(Boolean));
       const currentSettings = getCompanySettings();
       const currentDefaultShift = `${currentSettings.shiftStartTime || '10:00 AM'} - ${currentSettings.shiftEndTime || '07:00 PM'}`;
       setFormData(prev => {
         const prevCode = String(prev.employeeCode || '').trim();
         const shouldRegenerate = !prevCode || existingCodes.has(prevCode.toLowerCase());
+        const code = getNextAvailableCode(prev.systemRole || 'team_member');
         return {
           ...prev,
           employeeCode: shouldRegenerate ? code : prev.employeeCode,
@@ -228,14 +230,20 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
     }
   }, [isOpen, employees]);
 
-  // Handle system role change and set default permissions
+  // Handle system role change: auto-apply baseline role permissions & switch ADM/EMP ID prefix
   const handleSystemRoleChange = (newRole) => {
     const defaultPerms = DEFAULT_MODULE_PERMISSIONS[newRole] || DEFAULT_MODULE_PERMISSIONS.team_member;
-    setFormData(prev => ({
-      ...prev,
-      systemRole: newRole,
-      permissions: { ...defaultPerms }
-    }));
+    const nextCode = getNextAvailableCode(newRole);
+    setFormData(prev => {
+      const curCode = String(prev.employeeCode || '').trim();
+      const isAutoPattern = !curCode || /^(EMP|ADM)-\d+$/i.test(curCode);
+      return {
+        ...prev,
+        systemRole: newRole,
+        employeeCode: isAutoPattern ? nextCode : prev.employeeCode,
+        permissions: { ...defaultPerms }
+      };
+    });
   };
 
   const handlePermissionToggle = (key) => {
@@ -374,7 +382,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
         password: formData.password || 'emp12345',
         systemRole: formData.systemRole,
         isAdmin: formData.systemRole === 'admin',
-        isSuperAdmin: formData.systemRole === 'admin',
+        isSuperAdmin: false,
         permissions: formData.permissions,
         avatar: formData.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(formData.name)}`
       });
@@ -818,8 +826,13 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
               <option value="team_member">👤 Team Member (Personal Workspace & Own Data)</option>
               <option value="team_leader">🚀 Team Leader (Team Management & Sprint Delegation)</option>
               <option value="hr">💼 HR Manager (Workforce, Leaves & Attendance)</option>
-              <option value="admin">👑 Administrator (Full Master Control)</option>
+              {checkIsAdmin(currentUser) && (
+                <option value="admin">👑 Administrator (Full Master Control • Auto ADM ID)</option>
+              )}
             </select>
+            <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1">
+              Basic permissions for <strong>{formData.systemRole.replace('_', ' ')}</strong> are auto-assigned; extra access can be adjusted below or anytime later.
+            </div>
           </div>
         </div>
 
