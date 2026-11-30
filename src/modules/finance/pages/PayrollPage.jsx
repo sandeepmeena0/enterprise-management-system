@@ -511,7 +511,11 @@ export const PayrollPage = () => {
   // VIEW 2: ADMIN & HR ENTERPRISE PAYROLL MATRIX & COMPENSATION HUB
   // =========================================================================
   // Active employees in selected payroll month (includes ex-employees ONLY up to the month they left for final settlement)
-  const activePayrollEmployees = (employees || []).filter(emp => isEmployeeActiveInMonth(emp, selectedYear, selectedMonth));
+  const [monthNameStr, yearStr] = String(selectedMonth || '').split(' ');
+  const payrollYear = parseInt(yearStr, 10) || new Date().getFullYear();
+  const mIdx = PAYROLL_MONTH_NAMES.indexOf(monthNameStr);
+  const payrollMonthNum = mIdx !== -1 ? (mIdx + 1) : (new Date().getMonth() + 1);
+  const activePayrollEmployees = (employees || []).filter(emp => isEmployeeActiveInMonth(emp, payrollYear, payrollMonthNum));
   const departments = ['all', ...Array.from(new Set(activePayrollEmployees.map(e => e.department).filter(Boolean)))];
 
   const filteredEmployees = activePayrollEmployees.filter(emp => {

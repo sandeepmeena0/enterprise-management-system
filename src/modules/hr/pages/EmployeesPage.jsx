@@ -428,13 +428,18 @@ export const EmployeesPage = () => {
                                                               return (
                                                                 <div
                                                                   className="flex flex-col gap-0.5 text-[11px]"
-                                                                  title={`${resignedOn ? `Resigned On: ${resignedOn}\n` : ''}Left Company: ${leftOn}${approvedBy ? `\nApproved By: ${approvedBy}` : ''}`}
+                                                                  title={`Joined: ${emp.joiningDate || '—'}${resignedOn ? `\nResigned On: ${resignedOn}` : ''}\nLeft Company: ${leftOn}${approvedBy ? `\nApproved By: ${approvedBy}` : ''}`}
                                                                 >
-                                                                  <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold">
-                                                                    Left: {leftOn}
+                                                                  <span className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300">
+                                                                    Joined: {emp.joiningDate || '—'}
                                                                   </span>
-                                                                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                                                    {resignedOn ? `Resigned: ${resignedOn}` : `Joined: ${emp.joiningDate || '—'}`}
+                                                                  {resignedOn && (
+                                                                    <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+                                                                      Resigned: {resignedOn}
+                                                                    </span>
+                                                                  )}
+                                                                  <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold text-[10.5px]">
+                                                                    Left: {leftOn}
                                                                   </span>
                                                                 </div>
                                                               );
