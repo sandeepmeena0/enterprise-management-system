@@ -38,8 +38,6 @@ const PRESET_AVATARS = [
 export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
   const { handleBackdropClick, handleCardClick } = useModalUX({ onClose, isOpen });
 
-  if (!isOpen) return null;
-
   const { currentUser: authUser = null, setCurrentUser: setAuthCurrentUser = () => { } } = useAuth() || {};
   const { currentUser: hrUser = null, updateEmployee = () => { }, employees = [] } = useHR() || {};
   const currentUser = authUser || hrUser;
