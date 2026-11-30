@@ -58,6 +58,57 @@ import { getDmPartner, getUnreadCountForUser } from '../utils/chatPrivacyUtils';
 import { useToast } from '../../../shared/context/ToastContext';
 import { emitSocketEvent, subscribeSocketEvent, isSocketConnected } from '../../../shared/services/socketService';
 
+const getMessageDateObj = (msg) => {
+  if (!msg) return null;
+  if (msg.createdAt) {
+    const d = new Date(typeof msg.createdAt === 'number' || /^\d+$/.test(String(msg.createdAt)) ? Number(msg.createdAt) : msg.createdAt);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  if (typeof msg.id === 'string' && msg.id.startsWith('msg_')) {
+    const parts = msg.id.split('_');
+    const ms = Number(parts[1]);
+    if (ms > 1000000000000) {
+      const d = new Date(ms);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+  }
+  return null;
+};
+
+const formatChatDateLabel = (dateKey) => {
+  if (!dateKey) return '';
+  const todayKey = getLocalDateString();
+  const yest = new Date();
+  yest.setDate(yest.getDate() - 1);
+  const yesterdayKey = getLocalDateString(yest);
+  if (dateKey === todayKey) return 'Today';
+  if (dateKey === yesterdayKey) return 'Yesterday';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const formatSidebarConvTime = (conv) => {
+  const msgs = Array.isArray(conv?.messages) ? conv.messages : [];
+  const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+  const d = getMessageDateObj(lastMsg) || (conv?.updatedAt ? new Date(conv.updatedAt) : null);
+  if (!d || Number.isNaN(d.getTime())) return conv?.lastMessageTime || '';
+
+  const msgKey = getLocalDateString(d);
+  const todayKey = getLocalDateString();
+  const yest = new Date();
+  yest.setDate(yest.getDate() - 1);
+  const yesterdayKey = getLocalDateString(yest);
+
+  if (msgKey === todayKey) {
+    return lastMsg?.timestamp && !/yesterday/i.test(lastMsg.timestamp)
+      ? lastMsg.timestamp
+      : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  if (msgKey === yesterdayKey) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+};
+
 const LazyChatImage = ({ att, conversationId, onOpen }) => {
   const [src, setSrc] = useState(() => att?.dataUrl || att?.thumbDataUrl || '');
   const [loading, setLoading] = useState(false);
@@ -829,7 +880,7 @@ export const MessagesPage = () => {
                           {displayName}
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium shrink-0 ml-1">
-                          {conv.lastMessageTime || ''}
+                          {formatSidebarConvTime(conv)}
                         </span>
                       </div>
 
@@ -1061,12 +1112,27 @@ export const MessagesPage = () => {
                     displayMessages.map((msg, idx) => {
                       const outgoing = isCurrentSender(msg);
                       const itemKey = msg.id ? `${msg.id}_${idx}` : `msg_${idx}`;
+                      const msgDateObj = getMessageDateObj(msg);
+                      const msgDateKey = msgDateObj ? getLocalDateString(msgDateObj) : null;
+                      const prevMsgDateObj = idx > 0 ? getMessageDateObj(displayMessages[idx - 1]) : null;
+                      const prevDateKey = prevMsgDateObj ? getLocalDateString(prevMsgDateObj) : null;
+                      const showDateDivider = Boolean(msgDateKey && msgDateKey !== prevDateKey);
+                      const msgTimeLabel = msgDateObj
+                        ? msgDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : (msg.timestamp || 'Just now');
 
                       return (
-                        <div
-                          key={itemKey}
-                          className={`group flex flex-col max-w-[78%] sm:max-w-[68%] ${outgoing ? 'self-end' : 'self-start'}`}
-                        >
+                        <React.Fragment key={itemKey}>
+                          {showDateDivider && (
+                            <div className="flex items-center justify-center my-2 sticky top-1 z-10 pointer-events-none">
+                              <span className="px-3 py-1 rounded-full text-[10.5px] font-bold bg-white/95 dark:bg-[#1a2744]/95 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 shadow-xs backdrop-blur-xs">
+                                {formatChatDateLabel(msgDateKey)}
+                              </span>
+                            </div>
+                          )}
+                          <div
+                            className={`group flex flex-col max-w-[78%] sm:max-w-[68%] ${outgoing ? 'self-end' : 'self-start'}`}
+                          >
                           {/* Sender Label for Incoming or Channel Messages */}
                           {!outgoing && (
                             <div className="flex items-center gap-1.5 mb-1 ml-1">
@@ -1179,7 +1245,9 @@ export const MessagesPage = () => {
 
                           {/* Timestamp & Read Receipt Status & Reaction & Delete Action */}
                           <div className={`text-[10px] text-slate-400 dark:text-slate-500 mt-1 flex items-center gap-1.5 ${outgoing ? 'self-end' : 'self-start'}`}>
-                            <span>{msg.timestamp || 'Just now'}</span>
+                            <span title={msgDateObj ? msgDateObj.toLocaleString() : ''}>
+                              {msgTimeLabel}
+                            </span>
                             {outgoing && (
                               isMessageReadByOther(msg) ? (
                                 <span title={activeIsChannel ? 'Seen by channel members' : `Seen by ${activePartner?.name || 'recipient'}`} className="inline-flex items-center text-blue-500 dark:text-sky-400">
@@ -1236,6 +1304,7 @@ export const MessagesPage = () => {
                             )}
                           </div>
                         </div>
+                        </React.Fragment>
                       );
                     })
                   )}
