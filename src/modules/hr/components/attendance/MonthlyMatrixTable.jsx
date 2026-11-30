@@ -221,23 +221,26 @@ export const MonthlyMatrixTable = ({
                     const inStr = safeRecord?.clockInTime || safeRecord?.clockIn;
                     const outStr = safeRecord?.clockOutTime || safeRecord?.clockOut;
                     const timeDetail = inStr ? ` | In: ${inStr}${outStr ? ` • Out: ${outStr}` : ' (Active)'}` : '';
+                    const canOpenCell = !isFuture && (canEdit || isSelf);
 
                     return (
                       <td
                         key={day}
                         onClick={() => {
-                          if (isFuture || !canEdit) return; // Future dates cannot be marked, and editing requires privileges
+                          if (!canOpenCell) return;
                           setActiveRecordModal({
                             employeeId: emp._id,
                             date: dateStr,
                             status: safeRecord ? safeRecord.status : (isWeekend ? 'day_off' : 'present'),
                             clockInTime: inStr,
                             clockOutTime: outStr,
-                            notes: safeRecord?.notes
+                            notes: safeRecord?.notes,
+                            readOnly: !canEdit,
+                            defaultTab: canEdit ? 'edit' : 'activity'
                           });
                         }}
                         className={`text-center py-1.5 px-0.5 border-r border-slate-100 dark:border-slate-800 transition-all duration-150 ${
-                          (isFuture || !canEdit) ? 'cursor-default' : 'cursor-pointer'
+                          !canOpenCell ? 'cursor-default' : 'cursor-pointer hover:ring-1 hover:ring-blue-400/50'
                         } ${
                           isMuted
                             ? 'opacity-25 bg-slate-50 dark:bg-slate-950/40'
@@ -276,11 +279,13 @@ export const MonthlyMatrixTable = ({
         </table>
       </div>
 
-      {/* Quick Edit/Mark Modal */}
+      {/* Quick Edit/Mark & Full Day Activity Modal */}
       {activeRecordModal && (
         <MarkAttendanceModal
           isOpen={!!activeRecordModal}
           initialData={activeRecordModal}
+          readOnly={Boolean(activeRecordModal.readOnly)}
+          defaultTab={activeRecordModal.defaultTab || 'edit'}
           onClose={() => setActiveRecordModal(null)}
         />
       )}

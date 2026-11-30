@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { useHR } from '../../context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
-import { ShieldAlert, AlertCircle, Info } from 'lucide-react';
+import { ShieldAlert, AlertCircle, Info, History, Edit2 } from 'lucide-react';
 import { getCompanySettings } from '../../../../shared/services/companySettingsService';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
+import { DayActivityTimelinePanel } from './DayActivityTimelinePanel';
 
 const toTimeInput = (timeStr, fallback = '10:00') => {
   if (!timeStr) return fallback;
@@ -22,9 +23,10 @@ const toTimeInput = (timeStr, fallback = '10:00') => {
   return timeStr.substring(0, 5) || fallback;
 };
 
-export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null }) => {
-  const { employees, markAttendanceRecord, currentUser } = useHR();
+export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null, defaultTab = 'edit', readOnly = false }) => {
+  const { employees, attendance = [], markAttendanceRecord, currentUser } = useHR();
   const { addToast } = useToast();
+  const [activeTab, setActiveTab] = useState(readOnly ? 'activity' : defaultTab);
   const companySettings = getCompanySettings();
   const defaultInTime = toTimeInput(companySettings.shiftStartTime, '10:00') + ':00';
   const defaultOutTime = toTimeInput(companySettings.shiftEndTime, '19:00') + ':00';
@@ -45,6 +47,12 @@ export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null }) => 
     notes: '',
     auditNote: ''
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(readOnly ? 'activity' : (initialData?.defaultTab || defaultTab || 'edit'));
+    }
+  }, [isOpen, readOnly, defaultTab, initialData?.defaultTab]);
 
   useEffect(() => {
     if (initialData) {
@@ -89,13 +97,92 @@ export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null }) => 
     onClose();
   };
 
+  const selectedEmployeeObj = (employees || []).find(emp =>
+    String(emp._id) === String(formData.employeeId) ||
+    (emp.employeeCode && String(emp.employeeCode).toUpperCase() === String(formData.employeeId).toUpperCase())
+  ) || employees[0] || null;
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? "Admin Shift Adjustment & Attendance Edit" : "Mark / Edit Attendance Record"}
-      subtitle="Adjust daily punch logs, presence status, and timestamps with full audit logging."
+      title={activeTab === 'activity' ? "Full Day Activity & Task Timeline" : (initialData ? "Admin Shift Adjustment & Attendance Edit" : "Mark / Edit Attendance Record")}
+      subtitle={activeTab === 'activity' ? "Chronological view of clock-ins, breaks, task sessions, and audit logs for the selected date." : "Adjust daily punch logs, presence status, and timestamps with full audit logging."}
     >
+      {/* Mode Switcher Tabs: Edit Attendance vs Full Day Activity History */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-4 border border-slate-200 dark:border-slate-700/80">
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('edit')}
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all border-0 ${
+              activeTab === 'edit'
+                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs'
+                : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Edit2 size={13} />
+            <span>Edit Attendance</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setActiveTab('activity')}
+          className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all border-0 ${
+            activeTab === 'activity'
+              ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs'
+              : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <History size={13} />
+          <span>Full Day Activity & Tasks</span>
+        </button>
+      </div>
+
+      {activeTab === 'activity' ? (
+        <div className="flex flex-col gap-3.5">
+          {/* Quick Employee + Date Switcher for Activity Inspection */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Employee</label>
+              <select
+                value={formData.employeeId}
+                disabled={readOnly}
+                onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
+                className="filter-select w-full h-9 text-xs"
+              >
+                {employees.map(emp => (
+                  <option key={emp._id} value={emp._id}>
+                    {emp.name} ({emp.employeeCode || emp.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Date</label>
+              <input
+                type="date"
+                value={formData.date}
+                max={getLocalDateString()}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                className="filter-input w-full h-9 pl-3 text-xs"
+              />
+            </div>
+          </div>
+
+          <DayActivityTimelinePanel
+            employee={selectedEmployeeObj}
+            date={formData.date}
+            attendanceRecords={attendance}
+          />
+
+          <div className="flex justify-end pt-1">
+            <button type="button" onClick={onClose} className="btn btn-outline">
+              Close
+            </button>
+          </div>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         
         {/* Admin Audit Trail Notice */}
@@ -307,6 +394,7 @@ export const MarkAttendanceModal = ({ isOpen, onClose, initialData = null }) => 
           </button>
         </div>
       </form>
+      )}
     </Modal>
   );
 };

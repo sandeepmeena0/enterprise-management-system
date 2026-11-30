@@ -139,6 +139,7 @@ export const AttendancePage = () => {
   const [viewMode, setViewMode] = useState('matrix'); // 'matrix', 'logs', 'summary', 'audit'
   const [statusFilter, setStatusFilter] = useState('all');
   const [isMarkModalOpen, setIsMarkModalOpen] = useState(false);
+  const [activityModalData, setActivityModalData] = useState(null);
   const [isForceClockOutOpen, setIsForceClockOutOpen] = useState(false);
 
   const months = [
@@ -808,6 +809,7 @@ export const AttendancePage = () => {
                   <th>Clock Out</th>
                   <th>Work Hours</th>
                   <th>Notes</th>
+                  <th className="text-right">Day Activity</th>
                 </tr>
               </thead>
               <tbody>
@@ -877,12 +879,31 @@ export const AttendancePage = () => {
                           </div>
                         </td>
                         <td className="text-slate-500 text-xs">{record.notes || '—'}</td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => setActivityModalData({
+                              employeeId: emp?._id || record.employeeId || record.employee,
+                              date: record.date,
+                              status: record.status,
+                              clockInTime: clockInDisplay,
+                              clockOutTime: clockOutDisplay,
+                              notes: record.notes,
+                              readOnly: !hasEditAttendance,
+                              defaultTab: 'activity'
+                            })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800 text-[11px] font-bold cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors"
+                            title="Inspect full-day clock punches, breaks, and task timeline"
+                          >
+                            <span>Day History</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan="7" className="text-center p-9 text-slate-400">
+                    <td colSpan="8" className="text-center p-9 text-slate-400">
                       No detailed log records found for this period.
                     </td>
                   </tr>
@@ -947,6 +968,17 @@ export const AttendancePage = () => {
         isOpen={isMarkModalOpen}
         onClose={() => setIsMarkModalOpen(false)}
       />
+
+      {/* Full Day Activity & Attendance Modal from Detailed Logs */}
+      {activityModalData && (
+        <MarkAttendanceModal
+          isOpen={!!activityModalData}
+          initialData={activityModalData}
+          readOnly={Boolean(activityModalData.readOnly)}
+          defaultTab="activity"
+          onClose={() => setActivityModalData(null)}
+        />
+      )}
 
       {/* Admin Force Clock-Out Override Modal */}
       <AdminForceClockOutModal
