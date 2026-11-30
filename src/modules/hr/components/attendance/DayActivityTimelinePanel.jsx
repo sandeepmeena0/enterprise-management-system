@@ -8,10 +8,12 @@ import {
   Play,
   ShieldAlert,
   Briefcase,
-  History
+  History,
+  Flame
 } from 'lucide-react';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
-import { getLocalDateString, getUserDailyTaskBreakdown } from '../../../../shared/utils/timerUtils';
+import { getCompanySettings } from '../../../../shared/services/companySettingsService';
+import { getLocalDateString, getUserDailyTaskBreakdown, calculateAutoOvertimeSeconds, readTimerStorage } from '../../../../shared/utils/timerUtils';
 
 const formatDurationHMS = (totalSecs) => {
   const s = Math.max(0, Math.floor(Number(totalSecs) || 0));
@@ -239,12 +241,49 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
       ? `${attRecord.totalWorkingHours} hrs`
       : (attRecord?.workSeconds ? formatDurationHMS(attRecord.workSeconds) : '—');
 
+    // Compute Overtime worked (outside company shift window)
+    const cfg = getCompanySettings();
+    const shiftStart = cfg?.shiftStartTime || '10:00 AM';
+    const shiftEnd = cfg?.shiftEndTime || '07:00 PM';
+    const empStorageKey = employee.employeeCode || employee._id || employee.id;
+    const storedLiveOt = isToday && empStorageKey ? (Number(readTimerStorage(empStorageKey, 'overtime_seconds')) || 0) : 0;
+    const isCurrentlyClockedIn = isToday && empStorageKey && readTimerStorage(empStorageKey, 'is_clocked_in') === 'true';
+    const autoOt = calculateAutoOvertimeSeconds({
+      punchSessions,
+      isClockedIn: Boolean(isCurrentlyClockedIn || (isToday && attRecord?.status === 'present' && !lastOut)),
+      clockInTime: firstIn || null,
+      clockOutTime: lastOut || null,
+      clockInTimestamp: Number(attRecord?.clockInTimestamp) || 0,
+      clockOutTimestamp: Number(attRecord?.clockOutTimestamp) || 0,
+      nowMs: isToday ? Date.now() : (attRecord?.clockOutTimestamp ? Number(attRecord.clockOutTimestamp) : 0),
+      shiftStartTime: shiftStart,
+      shiftEndTime: shiftEnd,
+      minOvertimeMinutes: Number(cfg?.minOvertimeMinutes) || 0
+    });
+    const recordOtSecs = Number(attRecord?.overtimeSeconds) || (attRecord?.overtimeHours ? Math.round(Number(attRecord.overtimeHours) * 3600) : 0);
+    const overtimeSecs = Math.max(recordOtSecs, storedLiveOt, autoOt);
+
+    if (overtimeSecs > 0) {
+      events.push({
+        id: 'overtime_summary',
+        kind: 'overtime',
+        timeLabel: `After ${shiftEnd}`,
+        sortMins: parseTimeToMinutes(shiftEnd) ?? 1140,
+        title: 'Overtime Worked',
+        durationText: formatDurationHMS(overtimeSecs),
+        subtitle: `Outside standard shift (${shiftStart} – ${shiftEnd})${attRecord?.overtimeStatus ? ` • ${attRecord.overtimeStatus}` : ''}`
+      });
+      events.sort((a, b) => a.sortMins - b.sortMins);
+    }
+
     return {
       summary: {
         status: attRecord?.status || 'not_marked',
         clockIn: firstIn ? formatClock12(firstIn) : '—',
         clockOut: lastOut ? formatClock12(lastOut) : (attRecord?.status === 'present' && isToday ? '🟢 Active' : '—'),
         shiftDuration: shiftHoursText,
+        overtimeDuration: overtimeSecs > 0 ? formatDurationHMS(overtimeSecs) : '0m',
+        hasOvertime: overtimeSecs > 0,
         taskDuration: breakdown?.totalTaskDurationText || '0m',
         taskCount: enrichedTasks.length,
         breakCount: breaks.length
@@ -264,8 +303,8 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
 
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Top 4 Summary Pills */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Top 5 Summary Pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50">
           <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
             <LogIn size={11} /> Clock In
@@ -290,6 +329,15 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
           </div>
           <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
             {summary.shiftDuration}
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50">
+          <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1">
+            <Flame size={11} /> Overtime
+          </div>
+          <div className={`text-xs font-extrabold mt-0.5 font-mono ${summary.hasOvertime ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
+            {summary.hasOvertime ? `+${summary.overtimeDuration}` : '0m'}
           </div>
         </div>
 
@@ -321,6 +369,7 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
                 ev.kind === 'clock_in' ? 'bg-emerald-500' :
                 ev.kind === 'clock_out' ? 'bg-rose-500' :
                 ev.kind === 'break' ? 'bg-amber-500' :
+                ev.kind === 'overtime' ? 'bg-orange-500' :
                 ev.kind === 'audit' ? 'bg-purple-500' :
                 ev.isRunning ? 'bg-sky-500 animate-pulse' : 'bg-blue-600';
 
@@ -332,6 +381,7 @@ export const DayActivityTimelinePanel = ({ employee, date, attendanceRecords = [
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                         {ev.kind === 'task' && (ev.isRunning ? <Play size={12} className="text-sky-500" /> : <CheckCircle2 size={12} className="text-blue-600" />)}
                         {ev.kind === 'break' && <Coffee size={12} className="text-amber-500" />}
+                        {ev.kind === 'overtime' && <Flame size={12} className="text-orange-500" />}
                         {ev.kind === 'audit' && <ShieldAlert size={12} className="text-purple-500" />}
                         <span>{ev.title}</span>
                       </div>
