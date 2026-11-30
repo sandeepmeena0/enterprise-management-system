@@ -318,7 +318,7 @@ export const HRProvider = ({ children }) => {
         syncAuthSessionUser();
       }
       if (isFetchingRef.current) return;
-      if (e.key === 'ems_auth_session' || e.key === 'hrms_employees' || e.key === 'hrms_leaves') {
+      if (e.key && hrKeys.includes(e.key)) {
         scheduleDebouncedLoad();
       }
     };
