@@ -1,8 +1,6 @@
 import React from 'react';
 import {
-  Users,
   UserCheck,
-  UserX,
   Palmtree,
   Clock,
   Play,
@@ -38,48 +36,25 @@ export const DashboardKpiStrip = ({
   currentUser = null
 }) => {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-9 gap-2 sm:gap-2.5">
+    <div className={`grid grid-cols-2 sm:grid-cols-3 ${isUserAdminOrHR && !isViewingOtherEmployee ? 'lg:grid-cols-6' : 'lg:grid-cols-7'} gap-2.5`}>
       {isUserAdminOrHR && !isViewingOtherEmployee ? (
         <>
           <div
             onClick={() => navigate('/team-operations')}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-[10px_12px] cursor-pointer flex flex-col gap-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-600"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-[10px_12px] cursor-pointer flex flex-col gap-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-green-600"
             title="Click to open Live Operations"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Total Team</span>
-              <Users size={13} color="#0284c7" />
-            </div>
-            <div className="text-lg font-extrabold text-slate-900 dark:text-white">
-              {teamStats.total ?? getActiveEmployees(employees).length}
-            </div>
-          </div>
-
-          <div
-            onClick={() => navigate('/attendance')}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-[10px_12px] cursor-pointer flex flex-col gap-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-green-600"
-            title="Click to view Attendance"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Present Today</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Team Present</span>
               <UserCheck size={13} color="#16a34a" />
             </div>
-            <div className="text-lg font-extrabold text-green-600 dark:text-green-400">
-              {teamStats.present || 0}
-            </div>
-          </div>
-
-          <div
-            onClick={() => navigate('/team-operations')}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-[10px_12px] cursor-pointer flex flex-col gap-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-400"
-            title="Click to view employees not yet clocked in"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Not Clocked In</span>
-              <UserX size={13} color="#64748b" />
-            </div>
-            <div className="text-lg font-extrabold text-slate-700 dark:text-slate-300">
-              {teamStats.notClockedIn !== undefined ? teamStats.notClockedIn : (teamStats.absent || 0)}
+            <div className="flex items-baseline gap-1">
+              <span className="text-lg font-extrabold text-green-600 dark:text-green-400">
+                {teamStats.present || 0}
+              </span>
+              <span className="text-xs font-bold text-slate-400 dark:text-slate-500">
+                / {teamStats.total ?? getActiveEmployees(employees).length}
+              </span>
             </div>
           </div>
 
@@ -112,20 +87,6 @@ export const DashboardKpiStrip = ({
           </div>
 
           <div
-            onClick={() => navigate('/tasks')}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-[10px_12px] cursor-pointer flex flex-col gap-1 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-600"
-            title="Click to open Tasks Board"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">In Progress</span>
-              <Play size={13} color="#2563eb" />
-            </div>
-            <div className="text-lg font-extrabold text-blue-600 dark:text-blue-400">
-              {allInProgressTasksCount}
-            </div>
-          </div>
-
-          <div
             onClick={() => {
               setPendingTasksModalFilter('all');
               setIsPendingTasksModalOpen(true);
@@ -134,11 +95,18 @@ export const DashboardKpiStrip = ({
             title="Click to view all pending tasks list"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Pending</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">Pending Tasks</span>
               <Clock size={13} color="#d97706" />
             </div>
-            <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400">
-              {allPendingTasksCount}
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-amber-600 dark:text-amber-400">
+                {allPendingTasksCount}
+              </span>
+              {allInProgressTasksCount > 0 && (
+                <span className="text-[10.5px] font-bold text-blue-600 dark:text-blue-400">
+                  ({allInProgressTasksCount} active)
+                </span>
+              )}
             </div>
           </div>
 

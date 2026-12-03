@@ -2234,61 +2234,6 @@ export const DashboardPage = () => {
     });
   }, [resignations, effectiveTargetUser, currentUser]);
 
-  // Active Top Alerts for upper dashboard (undismissed by cross button)
-  const activeTopLeaveRequests = React.useMemo(() => {
-    return (pendingLeaveRequestsForMe || []).filter(l => !dismissedTopAlerts.includes(String(l._id)));
-  }, [pendingLeaveRequestsForMe, dismissedTopAlerts]);
-
-  const activeTopNotices = React.useMemo(() => {
-    const today = getLocalDateString();
-    const targetUid = String(effectiveTargetUser?._id || effectiveTargetUser?.employeeCode || currentUser?._id || currentUser?.employeeCode || '');
-    const targetCode = String(effectiveTargetUser?.employeeCode || currentUser?.employeeCode || '');
-    const targetDept = String(effectiveTargetUser?.department || currentUser?.department || '').toLowerCase();
-
-    return (notices || []).filter(not => {
-      if (!not) return false;
-      const notId = String(not._id || not.id || not.noticeCode || '');
-
-      // Exclude expired notices
-      if (not.expiryDate && not.expiryDate < today) return false;
-
-      // Strictly per-user dismissal check:
-      // If dismissed in this user's local storage list, or in notice.dismissedBy array:
-      if (dismissedTopAlerts.includes(notId)) return false;
-      if (Array.isArray(not.dismissedBy)) {
-        if (targetUid && not.dismissedBy.includes(targetUid)) return false;
-        if (targetCode && not.dismissedBy.includes(targetCode)) return false;
-      }
-
-      // Audience filter: "All Employees" or matches user's department
-      const aud = String(not.targetAudience || not.to || 'All Employees').toLowerCase();
-      if (aud !== 'all employees' && aud !== 'all' && !aud.includes('all')) {
-        if (targetDept && !aud.includes(targetDept) && !targetDept.includes(aud)) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [notices, dismissedTopAlerts, effectiveTargetUser, currentUser]);
-
-  // Today's celebrations for upper dashboard alert banner (ONLY on actual birthday/anniversary, dismissible via cross)
-  const todayActiveBirthdays = React.useMemo(() => {
-    return (computedBirthdays || []).filter(b => {
-      if (!b?.isToday && b?.diffDays !== 0) return false;
-      const bdayAlertId = `bday_${b._id || b.employeeId}_${todayStr}`;
-      return !dismissedTopAlerts.includes(bdayAlertId);
-    });
-  }, [computedBirthdays, dismissedTopAlerts, todayStr]);
-
-  const todayActiveAnniversaries = React.useMemo(() => {
-    return (computedAnniversaries || []).filter(a => {
-      if (!a?.isToday && a?.diffDays !== 0) return false;
-      const annivAlertId = `anniv_${a._id || a.employeeId}_${todayStr}`;
-      return !dismissedTopAlerts.includes(annivAlertId);
-    });
-  }, [computedAnniversaries, dismissedTopAlerts, todayStr]);
-
   // CRM Leads Follow-up Reminders (Today & Overdue)
   const activeLeadFollowUps = React.useMemo(() => {
     if (!Array.isArray(leads) || leads.length === 0) return { today: [], overdue: [], total: 0 };
@@ -2826,233 +2771,6 @@ export const DashboardPage = () => {
         </div>
       )}
 
-      {/* ── 📋 TOP ALERT BANNER: MY SUBMITTED LEAVE REQUEST (PENDING REVIEW) ── */}
-      {myPendingLeaves.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {myPendingLeaves.slice(0, 1).map(l => (
-            <div
-              key={`my_pending_top_${l._id}`}
-              className="bg-blue-50 dark:bg-blue-950/40 border-[1.5px] border-blue-200 dark:border-blue-900/60 rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 shadow-[0_2px_8px_rgba(37,99,235,0.08)]"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <div className="w-9 h-9 rounded-[9px] bg-blue-500 text-white flex items-center justify-center shrink-0">
-                  <Clock size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[13.5px] font-extrabold text-blue-800 dark:text-blue-200">
-                      📋 Your Leave Application is Pending Review
-                    </span>
-                    <span className="text-[10px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-1.5 py-px rounded">
-                      Awaiting Decision
-                    </span>
-                  </div>
-                  <div className="text-xs text-blue-900 dark:text-blue-200 mt-0.5">
-                    <strong>{l.leaveType}</strong> ({l.durationText || `${l.durationDays}d`}) from <strong>{l.startDate}</strong> to <strong>{l.endDate}</strong> • Sent to <strong>{l.appliedToName || 'Reviewer'}</strong> ({l.appliedToRole || 'Approver'})
-                    {l.reason && <span> • <em>"{l.reason}"</em></span>}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setCancellingLeaveTarget(l)}
-                  className="py-1.5 px-3 rounded-md bg-white dark:bg-slate-800 text-red-600 dark:text-red-400 border border-red-300 dark:border-red-800 text-[11.5px] font-bold cursor-pointer hover:bg-red-50 dark:hover:bg-slate-700 transition-colors"
-                  title="Withdraw / Cancel this request"
-                >
-                  Cancel Request
-                </button>
-                <button
-                  onClick={() => navigate('/leaves')}
-                  className="py-1.5 px-3 rounded-md bg-blue-700 text-white border-none text-[11.5px] font-semibold cursor-pointer hover:bg-blue-800 transition-colors"
-                >
-                  View Details →
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── 📩 TOP ALERT BANNER: INCOMING LEAVE REQUESTS FOR YOUR REVIEW (DISMISSIBLE VIA CROSS) ── */}
-      {activeTopLeaveRequests.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {activeTopLeaveRequests.map(l => (
-            <div
-              key={`top_leave_${l._id}`}
-              className="bg-amber-50 dark:bg-amber-950/40 border-[1.5px] border-amber-200 dark:border-amber-800 rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 shadow-[0_4px_12px_rgba(245,158,11,0.12)]"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <div className="w-9 h-9 rounded-[9px] bg-amber-500 text-white flex items-center justify-center shrink-0">
-                  <Palmtree size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[13.5px] font-extrabold text-amber-900 dark:text-amber-200">
-                      📩 New Leave Request Pending Your Approval
-                    </span>
-                    <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-1.5 py-px rounded">
-                      Needs Review
-                    </span>
-                  </div>
-                  <div className="text-xs text-amber-950 dark:text-amber-200 mt-0.5">
-                    <strong>{l.employeeName}</strong> ({l.employeeRole || 'Member'}) has requested <strong>{l.leaveType}</strong> ({l.durationText || `${l.durationDays}d`}) from <strong>{l.startDate}</strong> to <strong>{l.endDate}</strong>
-                    {l.reason && <span> • <em>"{l.reason}"</em></span>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => updateLeaveStatus(l._id, 'approved')}
-                  className="py-1.5 px-3 rounded-md bg-green-600 text-white border-none text-[11.5px] font-bold cursor-pointer hover:bg-green-700 transition-colors"
-                  title="Approve this leave request"
-                >
-                  ✓ Accept
-                </button>
-                <button
-                  onClick={() => setRejectingLeaveTarget(l)}
-                  className="py-1.5 px-3 rounded-md bg-red-600 text-white border-none text-[11.5px] font-bold cursor-pointer hover:bg-red-700 transition-colors"
-                  title="Deny this leave request"
-                >
-                  ✕ Deny
-                </button>
-                <button
-                  onClick={() => navigate('/leaves')}
-                  className="py-1.5 px-3 rounded-md bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-[11.5px] font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-                >
-                  Manage →
-                </button>
-                <button
-                  onClick={() => dismissTopAlert(l._id)}
-                  className="p-1.5 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 cursor-pointer flex items-center justify-center ml-1 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors"
-                  title="Dismiss alert from top (remains available in Leave section below)"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── 🎂 TOP ALERT BANNER: TODAY'S BIRTHDAY CELEBRATION (ONLY ON ACTUAL BIRTHDAY, DISMISSIBLE VIA CROSS) ── */}
-      {todayActiveBirthdays.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {todayActiveBirthdays.map(bday => {
-            const bdayAlertId = `bday_${bday._id || bday.employeeId}_${todayStr}`;
-            return (
-              <div
-                key={bdayAlertId}
-                className="bg-gradient-to-r from-pink-50 via-rose-50 to-amber-50 dark:from-pink-950/40 dark:via-rose-950/30 dark:to-amber-950/30 border-[1.5px] border-pink-300 dark:border-pink-800/70 rounded-[12px] py-3 px-4 flex items-center justify-between flex-wrap gap-3 shadow-[0_4px_16px_rgba(244,63,94,0.12)]"
-              >
-                <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                  <div className="relative shrink-0">
-                    <img
-                      src={bday?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(bday?.name || 'User')}`}
-                      alt={bday?.name}
-                      className="w-10 h-10 rounded-full object-cover border-2 border-pink-400 dark:border-pink-500 shadow-xs"
-                    />
-                    <span className="absolute -bottom-1 -right-1 text-sm leading-none">🎂</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[14px] font-extrabold text-pink-900 dark:text-pink-100 flex items-center gap-1.5">
-                        🎉 Today is {bday.name}'s Birthday!
-                      </span>
-                      <span className="text-[10px] font-extrabold bg-pink-100 dark:bg-pink-900/60 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 px-2 py-0.5 rounded-full">
-                        🎂 Celebration Today
-                      </span>
-                    </div>
-                    <div className="text-xs text-pink-950 dark:text-pink-200/90 mt-0.5">
-                      <strong>{bday.name}</strong> ({bday.role || bday.department || 'Team Member'}) is celebrating their birthday today! Send your warmest wishes!
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => {
-                      addToast(`🎉 Birthday wishes sent to ${bday.name}!`, 'success');
-                      dismissTopAlert(bdayAlertId);
-                    }}
-                    className="py-1.5 px-3.5 rounded-lg bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5"
-                    title="Send Birthday Wishes"
-                  >
-                    <span>🎉</span> Wish Happy Birthday
-                  </button>
-                  <button
-                    onClick={() => dismissTopAlert(bdayAlertId)}
-                    className="p-1.5 rounded-lg bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 border border-pink-200 dark:border-pink-900/60 cursor-pointer flex items-center justify-center transition-colors"
-                    title="Dismiss alert"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ── 🌟 TOP ALERT BANNER: TODAY'S WORK ANNIVERSARY CELEBRATION (DISMISSIBLE VIA CROSS) ── */}
-      {todayActiveAnniversaries.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {todayActiveAnniversaries.map(anniv => {
-            const annivAlertId = `anniv_${anniv._id || anniv.employeeId}_${todayStr}`;
-            return (
-              <div
-                key={annivAlertId}
-                className="bg-gradient-to-r from-purple-50 via-indigo-50 to-blue-50 dark:from-purple-950/40 dark:via-indigo-950/30 dark:to-blue-950/30 border-[1.5px] border-purple-300 dark:border-purple-800/70 rounded-[12px] py-3 px-4 flex items-center justify-between flex-wrap gap-3 shadow-[0_4px_16px_rgba(147,51,234,0.12)]"
-              >
-                <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                  <div className="relative shrink-0">
-                    <img
-                      src={anniv?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(anniv?.name || 'User')}`}
-                      alt={anniv?.name}
-                      className="w-10 h-10 rounded-full object-cover border-2 border-purple-400 dark:border-purple-500 shadow-xs"
-                    />
-                    <span className="absolute -bottom-1 -right-1 text-sm leading-none">🌟</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[14px] font-extrabold text-purple-900 dark:text-purple-100 flex items-center gap-1.5">
-                        🌟 Today is {anniv.name}'s Work Anniversary!
-                      </span>
-                      <span className="text-[10px] font-extrabold bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-full">
-                        {anniv.serviceYearsText || 'Milestone'}
-                      </span>
-                    </div>
-                    <div className="text-xs text-purple-950 dark:text-purple-200/90 mt-0.5">
-                      Celebrating <strong>{anniv.serviceYearsText || `${anniv.serviceYears} Years`}</strong> at Inforag with <strong>{anniv.name}</strong>!
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => {
-                      addToast(`🌟 Work anniversary congratulations sent to ${anniv.name}!`, 'success');
-                      dismissTopAlert(annivAlertId);
-                    }}
-                    className="py-1.5 px-3.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5"
-                    title="Send Congratulations"
-                  >
-                    <span>🌟</span> Congratulate
-                  </button>
-                  <button
-                    onClick={() => dismissTopAlert(annivAlertId)}
-                    className="p-1.5 rounded-lg bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 border border-purple-200 dark:border-purple-900/60 cursor-pointer flex items-center justify-center transition-colors"
-                    title="Dismiss alert"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       {/* ── 📞 TOP ALERT BANNER: CRM LEADS SCHEDULED FOR FOLLOW-UP TODAY OR OVERDUE ── */}
       {activeLeadFollowUps.total > 0 && !dismissedTopAlerts.includes(`lead_followup_${todayStr}`) && (
         <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-sky-950/30 border-[1.5px] border-emerald-300 dark:border-emerald-800/80 rounded-[12px] py-3 px-4 flex items-center justify-between flex-wrap gap-3 shadow-[0_4px_16px_rgba(16,185,129,0.12)]">
@@ -3095,99 +2813,6 @@ export const DashboardPage = () => {
               title="Dismiss alert from top for today"
             >
               <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── 📢 TOP ALERT BANNER: IMPORTANT COMPANY ANNOUNCEMENTS (DISMISSIBLE VIA CROSS) ── */}
-      {activeTopNotices.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {activeTopNotices.slice(0, 2).map(not => (
-            <div
-              key={`top_notice_${not._id || not.id}`}
-              className="bg-blue-50 dark:bg-blue-950/40 border-[1.5px] border-blue-200 dark:border-blue-900/60 rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 shadow-[0_4px_12px_rgba(37,99,235,0.08)]"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <div className="w-9 h-9 rounded-[9px] bg-blue-600 text-white flex items-center justify-center shrink-0">
-                  <Bell size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[13.5px] font-extrabold text-blue-800 dark:text-blue-200">
-                      📢 Important Announcement: {not.title}
-                    </span>
-                    <span className={`text-[10px] font-bold px-1.5 py-px rounded ${not.isImportant ? 'bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900' : 'bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'}`}>
-                      {not.category || 'Company Notice'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-blue-900 dark:text-blue-200 mt-0.5">
-                    {not.shortDescription || not.description || not.fullContent}
-                    {not.postedBy && <span className="text-slate-500 dark:text-slate-400 ml-1.5">• Posted by <strong>{not.postedBy}</strong></span>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSelectedNotice(not)}
-                  className="py-1.5 px-3 rounded-md bg-blue-600 text-white border-none text-[11.5px] font-bold cursor-pointer hover:bg-blue-700 transition-colors"
-                >
-                  Read Notice →
-                </button>
-                <button
-                  onClick={() => navigate('/notice-board')}
-                  className="py-1.5 px-3 rounded-md bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-[11.5px] font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-                >
-                  Notice Board
-                </button>
-                <button
-                  onClick={() => dismissTopAlert(not._id || not.id)}
-                  className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800 cursor-pointer flex items-center justify-center ml-1 hover:bg-blue-200 dark:hover:bg-blue-900 transition-colors"
-                  title="Dismiss announcement from top (remains available in Notices section below)"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── 🛡️ ADMIN LIVE OPERATIONS SHORTCUT BANNER ── */}
-      {(canAccessModule(effectiveTargetUser, 'liveOperations') || canAccessModule(currentUser, 'liveOperations') || canAccessModule(currentUser, 'teamoperations') || currentUser?.permissions?.liveOperations || currentUser?.permissions?.teamoperations) && (
-        <div className="bg-orange-50 dark:bg-orange-950/40 rounded-[10px] border border-orange-200 dark:border-orange-800 py-3 px-[18px] flex items-center justify-between flex-wrap gap-3 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-[34px] h-[34px] rounded-lg bg-orange-600 text-white flex items-center justify-center shrink-0">
-              <Zap size={18} fill="#ffffff" />
-            </div>
-            <div>
-              <div className="text-[13.5px] font-extrabold text-orange-900 dark:text-orange-200 flex items-center gap-1.5">
-                <span>Team Operations & Shift Controls</span>
-                <span className="text-[10px] bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 px-1.5 py-px rounded font-bold">
-                  {teamStats.clockedIn} Working Live
-                </span>
-              </div>
-              <div className="text-[11.5px] text-orange-700 dark:text-orange-300">
-                Emergency clock-in/out, power outage overrides, task controls, and full team shift tracking are centralized in Live Operations.
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => navigate('/team-operations')}
-              className="py-1.5 px-3.5 rounded-lg border-none bg-orange-600 text-white text-[12.5px] font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-[0_2px_6px_rgba(234,88,12,0.25)] hover:bg-orange-700 transition-colors"
-            >
-              <Zap size={14} fill="#ffffff" />
-              <span>Live Operations →</span>
-            </button>
-            <button
-              onClick={() => navigate('/team-operations?tab=audit')}
-              className="py-1.5 px-3.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[12.5px] font-bold cursor-pointer inline-flex items-center gap-1.5 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors shadow-2xs"
-            >
-              <History size={14} className="text-sky-600 dark:text-sky-400" />
-              <span>📊 Team Activity & Historical Audit Hub →</span>
             </button>
           </div>
         </div>
@@ -3313,74 +2938,30 @@ export const DashboardPage = () => {
           navigate={navigate}
         />
 
-        {/* Right Column: Tasks/Projects Overview & Week Timelogs (Exact Layout from Photo) */}
+        {/* Right Column: Projects Overview & Week Timelogs */}
         <div className="flex flex-col gap-3">
-          {/* Mini Tasks & Projects Overview Row */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Tasks Mini Card */}
-            <div
-              onClick={() => {
-                setPendingTasksModalFilter('all');
-                setIsPendingTasksModalOpen(true);
-              }}
-              className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 px-3.5 flex flex-col gap-1 cursor-pointer shadow-xs transition-all duration-150 hover:border-sky-600 hover:-translate-y-0.5"
-              title="Click to view all pending tasks list"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Tasks</span>
-                <ListTodo size={15} color="#0284c7" />
-              </div>
-              <div className="flex items-baseline gap-3.5 mt-0.5">
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPendingTasksModalFilter('all');
-                    setIsPendingTasksModalOpen(true);
-                  }}
-                  title="Click to view pending tasks"
-                  className="cursor-pointer"
-                >
-                  <span className="text-lg font-extrabold text-sky-600 dark:text-sky-400">{myPendingTasks.length}</span>
-                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 ml-1">Pending</span>
-                </div>
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPendingTasksModalFilter('overdue');
-                    setIsPendingTasksModalOpen(true);
-                  }}
-                  title="Click to view overdue tasks"
-                  className="cursor-pointer"
-                >
-                  <span className={`text-lg font-extrabold ${overdueTasksCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{overdueTasksCount}</span>
-                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 ml-1">Overdue</span>
-                </div>
-              </div>
+          {/* Compact Projects Overview Bar */}
+          <div
+            onClick={() => navigate('/projects')}
+            className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 px-4 flex items-center justify-between gap-3 cursor-pointer shadow-xs transition-all duration-150 hover:border-sky-600 hover:-translate-y-0.5"
+            title="Click to view all projects"
+          >
+            <div className="flex items-center gap-2">
+              <Layers size={16} color="#0284c7" />
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Active Projects</span>
             </div>
-
-            {/* Projects Mini Card */}
-            <div
-              onClick={() => navigate('/projects')}
-              className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 px-3.5 flex flex-col gap-1 cursor-pointer shadow-xs transition-all duration-150 hover:border-sky-600 hover:-translate-y-0.5"
-              title="Click to view all projects"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Projects</span>
-                <Layers size={15} color="#0284c7" />
+            <div className="flex items-baseline gap-4">
+              <div>
+                <span className="text-base font-extrabold text-green-600 dark:text-green-400">
+                  {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled').length}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">In Progress</span>
               </div>
-              <div className="flex items-baseline gap-3.5 mt-0.5">
-                <div>
-                  <span className="text-lg font-extrabold text-green-600 dark:text-green-400">
-                    {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled').length}
-                  </span>
-                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 ml-1">In Progress</span>
-                </div>
-                <div>
-                  <span className={`text-lg font-extrabold ${userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length > 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                    {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length}
-                  </span>
-                  <span className="text-[10.5px] text-slate-500 dark:text-slate-400 ml-1">Overdue</span>
-                </div>
+              <div>
+                <span className={`text-base font-extrabold ${userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length > 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">Overdue</span>
               </div>
             </div>
           </div>
