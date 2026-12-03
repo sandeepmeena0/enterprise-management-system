@@ -2005,12 +2005,25 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
     });
   }
 
+  // Guard against runaway/stale auto-tracked task sessions exceeding today's actual shift duration
+  if (isToday && shiftSeconds > 0) {
+    tasksWorked.forEach(t => {
+      if (!t.isManualEntry && Number(t.durationSeconds) > shiftSeconds) {
+        t.durationSeconds = shiftSeconds;
+        t.durationText = formatSecondsToDigital(shiftSeconds);
+      }
+    });
+  }
+
   const rawTotalSecs = tasksWorked.reduce((sum, t) => sum + (Number(t.durationSeconds) || 0), 0);
   const cappedTotalSecs = Math.min(86400, rawTotalSecs);
 
   // Task time is STRICTLY independent of Shift Working Time!
   // NEVER clamp/copy live ticking shiftSeconds into task time (otherwise task time ticks alongside shift working time).
   let effectiveTotalSecs = cappedTotalSecs;
+  if (clampToShift && shiftSeconds > 0 && effectiveTotalSecs > shiftSeconds) {
+    effectiveTotalSecs = shiftSeconds;
+  }
   if (!isClockedIn && shiftSeconds === 0 && tasksWorked.length === 0) {
     effectiveTotalSecs = 0;
   }

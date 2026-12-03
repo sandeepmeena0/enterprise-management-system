@@ -366,7 +366,7 @@ export const TeamOperationsPage = () => {
   }, []);
 
   // Calculate live today shift & task state for an employee
-  const getEmployeeTodayState = useCallback((emp) => {
+  const getEmployeeTodayState = useCallback((emp, preloadedTimesheets = null) => {
     if (!emp) return null;
     const empKey = emp.employeeCode || (emp._id ? String(emp._id) : '');
     const empId = emp._id;
@@ -708,7 +708,7 @@ export const TeamOperationsPage = () => {
             hasCompletedHistory = true;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const liveCurrentBreak = (breakStartTimestamp > 0 && breakStartTimestamp <= nowMs)
@@ -737,6 +737,16 @@ export const TeamOperationsPage = () => {
         : (Number(telem?.breakSeconds) || Number(attRec?.breakSeconds) || storedBreakSecs);
     }
 
+    const allTimesheets = Array.isArray(preloadedTimesheets) ? preloadedTimesheets : getCollection(KEYS.TIMESHEETS, []);
+    const taskBreakdown = getUserDailyTaskBreakdown(emp, todayStr, {
+      tasks,
+      timesheets: allTimesheets,
+      isClockedIn: Boolean(isClockedIn),
+      isOnBreak: Boolean(effectiveOnBreak),
+      shiftSeconds: workSecs,
+      clampToShift: workSecs > 0
+    });
+
     return {
       emp,
       empKey,
@@ -750,21 +760,25 @@ export const TeamOperationsPage = () => {
       isClockedOut,
       loginTime,
       clockOutTime,
-      workSecs: Math.max(workSecs, runningTask?.liveTaskSecs || pausedTask?.liveTaskSecs || 0),
+      workSecs,
       overtimeSecs,
       breakSecs: computedBreakSecs,
       currentBreakSecs,
       runningTask,
       pausedTask,
-      empTasks
+      empTasks,
+      totalTaskSeconds: taskBreakdown.totalTaskSeconds || 0,
+      totalTaskDurationText: taskBreakdown.totalTaskDurationText || '00m 00s',
+      tasksWorkedCount: (taskBreakdown.tasksWorked || []).length
     };
   }, [attendance, tasks, todayStr, isTaskAssignedToUser, formatSeconds, liveTelemetryMap, isSelfEmployee, selfWorkSeconds, selfOvertimeSeconds, selfBreakSeconds, selfCurrentBreakSeconds, selfIsClockedIn, selfIsOnBreak, selfBreakType, selfLoginTime, selfClockOutTime]);
 
   // Compute live states for active employees only (exclude relieved/archived ex-employees from live operations)
   const teamTodayStates = useMemo(() => {
+    const allTimesheets = getCollection(KEYS.TIMESHEETS, []);
     return (employees || [])
       .filter(emp => !isEmployeeArchived(emp, todayStr))
-      .map(emp => getEmployeeTodayState(emp))
+      .map(emp => getEmployeeTodayState(emp, allTimesheets))
       .filter(Boolean);
   }, [employees, getEmployeeTodayState, syncTick, todayStr]);
 
@@ -777,8 +791,9 @@ export const TeamOperationsPage = () => {
     const clockedOut = teamTodayStates.filter(s => s.isClockedOut && !s.isOnLeave).length;
     const offline = Math.max(0, total - working - onBreak - clockedOut - onLeave);
     const runningTasksCount = teamTodayStates.filter(s => s.runningTask && s.runningTask.timerRunning && !s.isOnLeave).length;
+    const totalTeamTaskSeconds = teamTodayStates.reduce((sum, s) => sum + (Number(s.totalTaskSeconds) || 0), 0);
 
-    return { total, onLeave, working, onBreak, clockedOut, offline, runningTasksCount };
+    return { total, onLeave, working, onBreak, clockedOut, offline, runningTasksCount, totalTeamTaskSeconds };
   }, [teamTodayStates]);
 
   // Distinct departments
@@ -1275,7 +1290,7 @@ export const TeamOperationsPage = () => {
       isClockedIn: isCurrentDay ? Boolean(isClockedIn) : false,
       isOnBreak: isCurrentDay ? Boolean(isOnBreak) : false,
       shiftSeconds: workSecs,
-      clampToShift: false
+      clampToShift: isCurrentDay && workSecs > 0
     });
     tasksWorked = taskBreakdown.tasksWorked || [];
     const totalTaskSeconds = taskBreakdown.totalTaskSeconds || 0;
@@ -1725,11 +1740,17 @@ export const TeamOperationsPage = () => {
                 <span>Running Tasks</span>
                 <Play size={16} className="text-blue-600 dark:text-blue-400 fill-blue-600 dark:fill-blue-400" />
               </div>
-              <div className="text-[22px] font-extrabold text-blue-600 dark:text-blue-400 mt-1.5">
-                {kpiStats.runningTasksCount}
+              <div className="flex items-baseline justify-between gap-2 mt-1.5">
+                <div className="text-[22px] font-extrabold text-blue-600 dark:text-blue-400">
+                  {kpiStats.runningTasksCount}
+                </div>
+                <div className="text-[13px] font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+                  {formatSeconds(kpiStats.totalTeamTaskSeconds)}
+                </div>
               </div>
-              <div className="text-[11px] text-blue-800 dark:text-blue-400 mt-0.5">
-                Active timers live
+              <div className="flex items-center justify-between text-[11px] text-blue-800 dark:text-blue-400 mt-0.5">
+                <span>Active timers live</span>
+                <span>Total task time</span>
               </div>
             </div>
           </div>
@@ -1801,6 +1822,7 @@ export const TeamOperationsPage = () => {
                     <th className="px-4 py-3 font-bold">Punch Times</th>
                     <th className="px-4 py-3 font-bold">Net Work Time</th>
                     <th className="px-4 py-3 font-bold">Active Running Task</th>
+                    <th className="px-4 py-3 font-bold">Tasks Today</th>
                     <th className="px-4 py-3 font-bold text-right sticky right-0 z-10 bg-slate-50 dark:bg-slate-800/80 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Admin Overrides</th>
                   </tr>
                 </thead>
@@ -1959,11 +1981,10 @@ export const TeamOperationsPage = () => {
                                     return (
                                       <button
                                         onClick={() => startTaskTimer(item.pausedTask._id)}
-                                        className={`inline-flex items-center gap-1 border rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors ${
-                                          canStartEmpTask
-                                            ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
-                                            : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'
-                                        }`}
+                                        className={`inline-flex items-center gap-1 border rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors ${canStartEmpTask
+                                          ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
+                                          : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'
+                                          }`}
                                         title={
                                           !item.isClockedIn
                                             ? `Cannot resume: ${emp.name} is not clocked in today`
@@ -1995,11 +2016,10 @@ export const TeamOperationsPage = () => {
                                     <div className="flex items-center gap-1.5">
                                       <button
                                         onClick={() => startTaskTimer(firstTask._id)}
-                                        className={`inline-flex items-center gap-1 border rounded px-2 py-0.5 text-[10.5px] font-bold cursor-pointer transition-colors ${
-                                          canStartEmpTask
-                                            ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
-                                            : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'
-                                        }`}
+                                        className={`inline-flex items-center gap-1 border rounded px-2 py-0.5 text-[10.5px] font-bold cursor-pointer transition-colors ${canStartEmpTask
+                                          ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
+                                          : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'
+                                          }`}
                                         title={
                                           !item.isClockedIn
                                             ? `Cannot start: ${emp.name} is not clocked in today`
@@ -2032,6 +2052,23 @@ export const TeamOperationsPage = () => {
                                 </span>
                               );
                             })()}
+                          </td>
+
+                          {/* Total Task Time Today */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDayLog(item)}
+                              title="Click to inspect today's task & shift timeline"
+                              className="text-left group"
+                            >
+                              <div className={`font-bold text-[12.5px] tabular-nums group-hover:underline ${item.totalTaskSeconds > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                                {item.totalTaskDurationText || '00m 00s'}
+                              </div>
+                              <div className="text-[10.5px] text-slate-400 dark:text-slate-500 font-medium">
+                                {item.tasksWorkedCount || 0} {(item.tasksWorkedCount || 0) === 1 ? 'task' : 'tasks'} worked
+                              </div>
+                            </button>
                           </td>
 
                           {/* Admin / Shift Control Actions (strictly gated by Force Clock-Out / Shift Control permission) */}
@@ -2098,7 +2135,7 @@ export const TeamOperationsPage = () => {
                     })
                   ) : (
                     <tr>
-                      <td colSpan="8" className="text-center py-9 text-slate-400 dark:text-slate-500">
+                      <td colSpan="9" className="text-center py-9 text-slate-400 dark:text-slate-500">
                         <Users size={32} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
                         <div className="text-[13px] font-bold text-slate-600 dark:text-slate-300">
                           No employees match filter
