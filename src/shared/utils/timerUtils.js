@@ -2072,5 +2072,41 @@ export const calculateUserDailyTaskSeconds = (targetUser, targetDate, options = 
   return result.totalTaskSeconds;
 };
 
+/**
+ * Dynamically computes a project's progress percentage & task counts from its linked tasks.
+ */
+export const getProjectProgressMetrics = (project, tasksList = []) => {
+  if (!project) return { progress: 0, totalTasks: 0, completedTasks: 0 };
+
+  const pId = String(project._id || project.id || '');
+  const pCode = String(project.projectCode || '').trim().toLowerCase();
+  const projTasks = (tasksList || []).filter(t =>
+    (pId && String(t.projectId || '') === pId) ||
+    (pCode && t.projectCode && String(t.projectCode).trim().toLowerCase() === pCode)
+  );
+
+  const totalTasks = projTasks.length;
+  const completedTasks = projTasks.filter(t => t.status === 'completed' || Boolean(t.completedAt)).length;
+
+  if (project.status === 'completed' || project.finalApproved) {
+    return { progress: 100, totalTasks, completedTasks };
+  }
+
+  if (totalTasks === 0) {
+    const fallback = Math.min(100, Math.max(0, Number(project.progress) || 0));
+    return { progress: fallback, totalTasks: 0, completedTasks: 0 };
+  }
+
+  const scoreSum = projTasks.reduce((sum, t) => {
+    if (t.status === 'completed' || Boolean(t.completedAt)) return sum + 100;
+    if (t.status === 'under_review') return sum + Math.max(85, Number(t.progress) || 0);
+    if (t.status === 'in_progress' || t.timerRunning) return sum + Math.max(25, Math.min(95, Number(t.progress) || 0));
+    return sum + Math.min(90, Math.max(0, Number(t.progress) || 0));
+  }, 0);
+
+  const progress = Math.min(100, Math.max(0, Math.round(scoreSum / totalTasks)));
+  return { progress, totalTasks, completedTasks };
+};
+
 
 

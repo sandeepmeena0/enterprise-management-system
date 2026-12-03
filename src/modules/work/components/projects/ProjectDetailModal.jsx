@@ -27,7 +27,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { canDeleteProject } from '../../../../shared/utils/permissionUtils';
-import { getLocalDateString } from '../../../../shared/utils/timerUtils';
+import { getLocalDateString, getProjectProgressMetrics } from '../../../../shared/utils/timerUtils';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
 
 export const ProjectDetailModal = ({ project, onClose, onAddTaskForProject, onExtendDeadline }) => {
@@ -54,6 +54,7 @@ export const ProjectDetailModal = ({ project, onClose, onAddTaskForProject, onEx
     : 0;
 
   const projectTasks = tasks.filter(t => t.projectId === project._id || t.projectCode === project.projectCode);
+  const { progress: projectProgress, totalTasks: projectTotalTasks, completedTasks: projectCompletedTasks } = getProjectProgressMetrics(project, tasks);
   const extensions = Array.isArray(project.deadlineExtensions) ? project.deadlineExtensions : [];
 
   return (
@@ -188,7 +189,18 @@ export const ProjectDetailModal = ({ project, onClose, onAddTaskForProject, onEx
               <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11.5px] mb-1">
                 <TrendingUp size={14} /> Progress
               </div>
-              <div className="text-[13.5px] font-bold text-blue-600 dark:text-blue-400">{project.progress || 0}% Completed</div>
+              <div className="text-[13.5px] font-bold text-blue-600 dark:text-blue-400">{projectProgress}% Completed</div>
+              <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${projectProgress >= 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                  style={{ width: `${projectProgress}%` }}
+                />
+              </div>
+              {projectTotalTasks > 0 && (
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1">
+                  {projectCompletedTasks}/{projectTotalTasks} tasks completed
+                </div>
+              )}
             </div>
           </div>
 

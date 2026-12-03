@@ -21,7 +21,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { canDeleteProject } from '../../../../shared/utils/permissionUtils';
-import { getLocalDateString } from '../../../../shared/utils/timerUtils';
+import { getLocalDateString, getProjectProgressMetrics } from '../../../../shared/utils/timerUtils';
 
 const STATUS_CONFIG = {
   in_progress: {
@@ -52,7 +52,7 @@ const STATUS_CONFIG = {
 };
 
 export const ProjectsTable = ({ projects: propProjects, onSelectProject, onExtendDeadline }) => {
-  const { projects: contextProjects, deleteProject, updateProject, approveProjectCompletion, reopenProject, submitProjectForCompletion } = useWork();
+  const { projects: contextProjects, tasks = [], deleteProject, updateProject, approveProjectCompletion, reopenProject, submitProjectForCompletion } = useWork();
   const { currentUser } = useAuth();
   const projects = propProjects !== undefined ? propProjects : (contextProjects || []);
   const [activeMenuId, setActiveMenuId] = useState(null);
@@ -249,18 +249,30 @@ export const ProjectsTable = ({ projects: propProjects, onSelectProject, onExten
                   </td>
 
                   {/* Progress Bar */}
-                  <td className="py-2 px-3 min-w-[100px] whitespace-nowrap">
-                    <div className="flex items-center gap-1.5">
-                      <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${proj.progress >= 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
-                          style={{ width: `${Math.min(100, Math.max(0, proj.progress || 0))}%` }}
-                        />
-                      </div>
-                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 min-w-[28px]">
-                        {proj.progress || 0}%
-                      </span>
-                    </div>
+                  <td className="py-2 px-3 min-w-[125px] whitespace-nowrap">
+                    {(() => {
+                      const { progress: projProgress, totalTasks, completedTasks } = getProjectProgressMetrics(proj, tasks);
+                      return (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${projProgress >= 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                                style={{ width: `${projProgress}%` }}
+                              />
+                            </div>
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 min-w-[28px] tabular-nums">
+                              {projProgress}%
+                            </span>
+                          </div>
+                          {totalTasks > 0 && (
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                              {completedTasks}/{totalTasks} tasks done
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
 
                   {/* Assigned Members (Stacked Avatars) */}
