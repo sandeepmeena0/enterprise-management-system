@@ -26,7 +26,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
-import { canDeleteTask, canEditAnyTask } from '../../../../shared/utils/permissionUtils';
+import { canDeleteTask, canEditAnyTask, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees } from '../../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
 import { getWorkerTotalSeconds, isTaskRunningForUser, getWorkerTaskTimer, getMultiAssigneeCombinedSeconds } from '../../../../shared/utils/timerUtils';
@@ -145,10 +145,19 @@ export const TaskDetailModal = ({ task: taskProp, onClose }) => {
   if (!task) return null;
 
   const userCanDelete = canDeleteTask(currentUser, task);
+  const assignableEmployees = React.useMemo(
+    () => getAssignableEmployees(currentUser, employees),
+    [currentUser, employees]
+  );
+  const canReassignTask = userCanEdit && getTaskAssignmentRank(currentUser).rank < 5 && assignableEmployees.length > 0;
 
   const handleReassign = async (newEmpId) => {
     const newAssignee = employees.find(e => e._id === newEmpId);
     if (!newAssignee) return;
+    if (!canAssignTaskTo(currentUser, newAssignee)) {
+      addToast(`Permission denied: You cannot reassign tasks to ${newAssignee.name} (${newAssignee.role || 'Higher Role'})`, 'error');
+      return;
+    }
     try {
       const actorName = currentUser?.name || 'Administrator';
       const actorCode = currentUser?.employeeCode || '';
@@ -586,7 +595,7 @@ export const TaskDetailModal = ({ task: taskProp, onClose }) => {
             <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-[10px] border border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between mb-1.5">
                 <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-semibold">Assigned To</div>
-                {userCanEdit && (
+                {canReassignTask && (
                   <button
                     onClick={() => setIsReassigning(!isReassigning)}
                     className="bg-transparent border-0 text-blue-600 dark:text-blue-400 text-[11.5px] font-semibold cursor-pointer p-0 hover:underline"
@@ -659,7 +668,7 @@ export const TaskDetailModal = ({ task: taskProp, onClose }) => {
                   className="w-full px-2 py-1.5 rounded-md border border-blue-500 text-[12.5px] font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 outline-none"
                 >
                   <option value="" disabled>Select colleague...</option>
-                  {employees.map(emp => (
+                  {assignableEmployees.map(emp => (
                     <option key={emp._id} value={emp._id}>
                       {emp.name} ({emp.role})
                     </option>

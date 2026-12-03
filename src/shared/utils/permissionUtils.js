@@ -251,6 +251,64 @@ export const isLeaderOrAbove = (user) => {
   return r === ROLES.ADMIN || r === ROLES.HR || r === ROLES.TEAM_LEADER;
 };
 
+/**
+ * Task Assignment Hierarchy Rank:
+ * 1 = Admin (can assign to everyone)
+ * 2 = HR (can assign to HR, Team Leader, Senior, Employee/Junior)
+ * 3 = Team Leader (can assign to Team Leader, Senior, Employee/Junior)
+ * 4 = Senior (can assign to Senior, Employee/Junior)
+ * 5 = Employee / Junior (can ONLY assign to Self)
+ */
+export const getTaskAssignmentRank = (user) => {
+  if (!user) return { rank: 5, label: 'Employee' };
+  const sysRole = getUserRole(user);
+  if (sysRole === ROLES.ADMIN || isPrimaryAdmin(user) || user.isDelegatedAdmin) {
+    return { rank: 1, label: 'Admin' };
+  }
+  if (sysRole === ROLES.HR) {
+    return { rank: 2, label: 'HR' };
+  }
+  if (sysRole === ROLES.TEAM_LEADER) {
+    return { rank: 3, label: 'Team Leader' };
+  }
+  const roleText = `${user.role || ''} ${user.designation || ''} ${user.title || ''}`.toLowerCase();
+  if (
+    (roleText.includes('senior') || /\bsr\.?\b/.test(roleText)) &&
+    !roleText.includes('junior') &&
+    !roleText.includes('intern') &&
+    !roleText.includes('trainee')
+  ) {
+    return { rank: 4, label: 'Senior' };
+  }
+  return { rank: 5, label: 'Employee' };
+};
+
+export const isSameUserIdentity = (a, b) => {
+  if (!a || !b) return false;
+  if (a._id && b._id && String(a._id) === String(b._id)) return true;
+  if (a.id && b.id && String(a.id) === String(b.id)) return true;
+  if (a.employeeCode && b.employeeCode && String(a.employeeCode).toUpperCase() === String(b.employeeCode).toUpperCase()) return true;
+  if (a.email && b.email && String(a.email).toLowerCase() === String(b.email).toLowerCase()) return true;
+  return false;
+};
+
+export const canAssignTaskTo = (actor, targetEmployee) => {
+  if (!actor || !targetEmployee) return false;
+  // Every user can always assign a task to themselves
+  if (isSameUserIdentity(actor, targetEmployee)) return true;
+  const { rank: actorRank } = getTaskAssignmentRank(actor);
+  // Rank 5 (Regular Employee / Junior) can ONLY assign to themselves
+  if (actorRank >= 5) return false;
+  const { rank: targetRank } = getTaskAssignmentRank(targetEmployee);
+  // Admin (1) -> 1..5 | HR (2) -> 2..5 | TL (3) -> 3..5 | Senior (4) -> 4..5
+  return actorRank <= targetRank;
+};
+
+export const getAssignableEmployees = (actor, employeesList = []) => {
+  if (!actor) return [];
+  return (employeesList || []).filter(emp => canAssignTaskTo(actor, emp));
+};
+
 // ── Feature-Specific Permission Gates ──
 export const canViewAllAttendance = (user) => {
   if (!user) return false;

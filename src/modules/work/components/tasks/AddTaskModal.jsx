@@ -25,7 +25,7 @@ import {
 import { useWork } from '../../context/WorkContext';
 import { useHR } from '../../../hr/context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
-import { isHRorAdmin, isProjectVisibleToUser, getActiveEmployees } from '../../../../shared/utils/permissionUtils';
+import { isHRorAdmin, isProjectVisibleToUser, getActiveEmployees, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees } from '../../../../shared/utils/permissionUtils';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
 
@@ -81,6 +81,12 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
   };
 
   const isPrivileged = isHRorAdmin(currentUser);
+  const actorAssignmentRank = React.useMemo(() => getTaskAssignmentRank(currentUser), [currentUser]);
+  const isSelfAssignOnly = actorAssignmentRank.rank >= 5;
+  const assignableEmployees = React.useMemo(
+    () => getAssignableEmployees(currentUser, employees),
+    [currentUser, employees]
+  );
 
   // Filter projects visible to this employee (unless admin/privileged)
   const userProjects = React.useMemo(() => {
@@ -89,8 +95,8 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
   }, [projects, isPrivileged, currentUser]);
 
   const getInitialFormData = () => {
-    // Default assignee to currentUser so user can easily self-assign or pick any team member
-    const defaultEmpId = currentUser?._id || (employees && employees[0]?._id) || '';
+    // Only regular employees (self-assign only) default to themselves; Admin/HR/TL/Senior start with NO auto-selected assignee
+    const selfEmpId = isSelfAssignOnly ? String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || '') : '';
     return {
       title: '',
       category: 'General',
@@ -98,8 +104,8 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
       customProjectName: '',
       startDate: getTodayStr(),
       dueDate: getTodayStr(),
-      assignedToId: defaultEmpId,
-      assignedToIds: defaultEmpId ? [defaultEmpId] : [],
+      assignedToId: selfEmpId,
+      assignedToIds: selfEmpId ? [selfEmpId] : [],
       priority: 'medium',
       estimatedHours: 4,
       isUntimed: false,
@@ -150,7 +156,15 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
   };
 
   const toggleAssignee = (empId) => {
+    if (isSelfAssignOnly) return;
     const idStr = String(empId || '');
+    const targetEmp = (employees || []).find(e =>
+      String(e._id) === idStr || String(e.id) === idStr || String(e.employeeCode) === idStr
+    );
+    if (targetEmp && !canAssignTaskTo(currentUser, targetEmp)) {
+      addToast(`You cannot assign tasks to ${targetEmp.name} (${targetEmp.role || 'Senior/Higher Role'})`, 'error');
+      return;
+    }
     setFormData(prev => {
       const currentIds = Array.isArray(prev.assignedToIds) && prev.assignedToIds.length > 0
         ? [...prev.assignedToIds]
@@ -280,6 +294,20 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
 
         if (targetIds.length === 0) {
           addToast('Please select at least 1 person to assign this task to', 'error');
+          setSubmitting(false);
+          return;
+        }
+
+        const unauthorizedTargets = targetIds.filter(targetId => {
+          const found = validEmpList.find(e =>
+            String(e._id) === String(targetId) ||
+            String(e.id) === String(targetId) ||
+            String(e.employeeCode) === String(targetId)
+          );
+          return found ? !canAssignTaskTo(currentUser, found) : false;
+        });
+        if (unauthorizedTargets.length > 0) {
+          addToast('Permission denied: You cannot assign tasks to senior or higher-authority members.', 'error');
           setSubmitting(false);
           return;
         }
@@ -638,7 +666,7 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                 <div className="flex items-center gap-1.5">
                   <Users size={14} className="text-sky-600 dark:text-sky-400" />
                   <label className="text-xs font-bold text-slate-800 dark:text-slate-200 m-0">
-                    Assign To (1 or More Members)
+                    {isSelfAssignOnly ? 'Assigned To (Self Only)' : 'Assign To (1 or More Members)'}
                   </label>
                   <span className={`text-[10px] font-bold px-1.5 py-[1px] rounded-full ${
                     (formData.assignedToIds?.length || formData.assignedToId)
@@ -649,10 +677,15 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                       ? `${formData.assignedToIds?.length || 1} Assigned`
                       : 'Required *'}
                   </span>
+                  {isSelfAssignOnly && (
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/50 px-1.5 py-[1px] rounded-full">
+                      Employee role: self-assign only
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1">
-                  {currentUser && (
+                  {currentUser && !isSelfAssignOnly && (
                     <button
                       type="button"
                       onClick={handleAssignToMeOnly}
@@ -661,7 +694,7 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                       Assign to Me
                     </button>
                   )}
-                  {(formData.assignedToIds?.length > 0 || formData.assignedToId) && (
+                  {!isSelfAssignOnly && (formData.assignedToIds?.length > 0 || formData.assignedToId) && (
                     <button
                       type="button"
                       onClick={handleClearAssignee}
@@ -698,38 +731,42 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                           className="w-4 h-4 rounded-full object-cover shrink-0"
                         />
                         <span className="truncate max-w-[120px]">{emp.name}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeAssignee(selId);
-                          }}
-                          className="border-0 bg-transparent text-sky-600 hover:text-rose-600 dark:text-sky-400 dark:hover:text-rose-400 cursor-pointer p-0 flex items-center ml-0.5"
-                          title={`Remove ${emp.name}`}
-                        >
-                          <X size={11} />
-                        </button>
+                        {!isSelfAssignOnly && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeAssignee(selId);
+                            }}
+                            className="border-0 bg-transparent text-sky-600 hover:text-rose-600 dark:text-sky-400 dark:hover:text-rose-400 cursor-pointer p-0 flex items-center ml-0.5"
+                            title={`Remove ${emp.name}`}
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
                       </span>
                     );
                   })}
                 </div>
               )}
 
-              {/* Search Input for Employees */}
-              <div className="relative">
-                <Search size={13} className="text-slate-400 absolute left-2 top-2" />
-                <input
-                  type="text"
-                  value={memberSearchQuery}
-                  onChange={(e) => setMemberSearchQuery(e.target.value)}
-                  placeholder="Search employee by name, role or department..."
-                  className="w-full py-[5px] pr-2 pl-[26px] rounded-md border border-slate-300 dark:border-slate-700 text-[11.5px] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
+              {/* Search Input for Employees (hidden for self-assign-only employees) */}
+              {!isSelfAssignOnly && (
+                <div className="relative">
+                  <Search size={13} className="text-slate-400 absolute left-2 top-2" />
+                  <input
+                    type="text"
+                    value={memberSearchQuery}
+                    onChange={(e) => setMemberSearchQuery(e.target.value)}
+                    placeholder="Search eligible team members by name, role or department..."
+                    className="w-full py-[5px] pr-2 pl-[26px] rounded-md border border-slate-300 dark:border-slate-700 text-[11.5px] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              )}
 
-              {/* Scrollable Members List */}
+              {/* Scrollable Members List (strictly filtered by hierarchy) */}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-1.5 max-h-[135px] overflow-y-auto pr-0.5">
-                {(employees || [])
+                {(assignableEmployees || [])
                   .filter(emp => {
                     if (!memberSearchQuery) return true;
                     const q = memberSearchQuery.toLowerCase();
