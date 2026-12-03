@@ -1889,8 +1889,9 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
         if (!isMyRunning && baseWorkerToday === 0 && tsSecs === 0) {
           return;
         }
-        const liveSecs = isMyRunning
-          ? Math.max(0, Math.floor((Date.now() - Math.max(Number(workerTimer?.startedAt || pt.startedAt || Date.now()), todayMidnightMs)) / 1000))
+        const wStartTs = Number(workerTimer?.startedAt || pt.startedAt || 0);
+        const liveSecs = (isMyRunning && wStartTs >= todayMidnightMs && wStartTs <= Date.now())
+          ? Math.max(0, Math.floor((Date.now() - wStartTs) / 1000))
           : 0;
         const todaySecs = Math.max(baseWorkerToday + liveSecs, tsSecs);
         if (todaySecs > 0) {
@@ -2006,11 +2007,36 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
   }
 
   // Guard against runaway/stale auto-tracked task sessions exceeding today's actual shift duration
+  // IMPORTANT: Completed/paused tasks MUST NEVER tick live alongside shiftSeconds!
   if (isToday && shiftSeconds > 0) {
+    const activeRunningSecs = tasksWorked
+      .filter(t => t.timerRunning && !t.isCompleted)
+      .reduce((sum, t) => sum + (Number(t.durationSeconds) || 0), 0);
+    const nowSnapMs = Date.now();
+    const shiftStartSnapMs = nowSnapMs - (shiftSeconds * 1000);
+
     tasksWorked.forEach(t => {
       if (!t.isManualEntry && Number(t.durationSeconds) > shiftSeconds) {
-        t.durationSeconds = shiftSeconds;
-        t.durationText = formatSecondsToDigital(shiftSeconds);
+        if (t.timerRunning && !t.isCompleted) {
+          t.durationSeconds = shiftSeconds;
+          t.durationText = formatSecondsToDigital(shiftSeconds);
+        } else {
+          // Freeze corrupted completed/paused task duration so it NEVER ticks with shiftSeconds
+          const matchingTask = empTasks.find(pt =>
+            String(pt._id || pt.id) === String(t.taskId) ||
+            (t.taskCode && pt.taskCode && String(t.taskCode).trim().toLowerCase() === String(pt.taskCode).trim().toLowerCase())
+          );
+          const doneAtMs = matchingTask?.completedAt ? new Date(matchingTask.completedAt).getTime() : 0;
+          let frozenCap = activeRunningSecs > 0
+            ? Math.max(0, shiftSeconds - activeRunningSecs)
+            : shiftSeconds;
+          if (doneAtMs >= shiftStartSnapMs && doneAtMs <= nowSnapMs) {
+            const doneCap = Math.max(0, Math.floor((doneAtMs - shiftStartSnapMs) / 1000));
+            frozenCap = Math.min(frozenCap, doneCap);
+          }
+          t.durationSeconds = frozenCap;
+          t.durationText = formatSecondsToDigital(frozenCap);
+        }
       }
     });
   }

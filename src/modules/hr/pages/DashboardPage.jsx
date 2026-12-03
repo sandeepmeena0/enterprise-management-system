@@ -1421,10 +1421,10 @@ export const DashboardPage = () => {
       isClockedIn: isClockedIn && !isClockedOut,
       isOnBreak,
       shiftSeconds: shiftSecs,
-      clampToShift: false
+      clampToShift: customDate === todayStr && shiftSecs > 0
     });
     const tasksWorked = taskBreakdown.tasksWorked;
-    const totalTaskSeconds = taskBreakdown.rawTaskSeconds;
+    const totalTaskSeconds = taskBreakdown.totalTaskSeconds;
     const totalTaskDurationText = formatSeconds(totalTaskSeconds);
     const shiftDurationText = formatTimeDurationSafe(shiftSecs);
     const breakDurationText = formatTimeDurationSafe(breakSecs);
@@ -1985,7 +1985,7 @@ export const DashboardPage = () => {
       isClockedIn: currentIsClockedIn,
       isOnBreak: displayedIsOnBreak,
       shiftSeconds: currentShiftSecs,
-      clampToShift: false
+      clampToShift: currentShiftSecs > 0
     });
   }, [effectiveTargetUser, todayStr, cleanTasks, timesheets, currentIsClockedIn, displayedIsOnBreak, currentShiftSecs, syncTick]);
 
@@ -3404,6 +3404,7 @@ export const DashboardPage = () => {
             }
             formatSeconds={formatSeconds}
             isClockedIn={displayedIsClockedIn}
+            shiftSeconds={currentShiftSecs}
           />
         </div>
       </div>

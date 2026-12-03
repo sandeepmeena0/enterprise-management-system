@@ -15,6 +15,7 @@ export const WeeklyTimeLogsCard = ({
     tasks = [],
     activeRunningTask = null,
     isClockedIn = undefined,
+    shiftSeconds = undefined,
     formatSeconds = (s) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
 }) => {
     // 1-Second Live Ticker to keep Week Timelogs counting live in real time
@@ -35,6 +36,8 @@ export const WeeklyTimeLogsCard = ({
         localStorage.getItem(`hrms_clocked_in_${empKey}`) === 'true'
     );
     const isEffectiveClockedIn = isClockedIn !== undefined ? Boolean(isClockedIn) : storedClockedIn;
+    const storedWorkSecs = Number(readTimerStorage(effectiveUser, 'work_seconds')) || 0;
+    const effectiveShiftSeconds = shiftSeconds !== undefined ? (Number(shiftSeconds) || 0) : storedWorkSecs;
 
     // Helper: check if a timesheet record belongs to the effective user
     const isMyTimesheet = (ts) => {
@@ -163,7 +166,8 @@ export const WeeklyTimeLogsCard = ({
                 activeTimer: isCurrentDay ? activeRunningTask : null,
                 isClockedIn: isCurrentDay ? isEffectiveClockedIn : false,
                 isOnBreak: false,
-                clampToShift: false
+                shiftSeconds: isCurrentDay ? effectiveShiftSeconds : 0,
+                clampToShift: isCurrentDay && effectiveShiftSeconds > 0
             });
             const dayTotalSecs = breakdown.totalTaskSeconds;
             const tasksWorked = breakdown.tasksWorked;
