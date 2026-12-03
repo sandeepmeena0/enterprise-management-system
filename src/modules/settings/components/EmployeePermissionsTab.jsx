@@ -49,7 +49,8 @@ import {
   getDependentChildPermissions,
   sanitizePermissionDependencies,
   canUserGrantPermissions,
-  isAdmin
+  isAdmin,
+  getActiveEmployees
 } from '../../../shared/utils/permissionUtils';
 
 const BASE_ROLES = [
@@ -244,16 +245,18 @@ export const EmployeePermissionsTab = () => {
   const { currentUser } = useAuth();
   const { addToast } = useToast();
 
+  const activeEmployees = useMemo(() => getActiveEmployees(employees || []), [employees]);
   const canEdit = isAdmin(currentUser) || canUserGrantPermissions(currentUser);
 
   const [selectedEmpId, setSelectedEmpId] = useState(() => {
-    const nonAdmin = (employees || []).find(e => !e.isAdmin && e.role?.toLowerCase() !== 'admin');
-    return nonAdmin?._id || employees[0]?._id || 'EMP-002';
+    const activeList = getActiveEmployees(employees || []);
+    const nonAdmin = activeList.find(e => !e.isAdmin && e.role?.toLowerCase() !== 'admin');
+    return nonAdmin?._id || activeList[0]?._id || 'EMP-002';
   });
 
   const selectedEmp = useMemo(() => {
-    return (employees || []).find(e => e._id === selectedEmpId || e.employeeCode === selectedEmpId) || employees[0];
-  }, [employees, selectedEmpId]);
+    return activeEmployees.find(e => e._id === selectedEmpId || e.employeeCode === selectedEmpId) || activeEmployees[0];
+  }, [activeEmployees, selectedEmpId]);
 
   const isSelectedEmpPrimaryAdmin = useMemo(() => {
     if (!selectedEmp) return false;
@@ -759,7 +762,7 @@ export const EmployeePermissionsTab = () => {
             onChange={(e) => setSelectedEmpId(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-semibold cursor-pointer flex-1 w-full sm:max-w-[380px] outline-none focus:border-blue-500 transition-colors shadow-xs"
           >
-            {(employees || []).map(emp => (
+            {activeEmployees.map(emp => (
               <option key={emp._id} value={emp._id}>
                 {emp.name} ({emp.employeeCode || 'EMP'}) — {emp.role || 'Member'}
               </option>
