@@ -45,7 +45,7 @@ import { useToast } from '../../../shared/context/ToastContext';
 import { useWork } from '../../work/context/WorkContext';
 import { useTimer } from '../../../shared/context/TimerContext';
 import { useCRM } from '../../../shared/context/CRMContext';
-import { ROLES, ROLE_CONFIGS, getUserRole, canAccessModule, canApproveLeaves, isAdmin, isHR, getUserModulePermissions, isLeaveApplicant, isLeaveDesignatedApprover, isProjectVisibleToUser, canDeleteTask as checkCanDeleteTask, canViewAllTasks, canViewAllTickets, canPostNotices, canForceClockOut, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
+import { ROLES, ROLE_CONFIGS, getUserRole, canAccessModule, canApproveLeaves, isAdmin, isHR, isTeamLeader, canManageDocumentation, getUserModulePermissions, isLeaveApplicant, isLeaveDesignatedApprover, isProjectVisibleToUser, canDeleteTask as checkCanDeleteTask, canViewAllTasks, canViewAllTickets, canPostNotices, canForceClockOut, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { hrService } from '../services/hrService';
 import { workService } from '../../work/services/workService';
@@ -2371,6 +2371,42 @@ export const DashboardPage = () => {
           </button>
         </div>
       </div>
+
+      {/* ── 📄 NEW USER ONBOARDING DOCUMENT VERIFICATION ALERT ── */}
+      {(() => {
+        const canReviewOnboarding = canManageDocumentation(currentUser) || isTeamLeader(currentUser) || isAdmin(currentUser) || isHR(currentUser);
+        if (!canReviewOnboarding) return null;
+        const reviewerIsAdmin = isAdmin(currentUser);
+        const pendingOnboardingUsers = (employees || []).filter(e => {
+          if (e?.onboardingStatus !== 'pending_review') return false;
+          if (String(e._id) === String(currentUser?._id)) return false;
+          const sysRole = String(e.systemRole || '').toLowerCase();
+          const roleTitle = String(e.role || '').toLowerCase();
+          const isElevated = sysRole === 'admin' || sysRole === 'hr' || sysRole === 'team_leader' || roleTitle.includes('lead') || roleTitle.includes('hr') || roleTitle.includes('manager');
+          if (isElevated && !reviewerIsAdmin) return false;
+          return true;
+        });
+        if (pendingOnboardingUsers.length === 0) return null;
+        return (
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/80 rounded-lg py-2.5 px-3.5 flex items-center justify-between flex-wrap gap-2 text-xs shadow-xs">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <Bell size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="text-amber-950 dark:text-amber-100 truncate">
+                <strong>Document Verification Pending ({pendingOnboardingUsers.length}):</strong>{' '}
+                {pendingOnboardingUsers.map(e => `${e.name}${e.employeeCode ? ` (${e.employeeCode})` : ''}`).join(', ')} ne onboarding documents verification ke liye submit kiye hain.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/documentation')}
+              className="py-1 px-3 bg-amber-600 hover:bg-amber-700 text-white border-none rounded-md text-[11px] font-bold cursor-pointer shrink-0 transition-colors"
+            >
+              Review Documents →
+            </button>
+          </div>
+        );
+      })()}
 
       {/* ── ⏰ COMPACT DUE TASK REMINDER ── */}
       {dueReminders.length > 0 && (
