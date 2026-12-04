@@ -305,12 +305,12 @@ export const EmployeesPage = () => {
                                     <table className="w-full border-collapse text-left">
                                       <thead>
                                           <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
-                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee Details</th>
-                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee ID</th>
-                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Designation / Current Role</th>
-                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Department</th>
-                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Joining Date</th>
-                                            <th className="p-2 px-2.5 text-right text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions & Role Change</th>
+                                            <th className="p-2 px-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
+                                            <th className="p-2 px-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">ID</th>
+                                            <th className="p-2 px-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Role</th>
+                                            <th className="p-2 px-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Department</th>
+                                            <th className="p-2 px-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Joining</th>
+                                            <th className="p-2 px-2.5 text-right text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
                                           </tr>
                                       </thead>
                                       <tbody>
@@ -328,58 +328,62 @@ export const EmployeesPage = () => {
                                                 key={emp._id}
                                                 className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                                               >
-                                                <td className="p-2 px-2.5 whitespace-nowrap">
-                                                  <div className="flex items-center gap-2">
+                                                <td className="p-2 px-2.5 whitespace-nowrap max-w-[210px]">
+                                                  <div className="flex items-center gap-2 min-w-0">
                                                     <img
                                                       src={emp.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(emp.name)}`}
                                                       alt={emp.name}
-                                                      className="w-[26px] h-[26px] rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                                                      className="w-[26px] h-[26px] rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                                                     />
-                                                    <div>
-                                                        <div className="font-bold text-slate-900 dark:text-white text-xs flex items-center gap-1.5 leading-tight">
-                                                          <span>{emp.name}</span>
+                                                    <div className="min-w-0">
+                                                        <div className="font-bold text-slate-900 dark:text-white text-xs flex items-center gap-1 leading-tight">
+                                                          <span className="truncate">{emp.name}</span>
                                                           {isEmployeeSelf(emp) && (
-                                                            <span className="text-[9px] py-px px-1 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold">
+                                                            <span className="text-[9px] py-px px-1 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold shrink-0">
                                                               You
                                                             </span>
                                                           )}
                                                           {activeTab === 'active' && (!emp.bankAccount && !emp.bankDetails?.accountNumber || !emp.pan && !emp.bankDetails?.pan) && (
                                                             <span
-                                                              className="text-[9px] py-px px-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-bold border border-amber-300 dark:border-amber-800"
+                                                              className="text-[10px] text-amber-600 dark:text-amber-400 shrink-0"
                                                               title="Incomplete Profile: Missing Bank Account or PAN for Payroll"
                                                             >
-                                                              ⚠️ Incomplete Profile
+                                                              ⚠️
                                                             </span>
                                                           )}
                                                         </div>
-                            <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                            <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
                               {emp.email}
                             </div>
                           </div>
                         </div>
                                                       </td>
 
-                                                        <td className="p-2 px-2.5 font-bold text-slate-800 dark:text-slate-200 text-[11.5px] whitespace-nowrap">
+                                                        <td className="p-2 px-2 font-bold text-slate-800 dark:text-slate-200 text-[11.5px] whitespace-nowrap">
                                                           {emp.employeeCode || '—'}
                                                         </td>
 
                                                         {/* Current Role with distinct badge */}
-                                                        <td className="p-2 px-2.5 whitespace-nowrap">
+                                                        <td className="p-2 px-2 whitespace-nowrap max-w-[165px]">
                                                           <span
-                                                            className="inline-flex items-center gap-1 py-0.5 px-2 rounded-[5px] border text-[11px] font-bold"
+                                                            className="inline-flex items-center gap-1 py-0.5 px-1.5 rounded-[5px] border text-[11px] font-bold max-w-full"
                                                             style={{
                                                               backgroundColor: badge.bg,
                                                               borderColor: badge.border,
                                                               color: badge.color
                                                             }}
+                                                            title={emp.role || 'Junior Associate'}
                                                           >
-                                                            <span>{badge.icon}</span>
-                                                            <span>{emp.role || 'Junior Associate'}</span>
+                                                            <span className="shrink-0">{badge.icon}</span>
+                                                            <span className="truncate">{emp.role || 'Junior Associate'}</span>
                                                           </span>
                                                         </td>
 
-                                                        <td className="p-2 px-2.5 whitespace-nowrap">
-                                                            <span className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 py-0.5 px-1.5 rounded text-[11px] font-semibold">
+                                                        <td className="p-2 px-2 whitespace-nowrap max-w-[140px]">
+                                                            <span
+                                                              className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 py-0.5 px-1.5 rounded text-[11px] font-semibold inline-block max-w-full truncate align-middle"
+                                                              title={emp.department || 'IT & Software Development'}
+                                                            >
                                                               {emp.department || 'IT & Software Development'}
                                                             </span>
                                                         </td>
@@ -416,18 +420,17 @@ export const EmployeesPage = () => {
                                                             )}
                                                           </td>
 
-                                                          {/* Actions: Direct Role Change & Profile Edit */}
+                                                          {/* Actions: Compact Icon Buttons */}
                                                           <td className="p-2 px-2.5 text-right whitespace-nowrap">
-                                                            <div className="inline-flex items-center gap-1.5">
+                                                            <div className="inline-flex items-center gap-1">
                                                               {/* Button 1: Revise Compensation (Hike / Reduction) */}
                                                               {canManageSalaries && (
                                                                 <button
                                                                   onClick={() => setSelectedSalaryEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800/60 text-[11px] font-bold cursor-pointer h-6 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
-                                                                  title="Revise Compensation (Hike 📈 or Deduction 📉)"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800/60 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
+                                                                  title="Revise Salary / Compensation"
                                                                 >
-                                                                  <ArrowUpDown size={11} color="#16a34a" />
-                                                                  <span>Salary</span>
+                                                                  <ArrowUpDown size={12} color="#16a34a" />
                                                                 </button>
                                                               )}
 
@@ -435,11 +438,10 @@ export const EmployeesPage = () => {
                                                               {canManage && (
                                                                 <button
                                                                   onClick={() => setSelectedPromoteEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-[11px] font-bold cursor-pointer h-6 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
-                                                                  title="Promote or Change Post (Admin & HR)"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+                                                                  title="Change Role / Promote"
                                                                 >
-                                                                  <Award size={11} />
-                                                                  <span>Role</span>
+                                                                  <Award size={12} />
                                                                 </button>
                                                               )}
 
@@ -447,11 +449,10 @@ export const EmployeesPage = () => {
                                                               {canGrantPerms && (
                                                                 <button
                                                                   onClick={() => setSelectedPermsEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 text-[11px] font-bold cursor-pointer h-6 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
-                                                                  title="Manage Granular Module Permissions & Access Rights"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 cursor-pointer hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
+                                                                  title="Manage Permissions & Access Rights"
                                                                 >
-                                                                  <ShieldCheck size={11} color="#7c3aed" />
-                                                                  <span>Access</span>
+                                                                  <ShieldCheck size={12} color="#7c3aed" />
                                                                 </button>
                                                               )}
 
@@ -459,11 +460,10 @@ export const EmployeesPage = () => {
                                                               {canManage && (
                                                                 <button
                                                                   onClick={() => setSelectedProfileEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold cursor-pointer h-6 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                                                                   title="Edit Full Profile & Designation"
                                                                 >
-                                                                  <User size={11} color="#0284c7" />
-                                                                  <span>Edit</span>
+                                                                  <User size={12} color="#0284c7" />
                                                                 </button>
                                                               )}
 
@@ -471,23 +471,21 @@ export const EmployeesPage = () => {
                                                               {canManage && (
                                                                 <button
                                                                   onClick={() => setSelectedHandoverEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-[11px] font-bold cursor-pointer h-6 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
-                                                                  title="Handover & Transfer Work (Tasks, Leads, Projects) to Colleague"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
+                                                                  title="Handover & Transfer Work"
                                                                 >
-                                                                  <ArrowRightLeft size={11} color="#059669" />
-                                                                  <span>Handover</span>
+                                                                  <ArrowRightLeft size={12} color="#059669" />
                                                                 </button>
                                                               )}
 
-                                                              {/* Button 3.5: View Login Credentials & Access Pass (Admin & Manage Credentials) */}
+                                                              {/* Button 3.5: View Login Credentials & Access Pass */}
                                                               {canManageCredentials(currentUser) && (
                                                                 <button
                                                                   onClick={() => setSelectedCredentialsEmp(emp)}
-                                                                  className="inline-flex items-center gap-1 py-1 px-2 rounded-[5px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-[11px] font-bold cursor-pointer h-6 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                                                                  title="View & Copy Employee Login Credentials / Pass"
+                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                                                                  title="View & Copy Login Credentials / Pass"
                                                                 >
-                                                                  <Key size={11} color="#d97706" />
-                                                                  <span>Pass</span>
+                                                                  <Key size={12} color="#d97706" />
                                                                 </button>
                                                               )}
 
