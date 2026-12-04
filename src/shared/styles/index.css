@@ -744,7 +744,7 @@ html.dark option,
 
 .crm-table th {
   background: #f8fafc;
-  padding: 8px 12px;
+  padding: 7px 10px;
   font-weight: 700;
   font-size: 11px;
   text-transform: uppercase;
@@ -755,7 +755,7 @@ html.dark option,
 }
 
 .crm-table td {
-  padding: 7px 12px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--border-light);
   color: var(--text-main);
   vertical-align: middle;

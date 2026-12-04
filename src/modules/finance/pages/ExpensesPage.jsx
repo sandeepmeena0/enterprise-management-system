@@ -290,7 +290,7 @@ export const ExpensesPage = () => {
       {/* Expenses Table */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-xs">
+          <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider text-left">
                 <th className="p-2 px-3 w-9 whitespace-nowrap">

@@ -170,7 +170,7 @@ export const LeadsTable = ({
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">
-              <th className="w-9 py-2 px-2.5 text-center">
+              <th className="w-8 py-2 px-2 text-center">
                 <input
                   type="checkbox"
                   checked={sortedLeads.length > 0 && selectedIds.length === sortedLeads.length}
@@ -178,32 +178,32 @@ export const LeadsTable = ({
                   className="w-3.5 h-3.5 cursor-pointer"
                 />
               </th>
-              <th className="w-[50px] py-2 px-2.5 cursor-pointer" onClick={() => handleSort('idNumber')}>
+              <th className="w-10 py-2 px-2 cursor-pointer" onClick={() => handleSort('idNumber')}>
                 <div className="flex items-center gap-1">
                   Id <ArrowUpDown size={11} />
                 </div>
               </th>
-              <th className="min-w-[180px] py-2 px-2.5 cursor-pointer" onClick={() => handleSort('name')}>
+              <th className="py-2 px-2 cursor-pointer" onClick={() => handleSort('name')}>
                 <div className="flex items-center gap-1">
                   Contact Name <ArrowUpDown size={11} />
                 </div>
               </th>
-              <th className="min-w-[160px] py-2 px-2.5">Email</th>
-              <th className="min-w-[120px] py-2 px-2.5">Phone Number</th>
-              <th className="min-w-[150px] py-2 px-2.5">Lead Owner</th>
-              <th className="min-w-[150px] py-2 px-2.5">Added By</th>
-              <th className="min-w-[120px] py-2 px-2.5 cursor-pointer" onClick={() => handleSort('status')}>
+              <th className="py-2 px-2">Email</th>
+              <th className="py-2 px-2">Phone</th>
+              <th className="py-2 px-2">Owner</th>
+              <th className="py-2 px-2">Added By</th>
+              <th className="py-2 px-2 cursor-pointer" onClick={() => handleSort('status')}>
                 <div className="flex items-center gap-1">
                   Status <ArrowUpDown size={11} />
                 </div>
               </th>
-              <th className="w-20 py-2 px-2.5">Priority</th>
-              <th className="w-[100px] py-2 px-2.5 cursor-pointer" onClick={() => handleSort('createdAt')}>
+              <th className="py-2 px-2">Priority</th>
+              <th className="py-2 px-2 cursor-pointer" onClick={() => handleSort('createdAt')}>
                 <div className="flex items-center gap-1">
                   Created <ArrowUpDown size={11} />
                 </div>
               </th>
-              <th className="w-[50px] py-2 px-2.5 text-center sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Action</th>
+              <th className="w-11 py-2 px-2 text-center sticky right-0 z-10 bg-slate-50 dark:bg-slate-800 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Action</th>
             </tr>
           </thead>
           <tbody>
