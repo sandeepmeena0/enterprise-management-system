@@ -29,7 +29,15 @@ import {
   Zap,
   LayoutDashboard,
   History,
-  PhoneCall
+  PhoneCall,
+  Cake,
+  Coffee,
+  LogIn,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Calendar
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
@@ -63,11 +71,8 @@ import { RejectLeaveModal } from '../../../shared/components/modals/RejectLeaveM
 import { CancelLeaveModal } from '../../../shared/components/modals/CancelLeaveModal';
 import { SubmitResignationModal } from '../components/resignations/SubmitResignationModal';
 import { getCompanySettings } from '../../../shared/services/companySettingsService';
-import { ShiftClockCard } from '../components/dashboard/ShiftClockCard';
 import { ActiveTaskTimerCard } from '../../work/components/dashboard/ActiveTaskTimerCard';
 import { WeeklyTimeLogsCard } from '../../work/components/dashboard/WeeklyTimeLogsCard';
-import { DashboardKpiStrip } from '../components/dashboard/DashboardKpiStrip';
-import { DashboardWelcomeCard } from '../components/dashboard/DashboardWelcomeCard';
 import { DashboardTasksSection } from '../components/dashboard/DashboardTasksSection';
 
 const formatTimeDurationSafe = (totalSecs) => {
@@ -2176,6 +2181,42 @@ export const DashboardPage = () => {
     return combined.slice(0, 3);
   }, [events, holidays, todayStr]);
 
+  const [calendarView, setCalendarView] = useState('list');
+
+  // Today's Work From Home / Remote employees
+  const activeWfhList = React.useMemo(() => {
+    const seen = new Set();
+    const result = [];
+    const pushUnique = (item) => {
+      if (!item) return;
+      const key = String(item._id || item.id || item.employeeCode || item.name || '').toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      result.push(item);
+    };
+    (teamTodayStates || []).forEach(s => {
+      const emp = s?.emp;
+      if (!emp || isEmployeeArchived(emp, todayStr)) return;
+      const mode = String(emp.workMode || emp.workingMode || '').toLowerCase();
+      if (mode === 'remote' || mode === 'wfh' || mode === 'hybrid') {
+        pushUnique(emp);
+      }
+    });
+    (wfhEmployees || []).forEach(w => {
+      if (w && !isEmployeeArchived(w, todayStr)) pushUnique(w);
+    });
+    return result;
+  }, [teamTodayStates, wfhEmployees, todayStr]);
+
+  // Today's Joinings (joiningDate === todayStr)
+  const todayJoinings = React.useMemo(() => {
+    return (employees || []).filter(emp => {
+      if (!emp || isEmployeeArchived(emp, todayStr)) return false;
+      const jd = String(emp.joiningDate || emp.dateOfJoining || '').slice(0, 10);
+      return jd === todayStr;
+    });
+  }, [employees, todayStr]);
+
   // Employees on leave today (Dynamic real-time date check)
   const employeesOnLeave = (leaves || []).filter(l =>
     l?.status === 'approved' && l?.startDate <= todayStr && l?.endDate >= todayStr
@@ -2823,153 +2864,550 @@ export const DashboardPage = () => {
       )}
 
       {/* ─────────────────────────────────────────────────────────────────────────
-          ⚡ INTERACTIVE KPI SUMMARY STRIP (Click to Filter / Inspect)
+          WELCOME & SHIFT CLOCK BAR (Reference UI Top Strip)
       ───────────────────────────────────────────────────────────────────────── */}
-      <DashboardKpiStrip
-        isUserAdminOrHR={isUserAdminOrHR}
-        isViewingOtherEmployee={isViewingOtherEmployee}
-        navigate={navigate}
-        employees={employees}
-        teamStats={teamStats}
-        employeesOnLeave={employeesOnLeave}
-        allInProgressTasksCount={allInProgressTasksCount}
-        allPendingTasksCount={allPendingTasksCount}
-        allOverdueTasksCount={allOverdueTasksCount}
-        allCompletedTodayCount={allCompletedTodayCount}
-        setPendingTasksModalFilter={setPendingTasksModalFilter}
-        setIsPendingTasksModalOpen={setIsPendingTasksModalOpen}
-        totalTaskTodaySecs={totalTaskTodaySecs}
-        displayedWorkDuration={displayedWorkDuration}
-        displayActiveTask={displayActiveTask}
-        taskStatusTab={taskStatusTab}
-        setTaskStatusTab={setTaskStatusTab}
-        myPendingTasks={myPendingTasks}
-        myDueTodayTasksCount={myDueTodayTasksCount}
-        overdueTasksCount={overdueTasksCount}
-        myCompletedTodayCount={myCompletedTodayCount}
-        currentUser={currentUser}
-      />
+      <div className="flex items-center justify-between flex-wrap gap-3 py-1">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h2 className="text-[19px] font-extrabold text-slate-900 dark:text-white m-0 tracking-tight">
+            {isViewingOtherEmployee ? `Viewing: ${effectiveTargetUser?.name || 'Employee'}` : `Welcome ${currentUser?.name || 'User'}`}
+          </h2>
+          {/* Live Work Mode Dropdown */}
+          <div className="relative inline-flex items-center">
+            <button
+              id="btn-toggle-workmode-welcome"
+              type="button"
+              onClick={() => setShowWorkModeMenu(prev => !prev)}
+              title="Click to change your live working mode (Office / Hybrid / Remote)"
+              className={`text-[11px] font-bold py-1 px-2 rounded-md cursor-pointer inline-flex items-center gap-1 border ${activeWorkMode === 'Remote' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' : activeWorkMode === 'Hybrid' ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}
+            >
+              <span>{activeWorkMode === 'Remote' ? '🏡 Remote' : activeWorkMode === 'Hybrid' ? '🔄 Hybrid' : '🏢 Office'}</span>
+              <ChevronDown size={11} />
+            </button>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          TOP SECTION: Welcome Profile Card & Attendance Shift Clock (Compact & Sleek)
-      ───────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-        <DashboardWelcomeCard
-          effectiveTargetUser={effectiveTargetUser}
-          currentUser={currentUser}
-          isViewingOtherEmployee={isViewingOtherEmployee}
-          displayedIsOnLeave={displayedIsOnLeave}
-          displayedIsClockedIn={displayedIsClockedIn}
-          displayedIsOnBreak={displayedIsOnBreak}
-          displayedHadClockedOut={displayedHadClockedOut}
-          displayedBreakType={displayedBreakType}
-          roleConfig={roleConfig}
-          activeWorkMode={activeWorkMode}
-          showWorkModeMenu={showWorkModeMenu}
-          setShowWorkModeMenu={setShowWorkModeMenu}
-          handleUpdateLiveWorkMode={handleUpdateLiveWorkMode}
-          currentDateFormatted={currentDateFormatted}
-          currentTime={currentTime}
-          setIsApplyLeaveOpen={setIsApplyLeaveOpen}
-          navigate={navigate}
-          setIsEditProfileOpen={setIsEditProfileOpen}
-        />
+            {showWorkModeMenu && (
+              <div className="absolute top-full left-0 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-700 p-1 z-[100] min-w-[115px] flex flex-col gap-0.5">
+                {[
+                  { id: 'Office', label: '🏢 Office' },
+                  { id: 'Hybrid', label: '🔄 Hybrid' },
+                  { id: 'Remote', label: '🏡 Remote' }
+                ].map(m => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleUpdateLiveWorkMode(m.id)}
+                    className={`p-[5px_8px] text-[11px] border-none rounded text-left cursor-pointer ${activeWorkMode === m.id ? 'font-bold bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300' : 'font-medium bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
 
-        <ShiftClockCard
-          currentTime={currentTime}
-          displayedIsOnLeave={displayedIsOnLeave}
-          displayedIsClockedIn={displayedIsClockedIn}
-          displayedIsOnBreak={displayedIsOnBreak}
-          displayedHadClockedOut={displayedHadClockedOut}
-          displayedBreakType={displayedBreakType}
-          displayedWorkDuration={displayedWorkDuration}
-          displayedBreakDuration={displayedBreakDuration}
-          displayedLoginTime={displayedLoginTime}
-          displayedClockOutTime={displayedClockOutTime}
-          isViewingOtherEmployee={isViewingOtherEmployee}
-          effectiveTargetUser={effectiveTargetUser}
-          activeEmpState={activeEmpState}
-          workSeconds={workSeconds}
-          openDayLogModalForUser={openDayLogModalForUser}
-          todayStr={todayStr}
-          isOnBreak={isOnBreak}
-          isBreakOverdue={isBreakOverdue}
-          breakType={breakType}
-          currentBreakTimeString={isViewingOtherEmployee ? formatTimeDurationSafe(activeEmpState?.currentBreakSecs || 0) : currentBreakTimeString}
-          extendBreak={extendBreak}
-          setIsBreakModalOpen={setIsBreakModalOpen}
-          resumeFromBreak={resumeFromBreak}
-          isClockedIn={isClockedIn}
-          handleClockIn={handleClockIn}
-          handleClockOut={handleClockOut}
-          startTeaBreak={startTeaBreak}
-          startLunchBreak={startLunchBreak}
-        />
+        <div className="flex items-center gap-3 flex-wrap">
+          <div
+            onClick={() => openDayLogModalForUser(effectiveTargetUser, todayStr)}
+            className="text-right cursor-pointer select-none group"
+            title="Click to inspect today's shift & activity log"
+          >
+            <div className="text-[15px] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums group-hover:text-sky-600">
+              {currentTime}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+              {displayedIsClockedIn
+                ? `Clock in at - ${displayedLoginTime || '--'} (${displayedWorkDuration})`
+                : (displayedHadClockedOut ? `Shift Ended (${displayedWorkDuration})` : 'Not Clocked In')}
+            </div>
+          </div>
+
+          {!isViewingOtherEmployee && (
+            <div className="flex items-center gap-2">
+              {!isClockedIn ? (
+                <button
+                  type="button"
+                  onClick={handleClockIn}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs transition-colors"
+                >
+                  <LogIn size={14} />
+                  <span>Clock In</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleClockOut}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs transition-colors"
+                  >
+                    <LogOut size={14} />
+                    <span>Clock Out</span>
+                  </button>
+                  {isOnBreak ? (
+                    <button
+                      type="button"
+                      onClick={resumeFromBreak}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-amber-500 hover:bg-amber-600 text-white border-none text-xs font-bold cursor-pointer shadow-xs transition-colors"
+                    >
+                      <Play size={13} />
+                      <span>Resume ({currentBreakTimeString})</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsBreakModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer shadow-2xs transition-colors"
+                    >
+                      <Coffee size={14} />
+                      <span>Break</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────────────────
-          MIDDLE ROW: My Active Timer & Week Timelogs (Side-by-Side Responsive Grid)
+          MAIN 2-COLUMN DASHBOARD LAYOUT (Left Sidebar Widgets | Right Workspace)
       ───────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-3.5 items-stretch">
-        {/* Left Column: My Active Timer Card (Compact & Modern) */}
-        <ActiveTaskTimerCard
-          currentDateFormatted={currentDateFormatted}
-          displayActiveTask={displayActiveTask}
-          isClockedIn={isClockedIn}
-          handleClockIn={handleClockIn}
-          displayedIsOnBreak={displayedIsOnBreak}
-          displayedBreakType={displayedBreakType}
-          isViewingOtherEmployee={isViewingOtherEmployee}
-          resumeFromBreak={resumeFromBreak}
-          todayStr={todayStr}
-          isOnBreak={isOnBreak}
-          formatTimeDurationSafe={formatTimeDurationSafe}
-          effectiveTargetUser={effectiveTargetUser}
-          addToast={addToast}
-          completeAndNextTask={completeAndNextTask}
-          setActiveSelectedTaskId={setActiveSelectedTaskId}
-          pauseTaskTimer={pauseTaskTimer}
-          startTaskTimer={startTaskTimer}
-          completeTask={completeTask}
-          setSnoozeTaskTarget={setSnoozeTaskTarget}
-          setIsSnoozeModalOpen={setIsSnoozeModalOpen}
-          stopTaskTimer={stopTaskTimer}
-          upcomingQueueTasks={upcomingQueueTasks}
-          snoozedTasks={snoozedTasks}
-          resumeSnoozedTask={resumeSnoozedTask}
-          myCompletedTasks={myCompletedTasks}
-          setIsAddTaskOpen={setIsAddTaskOpen}
-          navigate={navigate}
-        />
-
-        {/* Right Column: Projects Overview & Week Timelogs */}
-        <div className="flex flex-col gap-3">
-          {/* Compact Projects Overview Bar */}
-          <div
-            onClick={() => navigate('/projects')}
-            className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 px-4 flex items-center justify-between gap-3 cursor-pointer shadow-xs transition-all duration-150 hover:border-sky-600 hover:-translate-y-0.5"
-            title="Click to view all projects"
-          >
-            <div className="flex items-center gap-2">
-              <Layers size={16} color="#0284c7" />
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Active Projects</span>
-            </div>
-            <div className="flex items-baseline gap-4">
-              <div>
-                <span className="text-base font-extrabold text-green-600 dark:text-green-400">
-                  {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled').length}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">In Progress</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* ══ LEFT COLUMN (4 cols): Profile, Birthdays, Appreciations, Leaves, WFH, Joinings ══ */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          {/* 1. Profile Summary Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+            <div className="p-4 flex items-center gap-3.5">
+              <div className="relative shrink-0">
+                {effectiveTargetUser?.avatar ? (
+                  <img
+                    src={effectiveTargetUser.avatar}
+                    alt={effectiveTargetUser?.name}
+                    className="w-16 h-16 rounded-md object-cover border border-slate-200 dark:border-slate-700"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400">
+                    <User size={28} />
+                  </div>
+                )}
+                <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 ${displayedIsOnLeave ? 'bg-amber-500' : (displayedIsClockedIn ? 'bg-emerald-500' : 'bg-slate-400')}`} />
               </div>
-              <div>
-                <span className={`text-base font-extrabold ${userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length > 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                  {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length}
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1">Overdue</span>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+                  {effectiveTargetUser?.name || 'Employee'}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {effectiveTargetUser?.role || roleConfig?.label || 'Team Member'}
+                </div>
+                <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                  Employee Id : {effectiveTargetUser?.employeeCode || effectiveTargetUser?._id || 'EMP-01'}
+                </div>
+                {!isViewingOtherEmployee && (
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditProfileOpen(true)}
+                      className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 bg-transparent border-none p-0 cursor-pointer hover:underline"
+                    >
+                      Edit Profile
+                    </button>
+                    <span className="text-slate-300 dark:text-slate-700">•</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsApplyLeaveOpen(true)}
+                      className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 bg-transparent border-none p-0 cursor-pointer hover:underline"
+                    >
+                      Apply Leave
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 dark:border-slate-800 px-4 py-3 grid grid-cols-2 gap-3">
+              <div
+                onClick={() => {
+                  setPendingTasksModalFilter('all');
+                  setIsPendingTasksModalOpen(true);
+                }}
+                className="cursor-pointer group"
+              >
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Open Tasks</div>
+                <div className="text-[17px] font-extrabold text-slate-900 dark:text-white mt-0.5 group-hover:text-sky-600">
+                  {myPendingTasks.length}
+                </div>
+              </div>
+              <div
+                onClick={() => navigate('/projects')}
+                className="cursor-pointer group text-right"
+              >
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Projects</div>
+                <div className="text-[17px] font-extrabold text-slate-900 dark:text-white mt-0.5 group-hover:text-sky-600">
+                  {userScopedProjects.length}
+                </div>
               </div>
             </div>
           </div>
 
+          {/* 2. Birthdays Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">Birthdays</h3>
+              {(computedBirthdays || []).length > 0 && (
+                <button
+                  onClick={() => navigate('/calendar')}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  All →
+                </button>
+              )}
+            </div>
+            {(computedBirthdays && computedBirthdays.length > 0 ? computedBirthdays : birthdays || []).length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {(computedBirthdays && computedBirthdays.length > 0 ? computedBirthdays : birthdays || []).slice(0, 3).map(bday => {
+                  const diffDays = bday?.diffDays ?? 0;
+                  return (
+                    <div
+                      key={bday?._id || bday?.employeeId || bday?.name}
+                      onClick={() => addToast(`🎉 Birthday greetings sent to ${bday?.name || 'Colleague'}!`, 'success')}
+                      className="flex items-center justify-between p-2 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/20"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={bday?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(bday?.name || 'User')}`}
+                          alt={bday?.name}
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{bday?.name}</div>
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400">{bday?.birthdayDate || 'Upcoming'}</div>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${diffDays === 0 ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {diffDays === 0 ? 'Today' : (diffDays === 1 ? 'Tomorrow' : `${diffDays}d`)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                <Cake size={20} className="mx-auto mb-1.5 opacity-60" />
+                <div className="text-xs">- No record found. -</div>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Employee Appreciations Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">Employee Appreciations</h3>
+              <button
+                onClick={() => navigate('/appreciation')}
+                className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+              >
+                All →
+              </button>
+            </div>
+            {(appreciations || []).length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {(appreciations || []).slice(0, 2).map(app => (
+                  <div
+                    key={app?._id || app?.awardName}
+                    onClick={() => navigate('/appreciation')}
+                    className="p-2 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700/80 flex items-start gap-2 cursor-pointer hover:bg-amber-50/40"
+                  >
+                    <div className="w-7 h-7 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0">
+                      <Award size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {app?.givenToName} — <span className="text-amber-600">{app?.awardName}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                        "{app?.appreciationNote}"
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                <Award size={20} className="mx-auto mb-1.5 opacity-60" />
+                <div className="text-xs">- No record found. -</div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. On Leave Today Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">On Leave Today</h3>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsApplyLeaveOpen(true)}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  + Apply
+                </button>
+                <button
+                  onClick={() => navigate('/leaves')}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  All →
+                </button>
+              </div>
+            </div>
+
+            {pendingResignationsForMe.length > 0 && (
+              <div className="p-2 bg-purple-50 dark:bg-purple-950/40 rounded-md border border-purple-200 dark:border-purple-900/60 flex flex-col gap-1.5">
+                <div className="text-[11px] font-extrabold text-purple-800 dark:text-purple-300 flex items-center justify-between">
+                  <span>Resignation Requests ({pendingResignationsForMe.length})</span>
+                  <span onClick={() => navigate('/leaves?tab=resignations')} className="cursor-pointer underline">Review →</span>
+                </div>
+                {pendingResignationsForMe.slice(0, 2).map(r => (
+                  <div
+                    key={r._id || r.id}
+                    onClick={() => navigate('/leaves?tab=resignations')}
+                    className="flex items-center justify-between py-1 px-2 bg-white dark:bg-slate-800 rounded border border-purple-100 dark:border-purple-900/40 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white truncate">{r.employeeName}</div>
+                      <div className="text-[10px] text-slate-500 truncate">LWD: {r.proposedLastWorkingDay || '—'}</div>
+                    </div>
+                    <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300">Review</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {pendingLeaveRequestsForMe.length > 0 && (
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-md border border-amber-200 dark:border-amber-900/60 flex flex-col gap-1.5">
+                <div className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                  <span>For Your Review ({pendingLeaveRequestsForMe.length})</span>
+                  <span onClick={() => navigate('/leaves')} className="cursor-pointer underline">Manage →</span>
+                </div>
+                {pendingLeaveRequestsForMe.slice(0, 2).map(l => (
+                  <div key={l._id} className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded border border-amber-100 dark:border-amber-900/40 gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white truncate">{l.employeeName}</div>
+                      <div className="text-[10px] text-slate-500 truncate">{l.leaveType} • {l.startDate}</div>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <button onClick={() => updateLeaveStatus(l._id, 'approved')} className="py-0.5 px-1.5 rounded bg-green-600 text-white border-none text-[10px] font-bold cursor-pointer">✓</button>
+                      <button onClick={() => setRejectingLeaveTarget(l)} className="py-0.5 px-1.5 rounded bg-red-600 text-white border-none text-[10px] font-bold cursor-pointer">✕</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {myDecidedLeaves.length > 0 && (
+              <div className="flex flex-col gap-1">
+                {myDecidedLeaves.slice(0, 2).map(l => (
+                  <div key={l._id} className={`p-2 rounded-md border text-[11px] flex items-center justify-between gap-2 ${l.status === 'approved' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                    <span className="truncate font-semibold">{l.status === 'approved' ? '✓ Approved' : '✕ Declined'}: {l.leaveType} ({l.startDate})</span>
+                    <button onClick={() => acknowledgeLeave(l._id)} className="text-[10px] font-bold underline bg-transparent border-none cursor-pointer shrink-0">Ok</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {myPendingLeaves.length > 0 && (
+              <div className="p-2 bg-blue-50 dark:bg-blue-950/40 rounded-md border border-blue-200 dark:border-blue-900/60 flex flex-col gap-1">
+                {myPendingLeaves.slice(0, 2).map(l => (
+                  <div key={l._id} className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-blue-900 dark:text-blue-200 truncate">{l.leaveType} ({l.startDate})</span>
+                    <button onClick={() => setCancellingLeaveTarget(l)} className="text-[10px] font-bold text-red-600 bg-transparent border-none cursor-pointer underline">Cancel</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {employeesOnLeave.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {employeesOnLeave.slice(0, 3).map(lv => (
+                  <div key={lv?._id || lv?.employeeName} className="flex items-center justify-between p-2 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700/80">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{lv?.employeeName}</div>
+                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded">{lv?.leaveType || 'Leave'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              pendingResignationsForMe.length === 0 && pendingLeaveRequestsForMe.length === 0 && myDecidedLeaves.length === 0 && myPendingLeaves.length === 0 && (
+                <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                  <Plane size={20} className="mx-auto mb-1.5 opacity-60" />
+                  <div className="text-xs">- No record found. -</div>
+                </div>
+              )
+            )}
+          </div>
+
+          {/* 5. On Work From Home Today Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">On Work From Home Today</h3>
+            {activeWfhList.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {activeWfhList.map(wEmp => {
+                  const isMe = currentUser && (
+                    String(wEmp._id) === String(currentUser._id) ||
+                    (wEmp.employeeCode && String(wEmp.employeeCode) === String(currentUser.employeeCode))
+                  );
+                  return (
+                    <div key={wEmp._id || wEmp.employeeCode || wEmp.name} className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={wEmp.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(wEmp.name || 'User')}`}
+                        alt={wEmp.name}
+                        className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-bold text-slate-900 dark:text-white flex items-center gap-1 truncate">
+                          <span className="truncate">{wEmp.name}</span>
+                          {isMe && (
+                            <span className="text-[9px] px-1 py-px rounded bg-slate-600 text-white font-bold shrink-0">It's you</span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {wEmp.role || 'Team Member'}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                <Users size={20} className="mx-auto mb-1.5 opacity-60" />
+                <div className="text-xs">- No record found. -</div>
+              </div>
+            )}
+          </div>
+
+          {/* 6. Today's Joinings & Work Anniversary Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">Today's Joinings & Work Anniversary</h3>
+            {(todayJoinings.length > 0 || (computedAnniversaries || []).length > 0) ? (
+              <div className="flex flex-col gap-2">
+                {todayJoinings.map(emp => (
+                  <div key={`join_${emp._id || emp.employeeCode}`} className="flex items-center justify-between p-2 rounded-md bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={emp.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(emp.name || 'User')}`}
+                        alt={emp.name}
+                        className="w-7 h-7 rounded-full object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{emp.name}</div>
+                        <div className="text-[10.5px] text-emerald-700 dark:text-emerald-400">New Joining Today</div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {(computedAnniversaries || []).slice(0, 3).map(anniv => {
+                  const diffDays = anniv?.diffDays ?? 0;
+                  return (
+                    <div
+                      key={anniv?._id || anniv?.employeeId || anniv?.name}
+                      onClick={() => addToast(`🌟 Work Anniversary congratulations sent to ${anniv?.name || 'Colleague'}!`, 'success')}
+                      className="flex items-center justify-between p-2 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:bg-purple-50 dark:hover:bg-purple-950/20"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={anniv?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(anniv?.name || 'User')}`}
+                          alt={anniv?.name}
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{anniv?.name}</div>
+                          <div className="text-[10.5px] text-purple-600 dark:text-purple-400">{anniv?.serviceYearsText} Work Anniversary</div>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${diffDays === 0 ? 'bg-green-100 text-green-700' : 'bg-purple-100 text-purple-700'}`}>
+                        {diffDays === 0 ? 'Today' : (diffDays === 1 ? 'Tomorrow' : `${diffDays}d`)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-5 text-center text-slate-400 dark:text-slate-500">
+                <Cake size={20} className="mx-auto mb-1.5 opacity-60" />
+                <div className="text-xs">- No record found. -</div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ══ RIGHT COLUMN (8 cols): Tasks/Projects Mini Row, Week Timelogs, Active Timer, My Tasks, Tickets, My Calendar, Notices ══ */}
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          {/* 1. Tasks & Projects Mini Overview Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+              onClick={() => {
+                setPendingTasksModalFilter('all');
+                setIsPendingTasksModalOpen(true);
+              }}
+              className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between cursor-pointer shadow-2xs hover:border-sky-500 transition-colors"
+              title="Click to view pending & overdue tasks"
+            >
+              <div>
+                <div className="text-[13px] font-bold text-slate-800 dark:text-slate-200 mb-2">Tasks</div>
+                <div className="flex items-baseline gap-6">
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPendingTasksModalFilter('all');
+                      setIsPendingTasksModalOpen(true);
+                    }}
+                  >
+                    <div className="text-lg font-extrabold text-sky-600 dark:text-sky-400">{myPendingTasks.length}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Pending</div>
+                  </div>
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPendingTasksModalFilter('overdue');
+                      setIsPendingTasksModalOpen(true);
+                    }}
+                  >
+                    <div className="text-lg font-extrabold text-red-600 dark:text-red-400">{overdueTasksCount}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Overdue</div>
+                  </div>
+                </div>
+              </div>
+              <ListTodo size={22} className="text-slate-400 dark:text-slate-500" />
+            </div>
+
+            <div
+              onClick={() => navigate('/projects')}
+              className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between cursor-pointer shadow-2xs hover:border-sky-500 transition-colors"
+              title="Click to view all projects"
+            >
+              <div>
+                <div className="text-[13px] font-bold text-slate-800 dark:text-slate-200 mb-2">Projects</div>
+                <div className="flex items-baseline gap-6">
+                  <div>
+                    <div className="text-lg font-extrabold text-sky-600 dark:text-sky-400">
+                      {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled').length}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">In Progress</div>
+                  </div>
+                  <div>
+                    <div className="text-lg font-extrabold text-red-600 dark:text-red-400">
+                      {userScopedProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled' && p.deadline && p.deadline.slice(0, 10) < todayStr).length}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Overdue</div>
+                  </div>
+                </div>
+              </div>
+              <Layers size={22} className="text-slate-400 dark:text-slate-500" />
+            </div>
+          </div>
+
+          {/* 2. Week Timelogs Card */}
           <WeeklyTimeLogsCard
             effectiveTargetUser={effectiveTargetUser}
             currentUser={currentUser}
@@ -2991,757 +3429,279 @@ export const DashboardPage = () => {
             isClockedIn={displayedIsClockedIn}
             shiftSeconds={currentShiftSecs}
           />
-        </div>
-      </div>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          MY TASKS SECTION (Direct list of tasks with filters & instant timer controls)
-      ───────────────────────────────────────────────────────────────────────── */}
-      <DashboardTasksSection
-        dashboardTaskScope={dashboardTaskScope}
-        setDashboardTaskScope={setDashboardTaskScope}
-        dashboardTaskTab={dashboardTaskTab}
-        setDashboardTaskTab={setDashboardTaskTab}
-        currentScopePool={currentScopePool}
-        currentUser={currentUser}
-        effectiveTargetUser={effectiveTargetUser}
-        myTasks={myTasks}
-        delegatedByMeTasks={delegatedByMeTasks}
-        allTeamTasks={allTeamTasks}
-        isUserAdminOrHR={isUserAdminOrHR}
-        perms={perms}
-        poolPendingTasks={poolPendingTasks}
-        poolLeftoverTasks={poolLeftoverTasks}
-        poolFutureTasks={poolFutureTasks}
-        poolInProgressTasksCount={poolInProgressTasksCount}
-        poolCompletedTasks={poolCompletedTasks}
-        todayStr={todayStr}
-        isTaskActuallyCompleted={isTaskActuallyCompleted}
-        isTaskAssignedToUser={isTaskAssignedToUser}
-        isClockedIn={isClockedIn}
-        isOnBreak={isOnBreak}
-        handleClockIn={handleClockIn}
-        startTaskTimer={startTaskTimer}
-        pauseTaskTimer={pauseTaskTimer}
-        completeTask={completeTask}
-        activeSelectedTaskId={activeSelectedTaskId}
-        setActiveSelectedTaskId={setActiveSelectedTaskId}
-        setSelectedTask={setSelectedTask}
-        canDeleteTask={canDeleteTask}
-        deleteTask={deleteTask}
-        addToast={addToast}
-        setIsAddTaskOpen={setIsAddTaskOpen}
-        navigate={navigate}
-      />
+          {/* 3. Active Task Timer Card */}
+          <ActiveTaskTimerCard
+            currentDateFormatted={currentDateFormatted}
+            displayActiveTask={displayActiveTask}
+            isClockedIn={isClockedIn}
+            handleClockIn={handleClockIn}
+            displayedIsOnBreak={displayedIsOnBreak}
+            displayedBreakType={displayedBreakType}
+            isViewingOtherEmployee={isViewingOtherEmployee}
+            resumeFromBreak={resumeFromBreak}
+            todayStr={todayStr}
+            isOnBreak={isOnBreak}
+            formatTimeDurationSafe={formatTimeDurationSafe}
+            effectiveTargetUser={effectiveTargetUser}
+            addToast={addToast}
+            completeAndNextTask={completeAndNextTask}
+            setActiveSelectedTaskId={setActiveSelectedTaskId}
+            pauseTaskTimer={pauseTaskTimer}
+            startTaskTimer={startTaskTimer}
+            completeTask={completeTask}
+            setSnoozeTaskTarget={setSnoozeTaskTarget}
+            setIsSnoozeModalOpen={setIsSnoozeModalOpen}
+            stopTaskTimer={stopTaskTimer}
+            upcomingQueueTasks={upcomingQueueTasks}
+            snoozedTasks={snoozedTasks}
+            resumeSnoozedTask={resumeSnoozedTask}
+            myCompletedTasks={myCompletedTasks}
+            setIsAddTaskOpen={setIsAddTaskOpen}
+            navigate={navigate}
+          />
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          LOWER ROW 1: Support Tickets & Calendar / Schedule (Spacious 2-Column Grid)
-      ───────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-        {/* Support Tickets Widget */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-2.5 shadow-xs">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">
-                🎫 Support Tickets
-              </h3>
-              <span className="text-[10.5px] font-bold text-sky-600 dark:text-sky-300 bg-sky-100 dark:bg-sky-950/60 px-1.5 py-px rounded-full">
-                {openTicketsList.length} Open
-              </span>
+          {/* 4. My Tasks Section */}
+          <DashboardTasksSection
+            dashboardTaskScope={dashboardTaskScope}
+            setDashboardTaskScope={setDashboardTaskScope}
+            dashboardTaskTab={dashboardTaskTab}
+            setDashboardTaskTab={setDashboardTaskTab}
+            currentScopePool={currentScopePool}
+            currentUser={currentUser}
+            effectiveTargetUser={effectiveTargetUser}
+            myTasks={myTasks}
+            delegatedByMeTasks={delegatedByMeTasks}
+            allTeamTasks={allTeamTasks}
+            isUserAdminOrHR={isUserAdminOrHR}
+            perms={perms}
+            poolPendingTasks={poolPendingTasks}
+            poolLeftoverTasks={poolLeftoverTasks}
+            poolFutureTasks={poolFutureTasks}
+            poolInProgressTasksCount={poolInProgressTasksCount}
+            poolCompletedTasks={poolCompletedTasks}
+            todayStr={todayStr}
+            isTaskActuallyCompleted={isTaskActuallyCompleted}
+            isTaskAssignedToUser={isTaskAssignedToUser}
+            isClockedIn={isClockedIn}
+            isOnBreak={isOnBreak}
+            handleClockIn={handleClockIn}
+            startTaskTimer={startTaskTimer}
+            pauseTaskTimer={pauseTaskTimer}
+            completeTask={completeTask}
+            activeSelectedTaskId={activeSelectedTaskId}
+            setActiveSelectedTaskId={setActiveSelectedTaskId}
+            setSelectedTask={setSelectedTask}
+            canDeleteTask={canDeleteTask}
+            deleteTask={deleteTask}
+            addToast={addToast}
+            setIsAddTaskOpen={setIsAddTaskOpen}
+            navigate={navigate}
+          />
+
+          {/* 5. Tickets Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">Tickets</h3>
+                {openTicketsList.length > 0 && (
+                  <span className="text-[10.5px] font-bold text-sky-600 dark:text-sky-300 bg-sky-100 dark:bg-sky-950/60 px-1.5 py-px rounded-full">
+                    {openTicketsList.length} Open
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsRaiseTicketOpen(true)}
+                  className="inline-flex items-center gap-1 bg-sky-600 hover:bg-sky-700 text-white border-none py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  <Plus size={12} /> Raise Ticket
+                </button>
+                <button
+                  onClick={() => navigate('/tickets')}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  All →
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setIsRaiseTicketOpen(true)}
-                className="flex items-center gap-1 bg-sky-600 text-white border-none py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer hover:bg-sky-700 transition-colors"
-              >
-                <Plus size={12} /> Raise Ticket
-              </button>
-              <button
-                onClick={() => navigate('/tickets')}
-                className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11.5px] font-semibold cursor-pointer hover:underline"
-              >
-                All →
-              </button>
-            </div>
-          </div>
-
-          {/* Ticket Filter Pills */}
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5 gap-1.5 flex-wrap">
-            <div className="flex gap-1">
-              <button
-                onClick={() => setTicketFilterTab('all')}
-                className={`border-none py-1 px-2 rounded text-[11px] font-bold cursor-pointer transition-all duration-150 ${ticketFilterTab === 'all' ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white' : 'bg-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
-              >
-                All ({scopedTickets.length})
-              </button>
-              <button
-                onClick={() => setTicketFilterTab('open')}
-                className={`border-none py-1 px-2 rounded text-[11px] font-bold cursor-pointer transition-all duration-150 ${ticketFilterTab === 'open' ? 'bg-blue-50 dark:bg-blue-950/60 text-sky-600 dark:text-sky-400' : 'bg-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
-              >
-                Open ({openTicketsList.length})
-              </button>
-              <button
-                onClick={() => setTicketFilterTab('resolved')}
-                className={`border-none py-1 px-2 rounded text-[11px] font-bold cursor-pointer transition-all duration-150 ${ticketFilterTab === 'resolved' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-green-600 dark:text-green-400' : 'bg-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
-              >
-                Resolved ({resolvedTicketsList.length})
-              </button>
-            </div>
-
-            <span className="text-[10.5px] text-slate-400 dark:text-slate-500">
-              Click row to view discussion
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                  <th className="py-1.5 px-1 font-semibold">Ticket#</th>
-                  <th className="py-1.5 px-1 font-semibold">Subject</th>
-                  <th className="py-1.5 px-1 font-semibold">Priority</th>
-                  <th className="py-1.5 px-1 font-semibold">Status</th>
-                  <th className="py-1.5 px-1 font-semibold text-right">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayTickets.length > 0 ? (
-                  displayTickets.slice(0, 2).map(tkt => (
-                    <tr
-                      key={tkt?._id || Math.random()}
-                      onClick={() => setSelectedTicket(tkt)}
-                      className="border-b border-slate-50 dark:border-slate-800/70 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                      title="Click to view full discussion & reply"
-                    >
-                      <td className="py-2 px-1 text-sky-600 dark:text-sky-400 font-bold font-mono text-[11.5px] whitespace-nowrap">
-                        #{tkt?.ticketCode || 'TKT-1'}
-                      </td>
-                      <td className="py-2 px-1 text-slate-900 dark:text-white font-semibold">
-                        <div className="truncate max-w-[170px]">
-                          {tkt?.subject}
-                        </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                          From: {tkt?.requestedBy || tkt?.clientName || 'Employee'}
-                        </div>
-                      </td>
-                      <td className="py-2 px-1 whitespace-nowrap">
-                        <span className={`px-1.5 py-px rounded-md text-[10px] font-bold border ${tkt?.priority === 'high' || tkt?.priority === 'urgent' ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-200 dark:border-red-900' : tkt?.priority === 'medium' ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900' : 'bg-green-50 dark:bg-green-950/60 text-green-600 dark:text-green-400 border-green-200 dark:border-green-900'}`}>
-                          {tkt?.priority || 'Normal'}
-                        </span>
-                      </td>
-                      <td className="py-2 px-1 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded-lg text-[10.5px] font-semibold border ${tkt?.status === 'resolved' || tkt?.status === 'closed' ? 'bg-green-50 dark:bg-green-950/60 text-green-600 dark:text-green-400 border-green-200 dark:border-green-900' : 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900'}`}>
-                          <span className={`w-1 h-1 rounded-full ${tkt?.status === 'resolved' || tkt?.status === 'closed' ? 'bg-green-600' : 'bg-blue-600'}`} />
-                          {tkt?.status || 'Open'}
-                        </span>
-                      </td>
-                      <td className="py-2 px-1 text-right text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap">
-                        {tkt?.requestedOn || 'Today'}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
+                    <th className="py-1.5 px-1 font-semibold">Ticket#</th>
+                    <th className="py-1.5 px-1 font-semibold">Ticket Subject</th>
+                    <th className="py-1.5 px-1 font-semibold">Status</th>
+                    <th className="py-1.5 px-1 font-semibold text-right">Requested On</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayTickets.length > 0 ? (
+                    displayTickets.slice(0, 4).map(tkt => (
+                      <tr
+                        key={tkt?._id || tkt?.ticketCode}
+                        onClick={() => setSelectedTicket(tkt)}
+                        className="border-b border-slate-50 dark:border-slate-800/70 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="py-2 px-1 text-sky-600 dark:text-sky-400 font-bold font-mono text-[11.5px] whitespace-nowrap">
+                          #{tkt?.ticketCode || 'TKT-1'}
+                        </td>
+                        <td className="py-2 px-1 text-slate-900 dark:text-white font-semibold">
+                          <div className="truncate max-w-[260px]">{tkt?.subject}</div>
+                        </td>
+                        <td className="py-2 px-1 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded-lg text-[10.5px] font-semibold border ${tkt?.status === 'resolved' || tkt?.status === 'closed' ? 'bg-green-50 dark:bg-green-950/60 text-green-600 dark:text-green-400 border-green-200 dark:border-green-900' : 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900'}`}>
+                            {tkt?.status || 'Open'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-1 text-right text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap">
+                          {tkt?.requestedOn || 'Today'}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="4" className="text-center py-6 text-slate-400 dark:text-slate-500">
+                        <ListTodo size={20} className="mx-auto mb-1 opacity-60" />
+                        <div className="text-xs">- No record found. -</div>
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="5" className="text-center py-[18px] text-slate-400 dark:text-slate-500">
-                      <LifeBuoy size={22} className="mx-auto mb-1 block text-slate-300 dark:text-slate-600" />
-                      <div className="text-xs font-semibold">No {ticketFilterTab} support tickets found.</div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {displayTickets.length > 2 && (
-            <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 text-center">
-              <button
-                onClick={() => navigate('/tickets')}
-                className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-              >
-                Showing 2 of {displayTickets.length} tickets • All Tickets →
-              </button>
+                  )}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-
-        {/* Schedule & Events Widget (Paired with Tickets) */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-2.5 shadow-xs">
-          <div className="flex items-center justify-between flex-wrap gap-1.5">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">
-              📅 Schedule & Events
-            </h3>
-            <button
-              onClick={() => navigate('/calendar')}
-              className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11.5px] font-semibold cursor-pointer hover:underline"
-            >
-              Full Calendar →
-            </button>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            {upcomingScheduleEvents.length > 0 ? (
-              upcomingScheduleEvents.slice(0, 2).map(ev => (
-                <div
-                  key={ev?._id || Math.random()}
-                  onClick={() => navigate('/calendar')}
-                  className="flex items-center gap-2 py-1.5 px-2.5 rounded cursor-pointer bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700/60"
-                  style={{
-                    borderLeft: `3.5px solid ${ev?.color || '#2563eb'}`
-                  }}
-                  title="Click to open calendar"
-                >
-                  <span className="text-[10.5px] font-bold font-mono text-sky-600 dark:text-sky-400">
-                    {ev?.time || 'All Day'}
-                  </span>
-                  <span className="text-[11.5px] font-semibold text-slate-900 dark:text-white">
-                    {ev?.title}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="text-xs text-slate-400 dark:text-slate-500 text-center py-3">
-                No upcoming events this month
-              </div>
-            )}
-            {upcomingScheduleEvents.length > 2 && (
-              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button
-                  onClick={() => navigate('/calendar')}
-                  className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  Showing 2 of {upcomingScheduleEvents.length} events • Full Calendar →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ─────────────────────────────────────────────────────────────────────────
-          LOWER ROW 2: Birthdays, Appreciations & Calendar (Compact & Clean)
-      ───────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-        {/* Birthdays Widget */}
-        <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-2.5 shadow-xs">
-          {/* Celebrations Header with Birthdays & Anniversaries Tabs */}
-          <div className="flex items-center justify-between flex-wrap gap-1.5">
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg max-w-full overflow-x-auto">
+          {/* 6. My Calendar Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">My Calendar</h3>
               <button
-                type="button"
-                onClick={() => setCelebrationTab('birthdays')}
-                className={`py-1 px-2 rounded-md border-none text-xs font-bold cursor-pointer flex items-center gap-1 transition-all ${celebrationTab === 'birthdays' ? 'bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-xs' : 'bg-transparent text-slate-500 dark:text-slate-400'}`}
+                onClick={() => navigate('/calendar')}
+                className="bg-transparent border-none text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold cursor-pointer"
+                title="Open full calendar"
               >
-                <span>🎂 Birthdays</span>
-                <span className="text-[10px] px-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
-                  {(computedBirthdays || []).length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCelebrationTab('anniversaries')}
-                className={`py-1 px-2 rounded-md border-none text-xs font-bold cursor-pointer flex items-center gap-1 transition-all ${celebrationTab === 'anniversaries' ? 'bg-white dark:bg-slate-700 text-purple-700 dark:text-purple-300 shadow-xs' : 'bg-transparent text-slate-500 dark:text-slate-400'}`}
-              >
-                <span>🌟 Anniversaries</span>
-                <span className="text-[10px] px-1 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
-                  {(computedAnniversaries || []).length}
-                </span>
+                •••
               </button>
             </div>
 
-            <button
-              onClick={() => navigate('/calendar')}
-              className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11.5px] font-semibold cursor-pointer hover:underline"
-            >
-              All →
-            </button>
-          </div>
-
-          {/* List of items with exact Date and Countdown Day Count */}
-          <div className="flex flex-col gap-2">
-            {celebrationTab === 'birthdays' ? (
-              (computedBirthdays && computedBirthdays.length > 0 ? computedBirthdays : birthdays || []).slice(0, 2).map(bday => {
-                const diffDays = bday?.diffDays ?? 0;
-                return (
-                  <div
-                    key={bday?._id || bday?.employeeId || Math.random()}
-                    onClick={() => addToast(`🎉 Birthday greetings sent to ${bday?.name || 'Colleague'}!`, 'success')}
-                    className="flex items-center justify-between p-2 px-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/80 cursor-pointer transition-all duration-150 hover:bg-amber-50 dark:hover:bg-amber-950/20"
-                    title="Click to send birthday greetings"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <img
-                        src={bday?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(bday?.name || 'User')}`}
-                        alt={bday?.name}
-                        className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-bold text-slate-900 dark:text-white truncate">
-                          {bday?.name}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          🎂 {bday?.role || 'Team Member'}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
-                      {/* Kitni Taarik Ko Hai */}
-                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                        <span>📅 {bday?.birthdayDate || 'Upcoming'}</span>
-                      </div>
-                      {/* Din Count (Countdown) */}
-                      <span className={`text-[10px] font-extrabold px-1.5 py-px rounded-full border ${diffDays === 0 ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border-green-300 dark:border-green-800' : (diffDays === 1 ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800')}`}>
-                        {diffDays === 0 ? '🎉 TODAY!' : (diffDays === 1 ? '⏰ Tomorrow' : `⏳ In ${diffDays} days`)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              (computedAnniversaries || []).slice(0, 2).map(anniv => {
-                const diffDays = anniv?.diffDays ?? 0;
-                return (
-                  <div
-                    key={anniv?._id || anniv?.employeeId || Math.random()}
-                    onClick={() => addToast(`🌟 Work Anniversary congratulations sent to ${anniv?.name || 'Colleague'}!`, 'success')}
-                    className="flex items-center justify-between p-2 px-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/80 cursor-pointer transition-all duration-150 hover:bg-purple-50 dark:hover:bg-purple-950/20"
-                    title="Click to send work anniversary congratulations"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <img
-                        src={anniv?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(anniv?.name || 'User')}`}
-                        alt={anniv?.name}
-                        className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-bold text-slate-900 dark:text-white truncate">
-                          {anniv?.name}
-                        </div>
-                        <div className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold">
-                          🌟 {anniv?.serviceYearsText} Work Anniversary
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
-                      {/* Kitni Taarik Ko Hai */}
-                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                        <span>📅 {anniv?.anniversaryDate || anniv?.annivFormattedDate || 'Upcoming'}</span>
-                      </div>
-                      {/* Din Count (Countdown) */}
-                      <span className={`text-[10px] font-extrabold px-1.5 py-px rounded-full border ${diffDays === 0 ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border-green-300 dark:border-green-800' : (diffDays === 1 ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800' : 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800')}`}>
-                        {diffDays === 0 ? '🎉 TODAY!' : (diffDays === 1 ? '⏰ Tomorrow' : `⏳ In ${diffDays} days`)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-
-            {celebrationTab === 'birthdays' && (!computedBirthdays || computedBirthdays.length === 0) && (
-              <div className="text-center p-4 text-slate-400 dark:text-slate-500 text-xs">
-                🎂 No birthdays scheduled
-              </div>
-            )}
-
-            {celebrationTab === 'anniversaries' && (!computedAnniversaries || computedAnniversaries.length === 0) && (
-              <div className="text-center p-4 text-slate-400 dark:text-slate-500 text-xs">
-                🌟 No work anniversaries scheduled
-              </div>
-            )}
-
-            {celebrationTab === 'birthdays' && (computedBirthdays || birthdays || []).length > 2 && (
-              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button
-                  onClick={() => navigate('/calendar')}
-                  className="bg-transparent border-none text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  Showing 2 of {(computedBirthdays || birthdays || []).length} birthdays • View All →
-                </button>
-              </div>
-            )}
-
-            {celebrationTab === 'anniversaries' && (computedAnniversaries || []).length > 2 && (
-              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button
-                  onClick={() => navigate('/calendar')}
-                  className="bg-transparent border-none text-[11px] font-semibold text-purple-700 dark:text-purple-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  Showing 2 of {(computedAnniversaries || []).length} anniversaries • View All →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Employee Appreciations Widget */}
-        <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-2.5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">
-              🏆 Appreciations
-            </h3>
-            <button
-              onClick={() => navigate('/appreciation')}
-              className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11.5px] font-semibold cursor-pointer hover:underline"
-            >
-              All →
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {(appreciations || []).length > 0 ? (
-              (appreciations || []).slice(0, 2).map(app => (
-                <div
-                  key={app?._id || Math.random()}
-                  onClick={() => navigate('/appreciation')}
-                  className="p-2 px-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/80 flex items-start gap-2 cursor-pointer hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors"
-                >
-                  <div className="w-7 h-7 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                    <Award size={15} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {app?.givenToName} — <span className="text-amber-600 dark:text-amber-400">{app?.awardName}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
-                      "{app?.appreciationNote}"
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-4 text-slate-400 dark:text-slate-500 text-xs">
-                No appreciations yet this month
-              </div>
-            )}
-
-            {(appreciations || []).length > 2 && (
-              <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button
-                  onClick={() => navigate('/appreciation')}
-                  className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  Showing 2 of {(appreciations || []).length} appreciations • View All →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ─────────────────────────────────────────────────────────────────────────
-          LOWER ROW 3: On Leave & Company Announcements (Balanced 2-Column Responsive Grid)
-      ───────────────────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-        {/* On Leave Today */}
-        <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-2.5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">
-              🏖️ On Leave Today
-            </h3>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setIsApplyLeaveOpen(true)}
-                className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-300 dark:border-slate-700 py-1 px-2 rounded text-[11px] font-semibold cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-              >
-                <Palmtree size={12} /> Apply
-              </button>
-              <button
-                onClick={() => navigate('/leaves')}
-                className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11.5px] font-semibold cursor-pointer hover:underline"
-              >
-                All →
-              </button>
-            </div>
-          </div>
-
-          {/* Resignation Requests Queue for Admin / HR */}
-          {pendingResignationsForMe.length > 0 && (
-            <div className="p-2 px-2.5 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-900/60 flex flex-col gap-1.5">
-              <div className="text-[11px] font-extrabold text-purple-800 dark:text-purple-300 flex items-center justify-between">
-                <span>📋 Resignation Requests ({pendingResignationsForMe.length})</span>
-                <span onClick={() => navigate('/leaves?tab=resignations')} className="cursor-pointer underline text-[10.5px]">
-                  Review →
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {pendingResignationsForMe.slice(0, 2).map(r => (
-                  <div
-                    key={r._id || r.id}
-                    onClick={() => navigate('/leaves?tab=resignations')}
-                    className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded-md border border-purple-100 dark:border-purple-900/40 cursor-pointer hover:bg-purple-50/40 dark:hover:bg-slate-700/60 transition-colors"
-                  >
-                    <div>
-                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white">
-                        {r.employeeName} {r.employeeCode ? `(${r.employeeCode})` : ''}
-                      </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                        {r.reason || 'Resignation Request'} • LWD: {r.proposedLastWorkingDay || '—'}
-                      </div>
-                    </div>
-                    <span className="py-0.5 px-2 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[10.5px] font-bold shrink-0">
-                      Review
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Leave Requests: Separated Review Queue (for Reviewers) vs My Pending Applications (for Applicant) */}
-          {pendingLeaveRequestsForMe.length > 0 && (
-            <div className="p-2 px-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-900/60 flex flex-col gap-1.5">
-              <div className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-between">
-                <span>⏳ For Your Review ({pendingLeaveRequestsForMe.length})</span>
-                <span onClick={() => navigate('/leaves')} className="cursor-pointer underline text-[10.5px]">
-                  Manage →
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {pendingLeaveRequestsForMe.slice(0, 2).map(l => (
-                  <div key={l._id} className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded-md border border-amber-100 dark:border-amber-900/40">
-                    <div>
-                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white">{l.employeeName}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{l.leaveType} ({l.durationText})</div>
-                    </div>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => updateLeaveStatus(l._id, 'approved')}
-                        className="py-0.5 px-2 rounded bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800 text-[10.5px] font-bold cursor-pointer hover:bg-green-200 dark:hover:bg-green-900"
-                        title="Accept & approve leave"
-                      >
-                        ✓ Accept
-                      </button>
-                      <button
-                        onClick={() => setRejectingLeaveTarget(l)}
-                        className="py-0.5 px-2 rounded bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 text-[10.5px] font-bold cursor-pointer hover:bg-red-200 dark:hover:bg-red-900"
-                        title="Deny leave"
-                      >
-                        ✕ Deny
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 1. Real-time Decision Status Cards for currently logged-in user */}
-          {myDecidedLeaves.length > 0 && (
-            <div className="p-2 px-2.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-900/60 flex flex-col gap-1.5">
-              <div className="text-[11px] font-extrabold text-green-700 dark:text-green-300 flex items-center justify-between">
-                <span>📬 Leave Decision Update ({myDecidedLeaves.length})</span>
-                <span onClick={() => navigate('/leaves')} className="cursor-pointer underline text-[10.5px]">
-                  All Leaves →
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {myDecidedLeaves.slice(0, 2).map(l => (
-                  <div key={l._id} className={`p-1.5 px-2 bg-white dark:bg-slate-800 rounded-md border ${l.status === 'approved' ? 'border-green-300 dark:border-green-800' : 'border-red-300 dark:border-red-800'}`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11.5px] font-bold text-slate-900 dark:text-white">
-                        {l.leaveType} ({l.durationText || `${l.durationDays}d`})
-                      </span>
-                      <span className={`text-[9.5px] font-bold py-px px-1.5 rounded ${l.status === 'approved' ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'}`}>
-                        {l.status === 'approved' ? '✓ Approved' : '✕ Declined'}
-                      </span>
-                    </div>
-
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      📅 {l.startDate} to {l.endDate}
-                    </div>
-
-                    <div className={`text-[10px] mt-0.5 font-semibold ${l.status === 'approved' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                      {l.status === 'approved'
-                        ? `Approved by ${l.approvedBy || l.actionBy || 'Admin'}${l.actionDateFormatted ? ` on ${l.actionDateFormatted}` : ''}`
-                        : `Declined by ${l.rejectedBy || l.actionBy || 'Admin'}${l.actionDateFormatted ? ` on ${l.actionDateFormatted}` : ''}${l.rejectionReason ? ` • "${l.rejectionReason}"` : ''}`}
-                    </div>
-
-                    <div className="flex justify-end mt-1">
-                      <button
-                        onClick={() => acknowledgeLeave(l._id)}
-                        className={`py-0.5 px-2 rounded text-white border-none text-[10px] font-bold cursor-pointer ${l.status === 'approved' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
-                      >
-                        ✓ Acknowledge
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 2. Pending leaves submitted by current user (awaiting review) */}
-          {myPendingLeaves.length > 0 && (
-            <div className="p-2 px-2.5 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-900/60 flex flex-col gap-1.5">
-              <div className="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 flex items-center justify-between">
-                <span>📋 My Leave Application ({myPendingLeaves.length} Pending)</span>
-                <span onClick={() => navigate('/leaves')} className="cursor-pointer underline text-[10.5px]">
-                  History →
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {myPendingLeaves.slice(0, 2).map(l => (
-                  <div key={l._id} className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded-md border border-blue-100 dark:border-blue-900/40">
-                    <div>
-                      <div className="text-[11.5px] font-bold text-slate-900 dark:text-white">
-                        {l.leaveType} ({l.durationText})
-                      </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                        📅 {l.startDate} • Sent to {l.appliedToName || 'Reviewer'}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-[9.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 py-px px-1.5 rounded">
-                        ⏳ Pending Approval
-                      </span>
-                      <button
-                        onClick={() => setCancellingLeaveTarget(l)}
-                        className="py-0.5 px-1.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-[10px] font-semibold cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-600"
-                        title="Cancel this leave request"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 3. If neither pending nor unacknowledged decisions exist, show latest leave status history */}
-          {myDecidedLeaves.length === 0 && myPendingLeaves.length === 0 && myRecentLeaves.length > 0 && (
-            <div className="py-1.5 px-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700 flex items-center justify-between">
-              <div className="text-[10.5px] text-slate-600 dark:text-slate-300">
-                <span className="font-bold">Recent Leave:</span> {myRecentLeaves[0].leaveType} ({myRecentLeaves[0].startDate}) •{' '}
-                <strong className={myRecentLeaves[0].status === 'approved' ? 'text-green-600 dark:text-green-400' : (myRecentLeaves[0].status === 'rejected' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400')}>
-                  {myRecentLeaves[0].status === 'approved' ? '✓ Approved' : (myRecentLeaves[0].status === 'rejected' ? '✕ Denied' : 'Pending')}
-                </strong>
-                {myRecentLeaves[0].approvedBy && <span className="text-slate-500 dark:text-slate-400"> by {myRecentLeaves[0].approvedBy}</span>}
-              </div>
-              <span onClick={() => navigate('/leaves')} className="cursor-pointer text-sky-600 dark:text-sky-400 text-[10.5px] font-semibold hover:underline">
-                View →
-              </span>
-            </div>
-          )}
-
-          {employeesOnLeave.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {employeesOnLeave.slice(0, 2).map(l => (
-                <div key={l._id} className="flex items-center gap-1.5 p-1.5 bg-slate-50 dark:bg-slate-800/60 rounded-md">
-                  <img src={l.employeeAvatar} alt={l.employeeName} className="w-6 h-6 rounded-full" />
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{l.employeeName}</div>
-                    <div className="text-[10px] text-sky-600 dark:text-sky-400">{l.leaveType} ({l.durationText})</div>
-                  </div>
-                </div>
-              ))}
-              {employeesOnLeave.length > 2 && (
-                <div className="pt-1 text-center border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex rounded border border-slate-200 dark:border-slate-700 overflow-hidden">
                   <button
-                    onClick={() => navigate('/leaves')}
-                    className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer inline-flex items-center gap-1"
+                    type="button"
+                    onClick={() => navigate('/calendar')}
+                    className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 cursor-pointer"
                   >
-                    Showing 2 of {employeesOnLeave.length} on leave today • All Leaves →
+                    <ChevronLeft size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/calendar')}
+                    className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  >
+                    <ChevronRight size={13} />
                   </button>
                 </div>
-              )}
-            </div>
-          ) : (
-            pendingResignationsForMe.length === 0 && pendingLeaveRequestsForMe.length === 0 && myDecidedLeaves.length === 0 && myPendingLeaves.length === 0 && myRecentLeaves.length === 0 && (
-              <div className="text-center py-3 text-slate-400 dark:text-slate-500">
-                <Plane size={22} className="mx-auto mb-1" />
-                <div className="text-[11.5px]">No leaves today</div>
-              </div>
-            )
-          )}
-        </div>
-
-        {/* Right Column: 📢 Company Notices & Announcements */}
-        <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3.5 px-[18px] flex flex-col justify-start gap-3 shadow-xs">
-          <div className="flex items-center justify-between flex-wrap gap-1.5">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">
-                📢 Company Notices & Announcements
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 mt-0.5">
-                Official HR notices, policy updates, and team announcements
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {canPostNotices(currentUser) && (
                 <button
-                  onClick={() => setIsAddNoticeOpen(true)}
-                  className="flex items-center gap-1 bg-blue-600 text-white border-none py-1 px-2.5 rounded text-[11.5px] font-semibold cursor-pointer hover:bg-blue-700 transition-colors"
+                  type="button"
+                  onClick={() => navigate('/calendar')}
+                  className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-50"
                 >
-                  <Plus size={12} /> Add Notice
+                  today
                 </button>
-              )}
-              <button
-                onClick={() => navigate('/notice-board')}
-                className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-xs font-semibold cursor-pointer hover:underline"
-              >
-                All Notices →
-              </button>
-            </div>
-          </div>
+              </div>
 
-          <div className="flex flex-col gap-2.5">
-            {(notices || []).length > 0 ? (
-              <>
-                {(notices || []).slice(0, 2).map(not => (
-                  <div
-                    key={not?._id || not?.id || Math.random()}
-                    onClick={() => setSelectedNotice(not)}
-                    className="p-2.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer flex flex-col gap-1.5 transition-all duration-150 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-xs"
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              </div>
+
+              <div className="inline-flex rounded border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px]">
+                {['month', 'week', 'day', 'list'].map(v => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setCalendarView(v)}
+                    className={`px-2.5 py-1 border-none cursor-pointer font-semibold capitalize ${calendarView === v ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'}`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-bold px-1.5 py-px rounded ${not?.isImportant ? 'text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-950/60' : 'text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-950/60'}`}>
-                          {not?.category || 'Announcement'}
-                        </span>
-                        {not?.isImportant && (
-                          <span className="text-[9.5px] font-extrabold text-red-600 dark:text-red-400">
-                            ⚡ Important
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10.5px] text-slate-400 dark:text-slate-500">{not?.date}</span>
-                    </div>
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-                    <div className="text-[12.5px] font-bold text-slate-900 dark:text-white leading-snug">
-                      {not?.title}
-                    </div>
-
-                    <div className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-normal line-clamp-2">
-                      {not?.shortDescription || not?.description}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>By: <strong>{not?.postedBy || 'HR Admin'}</strong></span>
-                      <span className="text-[11.5px] text-sky-600 dark:text-sky-400 font-semibold">View Details →</span>
+            {upcomingScheduleEvents.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {upcomingScheduleEvents.map(ev => (
+                  <div
+                    key={ev?._id || ev?.title}
+                    onClick={() => navigate('/calendar')}
+                    className="flex items-center justify-between py-2 px-3 rounded-md cursor-pointer bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    style={{ borderLeft: `3.5px solid ${ev?.color || '#2563eb'}` }}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-[11px] font-bold font-mono text-sky-600 dark:text-sky-400 shrink-0">
+                        {ev?.date} • {ev?.time || 'All Day'}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {ev?.title}
+                      </span>
                     </div>
                   </div>
                 ))}
-
-                {(notices || []).length > 2 && (
-                  <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 text-center">
-                    <button
-                      onClick={() => navigate('/notice-board')}
-                      className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                    >
-                      Showing 2 of {(notices || []).length} notices • All Notices →
-                    </button>
-                  </div>
-                )}
-              </>
+              </div>
             ) : (
-              <div className="text-center py-7 text-slate-400">
-                <Bell size={24} className="mx-auto mb-1.5 text-slate-300" />
-                <div className="text-xs font-semibold">No active company notices</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">Company announcements will appear here</div>
+              <div className="bg-slate-200/70 dark:bg-slate-800/70 rounded-md py-16 text-center text-xs text-slate-600 dark:text-slate-400 font-medium">
+                No events to display
+              </div>
+            )}
+          </div>
+
+          {/* 7. Notices Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-1.5">
+              <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">Notices</h3>
+              <div className="flex items-center gap-2">
+                {canPostNotices(currentUser) && (
+                  <button
+                    onClick={() => setIsAddNoticeOpen(true)}
+                    className="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white border-none py-1 px-2.5 rounded text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <Plus size={12} /> Add Notice
+                  </button>
+                )}
+                <button
+                  onClick={() => navigate('/notice-board')}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  All →
+                </button>
+              </div>
+            </div>
+
+            {(notices || []).length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {(notices || []).slice(0, 3).map(not => (
+                  <div
+                    key={not?._id || not?.id || not?.title}
+                    onClick={() => setSelectedNotice(not)}
+                    className="p-2.5 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer flex items-center justify-between gap-3 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-300 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{not?.title}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {not?.shortDescription || not?.description}
+                      </div>
+                    </div>
+                    <span className="text-[10.5px] text-slate-400 shrink-0">{not?.date}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-slate-400 dark:text-slate-500">
+                <Bell size={20} className="mx-auto mb-1.5 opacity-60" />
+                <div className="text-xs">- No record found. -</div>
               </div>
             )}
           </div>
