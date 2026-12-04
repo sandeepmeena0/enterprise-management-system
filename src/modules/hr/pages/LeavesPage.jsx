@@ -259,33 +259,33 @@ export const LeavesPage = () => {
       </div>
 
       {/* Tab Switcher: Leaves & Time-off vs Resignations & Offboarding */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="flex items-center gap-4 border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={() => setPageTab('leaves')}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 pb-2 text-xs font-bold border-b-2 transition-colors cursor-pointer bg-transparent ${
             pageTab === 'leaves'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400'
+              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <Palmtree size={14} />
+          <Palmtree size={13} />
           <span>Leaves & Time-Off</span>
         </button>
 
         <button
           type="button"
           onClick={() => setPageTab('resignations')}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 pb-2 text-xs font-bold border-b-2 transition-colors cursor-pointer bg-transparent ${
             pageTab === 'resignations'
-              ? 'bg-purple-600 text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <FileText size={14} />
+          <FileText size={13} />
           <span>Resignations & Offboarding</span>
           {pendingResignationsCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-white font-black">
+            <span className="px-1.5 py-px rounded-full text-[10px] bg-amber-500 text-white font-bold">
               {pendingResignationsCount}
             </span>
           )}
@@ -296,237 +296,172 @@ export const LeavesPage = () => {
         <ResignationsListPanel />
       ) : (
         <>
-          {/* ── 🔔 REAL-TIME LEAVE STATUS DECISION NOTIFICATION BADGE / CARD ── */}
-      {myRecentDecisions.length > 0 && (
-        <div className="flex flex-col gap-2.5 mb-[18px]">
-          {myRecentDecisions.map(dec => (
-            <div
-              key={dec._id}
-              className={`rounded-[10px] p-[14px_18px] flex items-center justify-between flex-wrap gap-3 border-[1.5px] ${dec.status === 'approved' ? 'bg-emerald-50 border-emerald-300 shadow-[0_4px_14px_rgba(16,185,129,0.12)]' : 'bg-rose-50 border-red-300 shadow-[0_4px_14px_rgba(239,68,68,0.12)]'}`}
-            >
-              <div className="flex items-center gap-3">
+          {/* Compact Leave Decision Notification Strip */}
+          {myRecentDecisions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {myRecentDecisions.map(dec => (
                 <div
-                  className={`w-[38px] h-[38px] rounded-[10px] text-white flex items-center justify-center shrink-0 ${dec.status === 'approved' ? 'bg-emerald-500' : 'bg-red-500'}`}
+                  key={dec._id}
+                  className={`rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 border text-xs ${
+                    dec.status === 'approved'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-rose-50/70 dark:bg-rose-950/30 border-red-200 dark:border-red-800/60 text-red-900 dark:text-red-200'
+                  }`}
                 >
-                  {dec.status === 'approved' ? <CheckCircle2 size={22} /> : <AlertCircle size={22} />}
-                </div>
-                <div>
-                  <div className={`text-sm font-extrabold ${dec.status === 'approved' ? 'text-emerald-900' : 'text-red-900'}`}>
-                    {dec.status === 'approved' ? '🎉 Your Leave Request Has Been Approved!' : '⚠️ Your Leave Request Has Been Declined'}
-                  </div>
-                  <div className={`text-xs mt-0.5 ${dec.status === 'approved' ? 'text-emerald-700' : 'text-red-700'}`}>
-                    <strong>{dec.leaveType} ({dec.durationText})</strong> • 📅 {dec.startDate} to {dec.endDate}
-                    <span className="mx-1.5 opacity-60">•</span>
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    {dec.status === 'approved' ? (
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle size={14} className="text-red-600 shrink-0" />
+                    )}
+                    <span className="font-bold">
+                      {dec.status === 'approved' ? 'Leave Approved:' : 'Leave Declined:'}
+                    </span>
                     <span>
-                      {dec.status === 'approved'
-                        ? `Approved by ${dec.approvedBy || dec.actionBy || 'Admin'}${dec.actionDateFormatted ? ` on ${dec.actionDateFormatted}` : ''}`
-                        : `Reviewed by ${dec.rejectedBy || dec.actionBy || 'Admin'}${dec.actionDateFormatted ? ` on ${dec.actionDateFormatted}` : ''}${dec.rejectionReason ? ` — Reason: "${dec.rejectionReason}"` : ''}`}
+                      {dec.leaveType} ({dec.durationText}) • {dec.startDate} to {dec.endDate}
+                    </span>
+                    <span className="opacity-75">
+                      ({dec.status === 'approved'
+                        ? `by ${dec.approvedBy || dec.actionBy || 'Admin'}`
+                        : `by ${dec.rejectedBy || dec.actionBy || 'Admin'}${dec.rejectionReason ? ` — "${dec.rejectionReason}"` : ''}`})
                     </span>
                   </div>
+                  <button
+                    onClick={() => acknowledgeLeave(dec._id)}
+                    className={`text-white border-none py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer ${
+                      dec.status === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+                    }`}
+                  >
+                    Dismiss
+                  </button>
                 </div>
-              </div>
-              <button
-                onClick={() => acknowledgeLeave(dec._id)}
-                className={`text-white border-none py-[7px] px-4 rounded-lg text-xs font-bold cursor-pointer shadow-sm hover:opacity-95 transition-opacity ${dec.status === 'approved' ? 'bg-emerald-600' : 'bg-red-600'}`}
-              >
-                ✓ Acknowledge & Dismiss
-              </button>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Top Summary KPI Cards (Leaves Taken, Currently on Leave, Leave Balance, Pending, Approved, Rejected) */}
-      <div className="kpi-grid-6">
-        {/* 1. Leaves Taken */}
-        <div className="kpi-card">
-          <div className="kpi-header">
-            <span className="kpi-title">Leaves Taken</span>
-            <div className="kpi-icon-wrap bg-blue-50 text-blue-600">
-              <Palmtree size={18} />
-            </div>
-          </div>
-          <div className="kpi-value">{totalDaysTaken} <span className="text-[15px] font-medium text-slate-500">Days</span></div>
-          <div className="kpi-subtext text-slate-500">
-            <span>Across all departments</span>
-          </div>
-        </div>
-
-        {/* 2. Currently on Leave */}
-        <div className="kpi-card border-l-4 border-sky-600">
-          <div className="kpi-header">
-            <span className="kpi-title">On Leave Today</span>
-            <div className="kpi-icon-wrap bg-sky-100 text-sky-600">
-              <User size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-sky-600">{employeesCurrentlyOnLeave.length}</div>
-          <div className="kpi-subtext text-sky-600">
-            <span>{employeesCurrentlyOnLeave.length > 0 ? employeesCurrentlyOnLeave.map(e => e.employeeName).join(', ') : '0 employees on leave today'}</span>
-          </div>
-        </div>
-
-        {/* 3. Leave Balance */}
-        <div className="kpi-card bg-gradient-to-br from-slate-50 to-white">
-          <div className="kpi-header">
-            <span className="kpi-title">Your Leave Balance</span>
-            <div className="kpi-icon-wrap bg-slate-100 text-slate-700">
-              <Clock size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-blue-600">
-            {totalBalanceDays} <span className="text-sm font-semibold text-slate-500">Days Left</span>
-          </div>
-          <div className="kpi-subtext text-[11px] text-slate-600">
-            <span>CL: {activeBalance.casual} • SL: {activeBalance.sick} • EL: {activeBalance.earned}</span>
-          </div>
-        </div>
-
-        {/* 4. Pending Leaves */}
-        <div
-          onClick={() => setFilterStatus('pending')}
-          className={`kpi-card cursor-pointer ${filterStatus === 'pending' ? 'border-l-4 border-amber-600' : ''}`}
-        >
-          <div className="kpi-header">
-            <span className="kpi-title">Pending Leaves</span>
-            <div className="kpi-icon-wrap bg-amber-100 text-amber-600">
-              <Clock size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-amber-600">{pendingLeaves.length}</div>
-          <div className="kpi-subtext text-amber-600">
-            <span>Awaiting HR approval</span>
-          </div>
-        </div>
-
-        {/* 5. Approved Leaves */}
-        <div
-          onClick={() => setFilterStatus('approved')}
-          className={`kpi-card cursor-pointer ${filterStatus === 'approved' ? 'border-l-4 border-green-600' : ''}`}
-        >
-          <div className="kpi-header">
-            <span className="kpi-title">Approved Leaves</span>
-            <div className="kpi-icon-wrap bg-green-100 text-green-600">
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-green-600">{approvedLeaves.length}</div>
-          <div className="kpi-subtext text-green-600">
-            <span>Sanctioned & logged</span>
-          </div>
-        </div>
-
-        {/* 6. Rejected Leaves */}
-        <div
-          onClick={() => setFilterStatus('rejected')}
-          className={`kpi-card cursor-pointer ${filterStatus === 'rejected' ? 'border-l-4 border-red-600' : ''}`}
-        >
-          <div className="kpi-header">
-            <span className="kpi-title">Rejected Leaves</span>
-            <div className="kpi-icon-wrap bg-red-100 text-red-600">
-              <XCircle size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-red-600">{rejectedLeaves.length}</div>
-          <div className="kpi-subtext text-red-600">
-            <span>Declined applications</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Currently On Leave Active Pill Widget */}
-      {employeesCurrentlyOnLeave.length > 0 && (
-        <div className="currently-on-leave-card">
-          <div className="flex items-center gap-3">
-            <span className="text-xl">🏖️</span>
-            <div>
-              <div className="font-bold text-[13.5px] text-sky-700">
-                Employees Currently On Leave (Today):
-              </div>
-              <div className="text-xs text-sky-600">
-                {employeesCurrentlyOnLeave.map(l => `${l.employeeName} (${l.leaveType} until ${l.endDate})`).join(' • ')}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {employeesCurrentlyOnLeave.map(l => (
-              <div key={l._id} className="employee-avatar" title={`${l.employeeName} - ${l.leaveType}`}>
-                {l.employeeAvatar ? <img src={l.employeeAvatar} alt={l.employeeName} /> : l.employeeName.charAt(0)}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Action Bar & Filters (Matches Screenshot 1) */}
-      <div className="action-bar-card">
-        <div className="filter-left-group">
-          {/* Duration Date Range */}
-          <div className="filter-item">
-            <span className="font-medium text-slate-500">Duration</span>
-            <DateRangePicker />
-          </div>
-
-          {/* Search Input */}
-          <div className="filter-input-wrap">
-            <Search size={15} className="filter-input-icon" />
-            <input
-              type="text"
-              className="filter-input w-full sm:min-w-[200px]"
-              placeholder="Search employee, reason, type..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          {/* Filters Toggle Button */}
-          <button
-            onClick={() => setShowFilterDrawer(!showFilterDrawer)}
-            className={`btn ${showFilterDrawer ? 'btn-primary' : 'btn-outline'} h-9 px-3`}
-          >
-            <Filter size={15} />
-            <span>Filters</span>
-          </button>
-        </div>
-
-        <div className="filter-right-group">
-          {/* Export Button */}
-          {canExport && (
-            <button
-              onClick={handleExportCSV}
-              className="btn btn-outline"
-            >
-              <Download size={15} />
-              <span>Export</span>
-            </button>
           )}
 
-          {/* View Switchers */}
-          <div className="view-switch-group">
-            <button
-              onClick={() => setViewMode('list')}
-              className={`view-switch-btn ${viewMode === 'list' ? 'active' : ''}`}
-              title="Table View"
-            >
-              <List size={16} />
-            </button>
-            <button
-              onClick={() => setViewMode('calendar')}
-              className={`view-switch-btn ${viewMode === 'calendar' ? 'active' : ''}`}
-              title="Calendar Schedule"
-            >
-              <CalendarIcon size={16} />
-            </button>
-            <button
-              onClick={() => setViewMode('card')}
-              className={`view-switch-btn ${viewMode === 'card' ? 'active' : ''}`}
-              title="Card Grid"
-            >
-              <User size={16} />
-            </button>
+          {/* Compact 1-Line Summary Strip (All KPIs + Balance + Status Filter) */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between flex-wrap gap-x-5 gap-y-1.5 text-xs">
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-500 dark:text-slate-400">Taken:</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{totalDaysTaken}d</span>
+              </div>
+              <span className="text-slate-200 dark:text-slate-700">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-500 dark:text-slate-400">On Leave Today:</span>
+                <span className="font-bold text-sky-600 dark:text-sky-400">{employeesCurrentlyOnLeave.length}</span>
+              </div>
+              <span className="text-slate-200 dark:text-slate-700">|</span>
+              <div className="flex items-center gap-1.5" title="Casual Leave • Sick Leave • Earned Leave">
+                <span className="text-slate-500 dark:text-slate-400">Balance:</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">{totalBalanceDays}d</span>
+                <span className="text-[11px] text-slate-400">
+                  (CL:{activeBalance.casual} SL:{activeBalance.sick} EL:{activeBalance.earned})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px]">
+              {[
+                { key: 'all', label: `All (${pendingLeaves.length + approvedLeaves.length + rejectedLeaves.length})`, activeClass: 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900' },
+                { key: 'pending', label: `Pending (${pendingLeaves.length})`, activeClass: 'bg-amber-600 text-white' },
+                { key: 'approved', label: `Approved (${approvedLeaves.length})`, activeClass: 'bg-emerald-600 text-white' },
+                { key: 'rejected', label: `Rejected (${rejectedLeaves.length})`, activeClass: 'bg-red-600 text-white' }
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setFilterStatus(tab.key)}
+                  className={`py-1 px-2 rounded-md font-semibold cursor-pointer transition-colors ${
+                    filterStatus === tab.key
+                      ? tab.activeClass
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
+
+          {/* Slim On-Leave Today Strip */}
+          {employeesCurrentlyOnLeave.length > 0 && (
+            <div className="bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-lg py-1.5 px-3 flex items-center gap-2 text-xs text-sky-900 dark:text-sky-200 flex-wrap">
+              <span className="font-bold shrink-0">🏖️ On Leave Today:</span>
+              <span className="text-sky-700 dark:text-sky-300">
+                {employeesCurrentlyOnLeave.map(l => `${l.employeeName} (${l.leaveType} till ${l.endDate})`).join(' • ')}
+              </span>
+            </div>
+          )}
+
+          {/* Compact Filter & Action Bar */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between flex-wrap gap-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <span>Duration</span>
+                <DateRangePicker />
+              </div>
+
+              <div className="relative w-full sm:w-[220px] flex items-center">
+                <Search size={13} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  className="w-full py-1 pl-7 pr-2.5 rounded-md border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800 outline-none focus:border-emerald-500"
+                  placeholder="Search employee, reason, type..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <button
+                onClick={() => setShowFilterDrawer(!showFilterDrawer)}
+                className={`inline-flex items-center gap-1 py-1 px-2.5 rounded-md border text-xs font-semibold cursor-pointer transition-colors ${
+                  showFilterDrawer
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Filter size={12} />
+                <span>Filters</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {canExport && (
+                <button
+                  onClick={handleExportCSV}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50"
+                >
+                  <Download size={13} />
+                  <span>Export</span>
+                </button>
+              )}
+
+              <div className="view-switch-group">
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`view-switch-btn ${viewMode === 'list' ? 'active' : ''}`}
+                  title="Table View"
+                >
+                  <List size={15} />
+                </button>
+                <button
+                  onClick={() => setViewMode('calendar')}
+                  className={`view-switch-btn ${viewMode === 'calendar' ? 'active' : ''}`}
+                  title="Calendar Schedule"
+                >
+                  <CalendarIcon size={15} />
+                </button>
+                <button
+                  onClick={() => setViewMode('card')}
+                  className={`view-switch-btn ${viewMode === 'card' ? 'active' : ''}`}
+                  title="Card Grid"
+                >
+                  <User size={15} />
+                </button>
+              </div>
+            </div>
+          </div>
 
       {/* Filter Drawer */}
       {showFilterDrawer && (
@@ -683,34 +618,27 @@ export const LeavesPage = () => {
                         {leave.leaveType}
                       </td>
 
-                      {/* Reviewer / Approver & Audit Trail */}
-                      <td>
-                        <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                          Applied to: <span className="font-semibold text-slate-800 dark:text-slate-200">{leave.appliedToName || 'HR Admin'}</span>
-                        </div>
-                        {leave.status === 'approved' && (
-                          <span className="text-[11px] text-green-600 dark:text-green-400 font-medium block mt-0.5">
-                            ✓ Approved by {leave.approvedBy || leave.actionBy || 'Admin'}
-                            {leave.actionDateFormatted && <span className="text-slate-500 font-normal"> • {leave.actionDateFormatted}</span>}
+                      {/* Reviewer / Approver */}
+                      <td
+                        className="text-xs text-slate-600 dark:text-slate-300"
+                        title={
+                          leave.status === 'rejected' && leave.rejectionReason
+                            ? `Denied by ${leave.rejectedBy || leave.actionBy || 'Admin'} — "${leave.rejectionReason}"`
+                            : leave.actionDateFormatted
+                            ? `${leave.actionDateFormatted}`
+                            : undefined
+                        }
+                      >
+                        {leave.status === 'approved' ? (
+                          <span className="text-green-600 dark:text-green-400 font-medium">
+                            ✓ {leave.approvedBy || leave.actionBy || 'Admin'}
                           </span>
-                        )}
-                        {leave.status === 'rejected' && (
-                          <div className="mt-0.5">
-                            <span className="text-[11px] text-red-600 dark:text-red-400 font-medium block">
-                              ✕ Denied by {leave.rejectedBy || leave.actionBy || 'Admin'}
-                              {leave.actionDateFormatted && <span className="text-slate-500 font-normal"> • {leave.actionDateFormatted}</span>}
-                            </span>
-                            {leave.rejectionReason && (
-                              <span className="text-[10.5px] text-red-800 dark:text-red-300 block italic">
-                                "{leave.rejectionReason}"
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {leave.status === 'pending' && (
-                          <span className="text-[11px] text-amber-600 dark:text-amber-400 block mt-0.5">
-                            ⏳ Awaiting Review
+                        ) : leave.status === 'rejected' ? (
+                          <span className="text-red-600 dark:text-red-400 font-medium">
+                            ✕ {leave.rejectedBy || leave.actionBy || 'Admin'}
                           </span>
+                        ) : (
+                          <span>{leave.appliedToName || 'HR Admin'}</span>
                         )}
                       </td>
 
