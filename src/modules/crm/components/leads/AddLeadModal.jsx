@@ -117,33 +117,23 @@ export const AddLeadModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-[1000] p-4 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-[20px] w-full max-w-[700px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full max-w-[660px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 p-[18px] px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-[10px] bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-800">
-              <Users2 size={20} />
-            </div>
-            <div>
-              <h2 className="text-[17px] font-extrabold text-slate-900 dark:text-slate-50 m-0">
-                Add New CRM Lead
-              </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Capture new client prospect and deal opportunity
-              </span>
-            </div>
-          </div>
+        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-50 m-0">
+            Add New Lead
+          </h2>
 
           <button
             onClick={onClose}
-            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-600 p-1.5 rounded-lg"
+            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md"
           >
-            <X size={20} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 flex-1 overflow-y-auto flex flex-col gap-[18px]">
+        <form onSubmit={handleSubmit} className="p-4 flex-1 overflow-y-auto flex flex-col gap-3.5">
           {/* Contact Name & Company */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
             <div>

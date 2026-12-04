@@ -149,20 +149,15 @@ export const RaiseTicketModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-[4px] flex items-center justify-center z-[1000] p-3 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[580px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full max-w-[540px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-xl border border-slate-200 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 p-5 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 rounded-t-2xl">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white m-0">
-              Raise Support Ticket
-            </h2>
-            <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-1 mb-0">
-              Submit an internal request to IT, HR, or Management
-            </p>
-          </div>
+        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h2 className="text-[15px] font-bold text-slate-900 dark:text-white m-0">
+            Raise Support Ticket
+          </h2>
           <button
             onClick={onClose}
-            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="bg-transparent border-0 rounded-md p-1 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>

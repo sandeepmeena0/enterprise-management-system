@@ -223,29 +223,19 @@ export const AddProjectModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[600px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full max-w-[580px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 p-4 sm:px-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-800">
-              <FolderGit2 size={20} />
-            </div>
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white m-0">
-                Create New Project
-              </h2>
-              <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 mb-0">
-                Add a company project accessible across Admin, HR, and team members
-              </p>
-            </div>
-          </div>
+        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h2 className="text-[15px] font-bold text-slate-900 dark:text-white m-0">
+            Create New Project
+          </h2>
 
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-1.5 rounded-lg flex items-center justify-center transition-colors"
+            className="bg-transparent border-0 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md flex items-center justify-center transition-colors"
           >
-            <X size={16} />
+            <X size={17} />
           </button>
         </div>
 

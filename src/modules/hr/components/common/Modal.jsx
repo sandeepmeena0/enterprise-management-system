@@ -14,25 +14,22 @@ export const Modal = ({ isOpen, onClose, title, subtitle, children, maxWidth = '
     >
       <div
         style={{ maxWidth }}
-        className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] border border-slate-200 dark:border-slate-800"
+        className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full shadow-xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] border border-slate-200 dark:border-slate-800"
         onClick={handleCardClick}
       >
         {/* Modal Header */}
-        <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-[18px] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 m-0">{subtitle}</p>}
-          </div>
+        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h3 className="text-[15px] font-bold text-slate-900 dark:text-slate-100 m-0">{title}</h3>
           <button
             onClick={onClose}
-            className="bg-transparent border-0 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer p-1.5 rounded-md flex items-center justify-center transition-colors"
+            className="bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer p-1 rounded-md flex items-center justify-center transition-colors"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto">
+        <div className="flex-1 p-4 overflow-y-auto">
           {children}
         </div>
       </div>

@@ -53,7 +53,13 @@ const PRIORITIES = [
   { id: 'urgent', label: 'Urgent 🔥', activeClass: 'border-red-500 bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400' }
 ];
 
-const HOUR_PRESETS = [1, 2, 4, 6, 8];
+const TIME_PRESETS = [
+  { label: '15m', h: 0, m: 15 },
+  { label: '30m', h: 0, m: 30 },
+  { label: '1h', h: 1, m: 0 },
+  { label: '2h', h: 2, m: 0 },
+  { label: '4h', h: 4, m: 0 }
+];
 
 export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskCreated = null }) => {
   const { createTask = async () => {}, projects = [], employees: workEmployees = [], currentUser: workUser = null, createProject = async () => {} } = useWork() || {};
@@ -108,6 +114,8 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
       assignedToIds: selfEmpId ? [selfEmpId] : [],
       priority: 'medium',
       estimatedHours: 4,
+      estHours: 4,
+      estMins: 0,
       isUntimed: false,
       hasNoDueDate: false,
       description: '',
@@ -373,7 +381,9 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
         isPersonal: isPersonalTask,
         isPrivate: isPersonalTask,
         priority: formData.priority,
-        estimatedHours: formData.isUntimed ? 0 : (Number(formData.estimatedHours) || 0),
+        estimatedHours: formData.isUntimed
+          ? 0
+          : Math.max(0.01, Number(((Number(formData.estHours) || 0) + (Number(formData.estMins) || 0) / 60).toFixed(4))),
         description: formData.description.trim(),
         // Multi-Assignee Team Task Architecture
         assignedTo: primaryAssignee._id || primaryAssignee.id || assigneeId,
@@ -440,34 +450,24 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[1000] p-2.5 sm:p-4 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[580px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full max-w-[560px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-[10px] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-900 shrink-0">
-              <Plus size={20} />
-            </div>
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0">
-                Create New Task
-              </h2>
-              <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 m-0">
-                Assign work under a project or create a standalone task
-              </p>
-            </div>
-          </div>
+        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-100 m-0">
+            Create New Task
+          </h2>
 
           <button
             onClick={handleClose}
             aria-label="Close modal"
-            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 p-1.5 rounded-lg flex items-center justify-center transition-colors"
+            className="bg-transparent border-0 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md flex items-center justify-center transition-colors"
           >
-            <X size={16} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Scrollable Form Body */}
-        <div className="p-5 flex-1 overflow-y-auto flex flex-col gap-3.5">
+        <div className="p-4 flex-1 overflow-y-auto flex flex-col gap-3">
           {/* Task Type & Visibility Privacy Scope */}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -840,6 +840,8 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                       ...prev,
                       isUntimed: !prev.isUntimed,
                       estimatedHours: !prev.isUntimed ? 0 : (prev.estimatedHours || 4),
+                      estHours: !prev.isUntimed ? 0 : (prev.estHours ?? 4),
+                      estMins: !prev.isUntimed ? 0 : (prev.estMins ?? 0),
                       hasNoDueDate: !prev.isUntimed ? true : false
                     }));
                   }}
@@ -863,46 +865,90 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                   </div>
                   <button
                     type="button"
-                    onClick={() => setFormData(prev => ({ ...prev, isUntimed: false, estimatedHours: 4, hasNoDueDate: false }))}
+                    onClick={() => setFormData(prev => ({ ...prev, isUntimed: false, estimatedHours: 1, estHours: 1, estMins: 0, hasNoDueDate: false }))}
                     className="border-0 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer px-1.5 py-0.5 rounded hover:bg-emerald-200 transition-colors"
                   >
-                    Add Hours
+                    Set Time
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min="0.25"
-                    step="0.5"
-                    max="100"
-                    value={formData.estimatedHours}
-                    onChange={(e) => handleChange('estimatedHours', parseFloat(e.target.value) || 1)}
-                    className="w-16 px-2 py-[7px] rounded-md border border-slate-300 dark:border-slate-700 text-[12.5px] font-bold text-slate-900 dark:text-slate-100 outline-none text-center bg-white dark:bg-slate-800"
-                  />
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">hours</span>
-                  <button
-                    type="button"
-                    onClick={() => setFormData(prev => ({ ...prev, isUntimed: true, estimatedHours: 0, hasNoDueDate: true }))}
-                    className="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-200 text-[10px] font-bold cursor-pointer hover:bg-slate-100"
-                    title="No fixed time limit / Normal Task"
-                  >
-                    ⚡ None
-                  </button>
-                  {HOUR_PRESETS.map(h => (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={formData.estHours ?? 0}
+                        onChange={(e) => {
+                          const h = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+                          const m = Number(formData.estMins) || 0;
+                          setFormData(prev => ({
+                            ...prev,
+                            estHours: h,
+                            estimatedHours: Number((h + m / 60).toFixed(4)),
+                            isUntimed: false
+                          }));
+                        }}
+                        className="w-12 px-1.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none text-center bg-white dark:bg-slate-800"
+                      />
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">h</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="59"
+                        step="5"
+                        value={formData.estMins ?? 0}
+                        onChange={(e) => {
+                          const m = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
+                          const h = Number(formData.estHours) || 0;
+                          setFormData(prev => ({
+                            ...prev,
+                            estMins: m,
+                            estimatedHours: Number((h + m / 60).toFixed(4)),
+                            isUntimed: false
+                          }));
+                        }}
+                        className="w-12 px-1.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none text-center bg-white dark:bg-slate-800"
+                      />
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">m</span>
+                    </div>
                     <button
-                      key={h}
                       type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, estimatedHours: h, isUntimed: false }))}
-                      className={`px-1.5 py-1 rounded text-[10.5px] font-bold cursor-pointer transition-colors border ${
-                        (!formData.isUntimed && formData.estimatedHours === h)
-                          ? 'border-sky-600 bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
-                      }`}
+                      onClick={() => setFormData(prev => ({ ...prev, isUntimed: true, estimatedHours: 0, estHours: 0, estMins: 0, hasNoDueDate: true }))}
+                      className="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold cursor-pointer hover:bg-slate-100"
+                      title="No fixed time limit / Normal Task"
                     >
-                      {h}h
+                      None
                     </button>
-                  ))}
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {TIME_PRESETS.map(p => {
+                      const isActive = !formData.isUntimed && Number(formData.estHours) === p.h && Number(formData.estMins) === p.m;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setFormData(prev => ({
+                            ...prev,
+                            estHours: p.h,
+                            estMins: p.m,
+                            estimatedHours: Number((p.h + p.m / 60).toFixed(4)),
+                            isUntimed: false
+                          }))}
+                          className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold cursor-pointer transition-colors border ${
+                            isActive
+                              ? 'border-sky-600 bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -1000,7 +1046,7 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
         </div>
 
         {/* Modal Footer */}
-        <div className="shrink-0 px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50 dark:bg-slate-800/50">
+        <div className="shrink-0 px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 bg-white dark:bg-slate-900">
           <button
             type="button"
             onClick={handleClose}
