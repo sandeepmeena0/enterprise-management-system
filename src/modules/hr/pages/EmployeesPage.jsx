@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users,
   Plus,
@@ -20,7 +21,8 @@ import {
   ArrowUpDown,
   Filter,
   Key,
-  ArrowRightLeft
+  ArrowRightLeft,
+  MoreVertical
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useToast } from '../../../shared/context/ToastContext';
@@ -74,6 +76,51 @@ export const EmployeesPage = () => {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [actionMenuEmp, setActionMenuEmp] = useState(null);
+  const [menuCoords, setMenuCoords] = useState(null);
+  const menuRef = useRef(null);
+
+  const handleToggleActionMenu = (e, emp) => {
+    e.stopPropagation();
+    if (actionMenuEmp?._id === emp._id) {
+      setActionMenuEmp(null);
+      setMenuCoords(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dropdownHeight = 260;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpwards = spaceBelow < dropdownHeight && rect.top > dropdownHeight;
+    setActionMenuEmp(emp);
+    setMenuCoords({
+      top: openUpwards ? undefined : rect.bottom + 4,
+      bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
+      right: Math.max(16, window.innerWidth - rect.right)
+    });
+  };
+
+  useEffect(() => {
+    if (!actionMenuEmp) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setActionMenuEmp(null);
+        setMenuCoords(null);
+      }
+    };
+    const handleScrollOrResize = (e) => {
+      if (menuRef.current && menuRef.current.contains(e.target)) return;
+      setActionMenuEmp(null);
+      setMenuCoords(null);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [actionMenuEmp]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -420,116 +467,30 @@ export const EmployeesPage = () => {
                                                             )}
                                                           </td>
 
-                                                          {/* Actions: Compact Icon Buttons */}
+                                                          {/* Actions: Edit + Labeled Dropdown Menu */}
                                                           <td className="p-2 px-2.5 text-right whitespace-nowrap">
-                                                            <div className="inline-flex items-center gap-1">
-                                                              {/* Button 1: Revise Compensation (Hike / Reduction) */}
-                                                              {canManageSalaries && (
-                                                                <button
-                                                                  onClick={() => setSelectedSalaryEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800/60 cursor-pointer hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
-                                                                  title="Revise Salary / Compensation"
-                                                                >
-                                                                  <ArrowUpDown size={12} color="#16a34a" />
-                                                                </button>
-                                                              )}
-
-                                                              {/* Button 2: Direct Role & Post Change (Promote Modal) */}
-                                                              {canManage && (
-                                                                <button
-                                                                  onClick={() => setSelectedPromoteEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
-                                                                  title="Change Role / Promote"
-                                                                >
-                                                                  <Award size={12} />
-                                                                </button>
-                                                              )}
-
-                                                              {/* Button 2.5: Granular Permissions & Access Rights Modal */}
-                                                              {canGrantPerms && (
-                                                                <button
-                                                                  onClick={() => setSelectedPermsEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 cursor-pointer hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
-                                                                  title="Manage Permissions & Access Rights"
-                                                                >
-                                                                  <ShieldCheck size={12} color="#7c3aed" />
-                                                                </button>
-                                                              )}
-
-                                                              {/* Button 3: Full Profile & Role Edit */}
+                                                            <div className="inline-flex items-center gap-1.5">
                                                               {canManage && (
                                                                 <button
                                                                   onClick={() => setSelectedProfileEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                                                                  title="Edit Full Profile & Designation"
+                                                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer h-6 transition-colors"
+                                                                  title="Edit Profile & Designation"
                                                                 >
-                                                                  <User size={12} color="#0284c7" />
+                                                                  <User size={11} className="text-blue-600 dark:text-blue-400" />
+                                                                  <span>Edit</span>
                                                                 </button>
                                                               )}
-
-                                                              {/* Button 3.2: Handover & Asset Reassignment */}
-                                                              {canManage && (
-                                                                <button
-                                                                  onClick={() => setSelectedHandoverEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
-                                                                  title="Handover & Transfer Work"
-                                                                >
-                                                                  <ArrowRightLeft size={12} color="#059669" />
-                                                                </button>
-                                                              )}
-
-                                                              {/* Button 3.5: View Login Credentials & Access Pass */}
-                                                              {canManageCredentials(currentUser) && (
-                                                                <button
-                                                                  onClick={() => setSelectedCredentialsEmp(emp)}
-                                                                  className="w-6 h-6 inline-flex items-center justify-center rounded-[5px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                                                                  title="View & Copy Login Credentials / Pass"
-                                                                >
-                                                                  <Key size={12} color="#d97706" />
-                                                                </button>
-                                                              )}
-
-                                                              {(() => {
-                                                                const isEmpAdmin = emp.isAdmin === true ||
-                                                                                   emp.isSuperAdmin === true ||
-                                                                                   String(emp.systemRole || '').toLowerCase() === 'admin' ||
-                                                                                   String(emp.role || '').toLowerCase() === 'admin' ||
-                                                                                   String(emp.role || '').toLowerCase().includes('administrator') ||
-                                                                                   String(emp.employeeCode || '').toUpperCase() === 'ADM-001' ||
-                                                                                   String(emp.email || '').toLowerCase() === 'avinash@inforag.com';
-                                                                if (isEmpAdmin) {
-                                                                  return (
-                                                                    <span
-                                                                      className="w-6 h-6 rounded-[5px] border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center cursor-default"
-                                                                      title="🛡️ Administrator Account Protected (Cannot be deleted)"
-                                                                    >
-                                                                      <Shield size={12} />
-                                                                    </span>
-                                                                  );
-                                                                }
-                                                                if (!isEmployeeSelf(emp) && canDeleteEmployee(currentUser)) {
-                                                                  return (
-                                                                    <button
-                                                                      onClick={async () => {
-                                                                        const ok = await confirm({
-                                                                          title: 'Remove Employee',
-                                                                          message: `Are you sure you want to remove employee "${emp.name}" (${emp.employeeCode || emp.designation})? This will deactivate their account.`,
-                                                                          confirmText: 'Remove Employee',
-                                                                          variant: 'danger'
-                                                                        });
-                                                                        if (ok) {
-                                                                          deleteEmployee(emp._id);
-                                                                        }
-                                                                      }}
-                                                                      className="w-6 h-6 rounded-[5px] border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 inline-flex items-center justify-center cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-                                                                      title="Delete Employee"
-                                                                    >
-                                                                      <Trash2 size={12} />
-                                                                    </button>
-                                                                  );
-                                                                }
-                                                                return null;
-                                                              })()}
+                                                              <button
+                                                                onClick={(e) => handleToggleActionMenu(e, emp)}
+                                                                className={`w-6 h-6 inline-flex items-center justify-center rounded-md border cursor-pointer transition-colors ${
+                                                                  actionMenuEmp?._id === emp._id
+                                                                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border-blue-300 dark:border-blue-700'
+                                                                    : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                                                                }`}
+                                                                title="More Actions"
+                                                              >
+                                                                <MoreVertical size={13} />
+                                                              </button>
                                                             </div>
                                                           </td>
                                                         </tr>
@@ -594,6 +555,110 @@ export const EmployeesPage = () => {
                                                     onClose={() => setSelectedHandoverEmp(null)}
                                                     sourceEmployee={selectedHandoverEmp}
                                                   />
+                                                )}
+
+                                                {/* Labeled Row Actions Portal Menu */}
+                                                {actionMenuEmp && menuCoords && createPortal(
+                                                  <div
+                                                    ref={menuRef}
+                                                    style={{
+                                                      position: 'fixed',
+                                                      top: menuCoords.top,
+                                                      bottom: menuCoords.bottom,
+                                                      right: menuCoords.right,
+                                                      zIndex: 9999
+                                                    }}
+                                                    className="w-48 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs"
+                                                  >
+                                                    {canManageSalaries && (
+                                                      <button
+                                                        onClick={() => { setSelectedSalaryEmp(actionMenuEmp); setActionMenuEmp(null); }}
+                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
+                                                      >
+                                                        <ArrowUpDown size={13} className="text-green-600" />
+                                                        <span>Revise Salary</span>
+                                                      </button>
+                                                    )}
+                                                    {canManage && (
+                                                      <button
+                                                        onClick={() => { setSelectedPromoteEmp(actionMenuEmp); setActionMenuEmp(null); }}
+                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
+                                                      >
+                                                        <Award size={13} className="text-blue-600" />
+                                                        <span>Change Role / Promote</span>
+                                                      </button>
+                                                    )}
+                                                    {canGrantPerms && (
+                                                      <button
+                                                        onClick={() => { setSelectedPermsEmp(actionMenuEmp); setActionMenuEmp(null); }}
+                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
+                                                      >
+                                                        <ShieldCheck size={13} className="text-purple-600" />
+                                                        <span>Manage Access</span>
+                                                      </button>
+                                                    )}
+                                                    {canManage && (
+                                                      <button
+                                                        onClick={() => { setSelectedHandoverEmp(actionMenuEmp); setActionMenuEmp(null); }}
+                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
+                                                      >
+                                                        <ArrowRightLeft size={13} className="text-emerald-600" />
+                                                        <span>Work Handover</span>
+                                                      </button>
+                                                    )}
+                                                    {canManageCredentials(currentUser) && (
+                                                      <button
+                                                        onClick={() => { setSelectedCredentialsEmp(actionMenuEmp); setActionMenuEmp(null); }}
+                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
+                                                      >
+                                                        <Key size={13} className="text-amber-600" />
+                                                        <span>Login Credentials</span>
+                                                      </button>
+                                                    )}
+                                                    {(() => {
+                                                      const emp = actionMenuEmp;
+                                                      const isEmpAdmin = emp.isAdmin === true ||
+                                                        emp.isSuperAdmin === true ||
+                                                        String(emp.systemRole || '').toLowerCase() === 'admin' ||
+                                                        String(emp.role || '').toLowerCase() === 'admin' ||
+                                                        String(emp.role || '').toLowerCase().includes('administrator') ||
+                                                        String(emp.employeeCode || '').toUpperCase() === 'ADM-001' ||
+                                                        String(emp.email || '').toLowerCase() === 'avinash@inforag.com';
+                                                      if (isEmpAdmin) {
+                                                        return (
+                                                          <div className="px-3 py-1.5 flex items-center gap-2 text-amber-600 dark:text-amber-400 border-t border-slate-100 dark:border-slate-800 mt-1 pt-1.5">
+                                                            <Shield size={13} />
+                                                            <span>Admin Protected</span>
+                                                          </div>
+                                                        );
+                                                      }
+                                                      if (!isEmployeeSelf(emp) && canDeleteEmployee(currentUser)) {
+                                                        return (
+                                                          <button
+                                                            onClick={async () => {
+                                                              const target = actionMenuEmp;
+                                                              setActionMenuEmp(null);
+                                                              const ok = await confirm({
+                                                                title: 'Remove Employee',
+                                                                message: `Are you sure you want to remove employee "${target.name}" (${target.employeeCode || target.designation})? This will deactivate their account.`,
+                                                                confirmText: 'Remove Employee',
+                                                                variant: 'danger'
+                                                              });
+                                                              if (ok) {
+                                                                deleteEmployee(target._id);
+                                                              }
+                                                            }}
+                                                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer bg-transparent border-0 border-t border-slate-100 dark:border-slate-800 mt-1 pt-1.5"
+                                                          >
+                                                            <Trash2 size={13} />
+                                                            <span>Remove Employee</span>
+                                                          </button>
+                                                        );
+                                                      }
+                                                      return null;
+                                                    })()}
+                                                  </div>,
+                                                  document.body
                                                 )}
 
                                               </div>
