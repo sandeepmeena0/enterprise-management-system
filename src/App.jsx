@@ -39,10 +39,12 @@ const lazyWithRetry = (importer, name) =>
     } catch (error) {
       if (isChunkLoadError(error) && typeof window !== 'undefined') {
         const lastReload = Number(sessionStorage.getItem('ems_chunk_reload_ts') || 0);
+        const lastPath = sessionStorage.getItem('ems_chunk_reload_path') || '';
         const now = Date.now();
-        if (now - lastReload > 15000) {
+        if (now - lastReload > 15000 || lastPath !== window.location.pathname) {
           sessionStorage.setItem('ems_chunk_reload_ts', String(now));
-          window.location.reload();
+          sessionStorage.setItem('ems_chunk_reload_path', window.location.pathname);
+          window.location.assign(window.location.href);
           // Return pending promise so React doesn't try to render an error boundary while reloading
           return new Promise(() => {});
         }
@@ -90,7 +92,7 @@ export function App() {
               <TimerProvider>
                 <WorkProvider>
                   <CRMProvider>
-                  <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                  <BrowserRouter future={{ v7_relativeSplatPath: true }}>
                     <CallAndScreenProvider>
                     <Suspense fallback={<RouteFallback />}>
                     <Routes>

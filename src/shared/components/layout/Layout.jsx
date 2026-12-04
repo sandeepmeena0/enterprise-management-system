@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ErrorBoundary } from '../common/ErrorBoundary';
+import { WorkspaceLoader } from '../common/WorkspaceLoader';
 import { ShieldAlert, ArrowLeft, Phone, PhoneOff, Mic, MicOff, Radio, MessageSquare } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
@@ -341,7 +343,11 @@ export const Layout = () => {
         />
         <main className="flex-1 p-3.5 sm:p-5 md:px-6 md:py-5 max-w-[1680px] w-full mx-auto box-border min-w-0">
           {hasRouteAccess ? (
-            <Outlet />
+            <ErrorBoundary key={location.pathname}>
+              <Suspense fallback={<WorkspaceLoader />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           ) : (
             <div className="flex items-center justify-center min-h-[60vh] p-4">
               <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center shadow-sm">
