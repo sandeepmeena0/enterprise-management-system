@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
+import { getCompanySettings } from '../../../../shared/services/companySettingsService';
 
 export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
   const { addToast } = useToast();
@@ -90,7 +91,8 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
   const name = targetEmp.name || 'Team Member';
   const role = targetEmp.role || targetEmp.systemRole || 'Team Member';
   const department = targetEmp.department || 'General Operations';
-  const shiftTiming = targetEmp.shiftTiming || '10:00 AM - 07:00 PM';
+  const companyCfg = getCompanySettings();
+  const shiftTiming = targetEmp.shiftTiming || `${companyCfg.shiftStartTime || '10:00 AM'} - ${companyCfg.shiftEndTime || '07:00 PM'}`;
   const avatar = targetEmp.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120';
   const passwordHistory = Array.isArray(vaultCreds?.passwordHistory)
     ? vaultCreds.passwordHistory
