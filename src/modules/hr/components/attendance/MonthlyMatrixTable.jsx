@@ -116,11 +116,11 @@ export const MonthlyMatrixTable = ({
   return (
     <div className="table-card mb-6">
       <div className="table-responsive max-h-[680px]">
-        <table className="w-full border-collapse border-separate border-spacing-0">
+        <table className="w-full table-fixed border-collapse border-separate border-spacing-0">
           <thead>
             <tr>
               {/* Sticky Employee Column */}
-              <th className="sticky left-0 z-20 bg-slate-50 dark:bg-slate-900 min-w-[145px] max-w-[175px] py-2 px-2.5 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 border-b border-r border-slate-200 dark:border-slate-800">
+              <th className="sticky left-0 z-20 bg-slate-50 dark:bg-slate-900 w-[150px] py-2 px-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200 border-b border-r border-slate-200 dark:border-slate-800">
                 Employee
               </th>
 
@@ -131,16 +131,16 @@ export const MonthlyMatrixTable = ({
                 return (
                   <th
                     key={day}
-                    className={`text-center py-1.5 px-[1px] w-[24px] border-b border-r border-slate-100 dark:border-slate-800 ${isWeekend ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}
+                    className={`text-center py-1.5 px-0 border-b border-r border-slate-100 dark:border-slate-800 ${isWeekend ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}
                   >
-                    <div className="font-bold text-[10.5px] leading-tight">{day}</div>
-                    <div className="text-[8px] text-slate-400 uppercase leading-tight">{dayName}</div>
+                    <div className="font-bold text-[11.5px] leading-tight">{day}</div>
+                    <div className="text-[8.5px] text-slate-400 uppercase leading-tight">{dayName}</div>
                   </th>
                 );
               })}
 
               {/* Total Column */}
-              <th className="text-center min-w-[54px] py-2 px-1.5 text-[11px] font-bold bg-slate-50 dark:bg-slate-900 sticky right-0 z-20 border-b border-l border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200">
+              <th className="text-center w-[56px] py-2 px-1 text-[11px] font-bold bg-slate-50 dark:bg-slate-900 sticky right-0 z-20 border-b border-l border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200">
                 Total
               </th>
             </tr>
@@ -173,7 +173,7 @@ export const MonthlyMatrixTable = ({
               return (
                 <tr key={emp._id}>
                   {/* Sticky Employee Details Cell */}
-                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 border-b border-r border-slate-200 dark:border-slate-800 py-1.5 px-2.5 max-w-[175px]">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 border-b border-r border-slate-200 dark:border-slate-800 py-1.5 px-2 w-[150px]">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold shrink-0 overflow-hidden">
                         {emp.avatar ? <img src={emp.avatar} alt={emp.name} className="w-full h-full object-cover" /> : emp.name.charAt(0)}
@@ -258,7 +258,7 @@ export const MonthlyMatrixTable = ({
                         title={isFuture ? `${emp.name} - ${dateStr}: ${display.label}` : `${emp.name} - ${dateStr}: ${display.label}${timeDetail}`}
                       >
                         <span
-                          className="text-[10.5px] font-semibold inline-block leading-none"
+                          className="text-xs font-semibold inline-block leading-none"
                           style={{ color: display.color }}
                         >
                           {display.icon}
@@ -268,7 +268,7 @@ export const MonthlyMatrixTable = ({
                   })}
 
                   {/* Sticky Total Count Cell */}
-                  <td className="text-center font-bold text-[11.5px] text-slate-900 dark:text-slate-100 sticky right-0 z-10 bg-white dark:bg-slate-900 border-b border-l border-slate-200 dark:border-slate-800 px-1.5 whitespace-nowrap">
+                  <td className="text-center font-bold text-[11.5px] text-slate-900 dark:text-slate-100 sticky right-0 z-10 bg-white dark:bg-slate-900 border-b border-l border-slate-200 dark:border-slate-800 px-1 whitespace-nowrap w-[56px]">
                     <span title={`${effectivePresentDays} present days (${totalHoursWorked.toFixed(1)} hrs total)`}>
                       {effectivePresentDays} / {daysInMonth}
                     </span>
