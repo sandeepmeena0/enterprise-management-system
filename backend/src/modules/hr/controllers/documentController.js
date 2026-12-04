@@ -450,6 +450,17 @@ exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
   const reviewerLabel = u?.employeeCode ? `${u.name || 'Reviewer'} (${u.employeeCode})` : (u?.name || 'Reviewer');
 
   if (action === 'approve') {
+    const rejectedDocs = await Document.find({
+      $or: [{ employeeId: String(emp._id) }, { employeeCode: emp.employeeCode }],
+      status: 'rejected'
+    }).select('docType').lean();
+    if (rejectedDocs.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot unlock CRM: ${rejectedDocs.map(d => d.docType).join(', ')} rejected and must be re-uploaded first.`
+      });
+    }
+
     emp.onboardingStatus = 'approved';
     emp.onboardingRejectionReason = '';
     emp.onboardingReviewedBy = reviewerLabel;

@@ -159,6 +159,12 @@ export const OnboardingVerificationGate = ({ user }) => {
       return;
     }
 
+    const stillRejected = docs.filter(d => d.status === 'rejected');
+    if (stillRejected.length > 0) {
+      addToast(`Please re-upload rejected document(s) first: ${stillRejected.map(d => d.docType).join(', ')}`, 'error');
+      return;
+    }
+
     setSubmitting(true);
     try {
       let res = await fetch(`${API_BASE}/documents/onboarding-submit`, {

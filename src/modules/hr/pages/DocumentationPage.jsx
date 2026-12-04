@@ -373,6 +373,7 @@ export const DocumentationPage = () => {
                   (emp.employeeCode && String(d.employeeCode || '').toUpperCase() === String(emp.employeeCode).toUpperCase()) ||
                   (emp._id && String(d.employeeId) === String(emp._id))
                 );
+                const hasRejectedDocs = empDocs.some(d => d.status === 'rejected');
                 return (
                   <div key={emp._id || emp.employeeCode} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
                     <div className="flex items-center justify-between flex-wrap gap-2">
@@ -392,8 +393,14 @@ export const DocumentationPage = () => {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          disabled={hasRejectedDocs}
+                          title={hasRejectedDocs ? 'Cannot unlock CRM while rejected documents are pending re-upload' : 'Approve all documents and unlock CRM'}
                           onClick={() => handleOnboardingDecision(emp, 'approve')}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold border-0 cursor-pointer"
+                          className={`px-2.5 py-1 rounded text-white text-[11px] font-bold border-0 ${
+                            hasRejectedDocs
+                              ? 'bg-slate-400 cursor-not-allowed opacity-70'
+                              : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+                          }`}
                         >
                           Approve & Unlock CRM
                         </button>
