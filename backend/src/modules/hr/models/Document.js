@@ -25,6 +25,8 @@ const DocumentSchema = new mongoose.Schema(
     verifiedAt: { type: Date },
     status: { type: String, enum: ['verified', 'pending', 'rejected'], default: 'verified' },
     rejectionReason: { type: String, default: '' },
+    isReuploaded: { type: Boolean, default: false },
+    reuploadedAt: { type: Date },
     isOnboarding: { type: Boolean, default: false }
   },
   { timestamps: true }

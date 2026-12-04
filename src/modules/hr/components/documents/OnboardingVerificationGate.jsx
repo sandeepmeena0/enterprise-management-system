@@ -309,7 +309,9 @@ export const OnboardingVerificationGate = ({ user }) => {
                                 </span>
                               )}
                               {isPending && (
-                                <span className="text-amber-600 font-semibold">Uploaded (Pending)</span>
+                                <span className={`font-semibold ${latest?.isReuploaded ? 'text-indigo-600' : 'text-amber-600'}`}>
+                                  {latest?.isReuploaded ? 'Re-uploaded (Pending)' : 'Uploaded (Pending)'}
+                                </span>
                               )}
                               {isRejected && (
                                 <span className="text-red-600 font-semibold inline-flex items-center gap-0.5">

@@ -16,7 +16,8 @@ import {
   ZoomOut,
   RotateCw,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  RefreshCw
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
@@ -250,6 +251,9 @@ export const DocumentationPage = () => {
         setPreviewDoc(prev => prev ? { ...prev, status: action === 'approve' ? 'verified' : 'rejected', rejectionReason } : null);
       }
       await fetchDocumentsFromDB();
+      if (typeof refreshData === 'function') {
+        await refreshData();
+      }
     } catch (err) {
       addToast(err?.message || 'Review failed', 'error');
     }
@@ -417,9 +421,15 @@ export const DocumentationPage = () => {
                               {loadingPreviewId === (doc._id || doc.id) ? 'Loading...' : doc.docType}
                             </button>
                             <span className={`text-[10px] font-bold ${
-                              doc.status === 'verified' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : 'text-amber-600'
+                              doc.status === 'verified'
+                                ? 'text-emerald-600'
+                                : doc.status === 'rejected'
+                                ? 'text-red-600'
+                                : doc.isReuploaded
+                                ? 'text-indigo-600'
+                                : 'text-amber-600'
                             }`}>
-                              ({doc.status})
+                              ({doc.status === 'pending' && doc.isReuploaded ? 'Re-uploaded' : doc.status})
                             </span>
                             {doc.status !== 'verified' && (
                               <button
@@ -582,7 +592,8 @@ export const DocumentationPage = () => {
             return groups.map(grp => {
               const isExpanded = isFiltering || !canManage || Boolean(expandedEmpKeys[grp.key]);
               const verifiedCount = grp.docs.filter(d => !d.status || d.status === 'verified').length;
-              const pendingCount = grp.docs.filter(d => d.status === 'pending').length;
+              const reuploadedCount = grp.docs.filter(d => d.status === 'pending' && d.isReuploaded).length;
+              const pendingCount = grp.docs.filter(d => d.status === 'pending' && !d.isReuploaded).length;
               const rejectedCount = grp.docs.filter(d => d.status === 'rejected').length;
 
               return (
@@ -624,6 +635,12 @@ export const DocumentationPage = () => {
                         <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
                           <CheckCircle size={11} />
                           {verifiedCount} Verified
+                        </span>
+                      )}
+                      {reuploadedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10.5px] font-bold">
+                          <RefreshCw size={11} />
+                          {reuploadedCount} Re-uploaded
                         </span>
                       )}
                       {pendingCount > 0 && (
@@ -689,7 +706,12 @@ export const DocumentationPage = () => {
                                   )}
                                 </td>
                                 <td className="py-1.5 px-3 whitespace-nowrap">
-                                  {doc.status === 'pending' ? (
+                                  {doc.status === 'pending' && doc.isReuploaded ? (
+                                    <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10.5px] font-bold">
+                                      <RefreshCw size={11} />
+                                      Re-uploaded
+                                    </span>
+                                  ) : doc.status === 'pending' ? (
                                     <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10.5px] font-bold">
                                       <Clock size={11} />
                                       Pending

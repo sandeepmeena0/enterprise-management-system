@@ -162,28 +162,86 @@ exports.uploadDocument = asyncHandler(async (req, res) => {
 
   const actorName = u ? (u.name || u.email || 'Admin') : 'Admin';
   const actorLabel = u?.employeeCode ? `${actorName} (${u.employeeCode})` : actorName;
+  const normalizedDocType = String(payload.docType || 'Aadhaar Card').trim();
+  const normalizedEmpCode = payload.employeeCode ? String(payload.employeeCode).toUpperCase().trim() : '';
+  const normalizedEmpId = payload.employeeId ? String(payload.employeeId).trim() : '';
 
-  const doc = await Document.create({
-    title: String(payload.title).trim(),
-    docType: payload.docType || 'Aadhaar Card',
-    employeeId: payload.employeeId || '',
-    employeeCode: payload.employeeCode ? String(payload.employeeCode).toUpperCase() : '',
-    employeeName: payload.employeeName || '',
-    employeeAvatar: payload.employeeAvatar || '',
-    department: payload.department || '',
-    fileName: String(payload.fileName).trim(),
-    mimeType: payload.mimeType || 'application/octet-stream',
-    fileSize: payload.fileSize || '0 KB',
-    fileSizeBytes: Number(payload.fileSizeBytes) || 0,
-    fileDataUrl: payload.fileDataUrl || '',
-    uploadDate: payload.uploadDate || getIstDateString(),
-    uploadedBy: payload.uploadedBy || actorLabel,
-    uploadedById: String(u?._id || u?.id || payload.uploadedById || ''),
-    uploadedByCode: u?.employeeCode || payload.uploadedByCode || '',
-    status: payload.isOnboarding ? 'pending' : (payload.status || 'verified'),
-    isOnboarding: Boolean(payload.isOnboarding),
-    rejectionReason: ''
-  });
+  // Enforce 1 document per docType per employee (replace existing instead of creating duplicates)
+  let doc = null;
+  const isSingleSlotEmployeeDoc = Boolean(
+    (normalizedEmpId || normalizedEmpCode) &&
+    !['Company Policy', 'Handbook'].includes(normalizedDocType)
+  );
+
+  if (isSingleSlotEmployeeDoc) {
+    const empMatchClauses = [];
+    if (normalizedEmpId) empMatchClauses.push({ employeeId: normalizedEmpId });
+    if (normalizedEmpCode) empMatchClauses.push({ employeeCode: normalizedEmpCode });
+
+    const existingDocs = await Document.find({
+      docType: normalizedDocType,
+      $or: empMatchClauses
+    }).sort({ updatedAt: -1, createdAt: -1 });
+
+    if (existingDocs.length > 0) {
+      doc = existingDocs[0];
+      const wasRejected = doc.status === 'rejected';
+      doc.title = String(payload.title).trim();
+      doc.employeeId = normalizedEmpId || doc.employeeId;
+      doc.employeeCode = normalizedEmpCode || doc.employeeCode;
+      doc.employeeName = payload.employeeName || doc.employeeName;
+      doc.employeeAvatar = payload.employeeAvatar || doc.employeeAvatar;
+      doc.department = payload.department || doc.department;
+      doc.fileName = String(payload.fileName).trim();
+      doc.mimeType = payload.mimeType || 'application/octet-stream';
+      doc.fileSize = payload.fileSize || '0 KB';
+      doc.fileSizeBytes = Number(payload.fileSizeBytes) || 0;
+      doc.fileDataUrl = payload.fileDataUrl || '';
+      doc.uploadDate = payload.uploadDate || getIstDateString();
+      doc.uploadedBy = payload.uploadedBy || actorLabel;
+      doc.uploadedById = String(u?._id || u?.id || payload.uploadedById || '');
+      doc.uploadedByCode = u?.employeeCode || payload.uploadedByCode || '';
+      doc.status = payload.isOnboarding ? 'pending' : (payload.status || 'verified');
+      doc.isOnboarding = Boolean(payload.isOnboarding);
+      doc.rejectionReason = '';
+      doc.isReuploaded = wasRejected;
+      if (wasRejected) {
+        doc.reuploadedAt = new Date();
+      }
+      await doc.save();
+
+      // Remove any older duplicate records for the same docType & employee
+      if (existingDocs.length > 1) {
+        const extraIds = existingDocs.slice(1).map(d => d._id);
+        await Document.deleteMany({ _id: { $in: extraIds } });
+      }
+    }
+  }
+
+  if (!doc) {
+    doc = await Document.create({
+      title: String(payload.title).trim(),
+      docType: normalizedDocType,
+      employeeId: normalizedEmpId,
+      employeeCode: normalizedEmpCode,
+      employeeName: payload.employeeName || '',
+      employeeAvatar: payload.employeeAvatar || '',
+      department: payload.department || '',
+      fileName: String(payload.fileName).trim(),
+      mimeType: payload.mimeType || 'application/octet-stream',
+      fileSize: payload.fileSize || '0 KB',
+      fileSizeBytes: Number(payload.fileSizeBytes) || 0,
+      fileDataUrl: payload.fileDataUrl || '',
+      uploadDate: payload.uploadDate || getIstDateString(),
+      uploadedBy: payload.uploadedBy || actorLabel,
+      uploadedById: String(u?._id || u?.id || payload.uploadedById || ''),
+      uploadedByCode: u?.employeeCode || payload.uploadedByCode || '',
+      status: payload.isOnboarding ? 'pending' : (payload.status || 'verified'),
+      isOnboarding: Boolean(payload.isOnboarding),
+      isReuploaded: false,
+      rejectionReason: ''
+    });
+  }
 
   const safeDoc = doc.toObject();
   delete safeDoc.fileDataUrl;
@@ -276,12 +334,14 @@ exports.reviewDocument = asyncHandler(async (req, res) => {
   if (action === 'approve') {
     doc.status = 'verified';
     doc.rejectionReason = '';
+    doc.isReuploaded = false;
     doc.verifiedBy = reviewerLabel;
     doc.verifiedById = String(u?._id || '');
     doc.verifiedByCode = u?.employeeCode || '';
     doc.verifiedAt = new Date();
   } else if (action === 'reject') {
     doc.status = 'rejected';
+    doc.isReuploaded = false;
     doc.rejectionReason = String(rejectionReason || 'Document rejected by reviewer. Please re-upload clearly.').trim();
     doc.verifiedBy = reviewerLabel;
     doc.verifiedById = String(u?._id || '');
@@ -292,6 +352,30 @@ exports.reviewDocument = asyncHandler(async (req, res) => {
   }
 
   await doc.save();
+
+  // When an employee's document is rejected, send the employee back to the onboarding re-upload gate
+  if (action === 'reject' && (doc.employeeId || doc.employeeCode)) {
+    const emp = await Employee.findOne({
+      $or: [
+        ...(doc.employeeId && mongoose.Types.ObjectId.isValid(String(doc.employeeId)) ? [{ _id: doc.employeeId }] : []),
+        ...(doc.employeeCode ? [{ employeeCode: String(doc.employeeCode).toUpperCase() }] : [])
+      ]
+    });
+    if (emp && String(emp._id) !== String(u?._id || '')) {
+      emp.onboardingStatus = 'rejected';
+      emp.onboardingRejectionReason = `${doc.docType}: ${doc.rejectionReason}`;
+      emp.onboardingReviewedBy = reviewerLabel;
+      emp.onboardingReviewedAt = new Date();
+      await emp.save();
+      try {
+        emitToAll('employee:updated', {
+          action: 'onboarding_decision',
+          employeeId: String(emp._id),
+          onboardingStatus: 'rejected'
+        });
+      } catch (_) {}
+    }
+  }
   const safeDoc = doc.toObject();
   delete safeDoc.fileDataUrl;
   safeDoc.id = String(safeDoc._id);
@@ -381,6 +465,7 @@ exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
         $set: {
           status: 'verified',
           rejectionReason: '',
+          isReuploaded: false,
           verifiedBy: reviewerLabel,
           verifiedById: String(u?._id || ''),
           verifiedByCode: u?.employeeCode || '',
