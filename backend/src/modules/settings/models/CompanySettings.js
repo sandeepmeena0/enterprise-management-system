@@ -31,6 +31,8 @@ const CompanySettingsSchema = new mongoose.Schema({
   gracePeriodMinutes: { type: Number, default: 15 }, // Grace period before marked Late (e.g. 15 mins)
   halfDayThresholdHours: { type: Number, default: 4.5 }, // Hours threshold for Half Day
   minOvertimeMinutes: { type: Number, default: 0 }, // Auto-track all work outside 10:00 AM - 07:00 PM
+  shiftEffectiveFrom: { type: String, default: '' }, // YYYY-MM-DD date from which current shift applies
+  shiftHistory: { type: Array, default: [] }, // Historical shift policies [{ effectiveFrom, shiftStartTime, shiftEndTime, ... }]
   lunchDurationMinutes: { type: Number, default: 45 },
   teaBreakMinutes: { type: Number, default: 15 },
   weeklyOffDays: { type: [Number], default: [0] }, // 0=Sun, 1=Mon ... 6=Sat (default: Sunday Off)

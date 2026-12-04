@@ -8,6 +8,41 @@ const Employee = require('../../hr/models/Employee');
 const Attendance = require('../../hr/models/Attendance');
 const { getIstDateString } = require('../../../shared/utils/dateUtils');
 
+const getShiftPolicyForDate = (settings, dateStr) => {
+  const fallback = {
+    shiftStartTime: settings?.shiftStartTime || '10:00 AM',
+    shiftEndTime: settings?.shiftEndTime || '07:00 PM',
+    standardWorkHours: settings?.standardWorkHours !== undefined ? Number(settings.standardWorkHours) : 9,
+    gracePeriodMinutes: settings?.gracePeriodMinutes !== undefined ? Number(settings.gracePeriodMinutes) : 15,
+    halfDayThresholdHours: settings?.halfDayThresholdHours !== undefined ? Number(settings.halfDayThresholdHours) : 4.5,
+    minOvertimeMinutes: settings?.minOvertimeMinutes !== undefined ? Number(settings.minOvertimeMinutes) : 0
+  };
+  const history = Array.isArray(settings?.shiftHistory) ? settings.shiftHistory : [];
+  if (history.length === 0 || !dateStr) return fallback;
+
+  const sorted = [...history]
+    .filter(h => h && h.effectiveFrom)
+    .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+
+  let matched = null;
+  for (const entry of sorted) {
+    if (String(entry.effectiveFrom) <= String(dateStr)) {
+      matched = entry;
+    }
+  }
+  if (!matched) return fallback;
+  return {
+    shiftStartTime: matched.shiftStartTime || fallback.shiftStartTime,
+    shiftEndTime: matched.shiftEndTime || fallback.shiftEndTime,
+    standardWorkHours: matched.standardWorkHours !== undefined ? Number(matched.standardWorkHours) : fallback.standardWorkHours,
+    gracePeriodMinutes: matched.gracePeriodMinutes !== undefined ? Number(matched.gracePeriodMinutes) : fallback.gracePeriodMinutes,
+    halfDayThresholdHours: matched.halfDayThresholdHours !== undefined ? Number(matched.halfDayThresholdHours) : fallback.halfDayThresholdHours,
+    minOvertimeMinutes: matched.minOvertimeMinutes !== undefined ? Number(matched.minOvertimeMinutes) : fallback.minOvertimeMinutes,
+    effectiveFrom: matched.effectiveFrom
+  };
+};
+exports.getShiftPolicyForDate = getShiftPolicyForDate;
+
 const parseTimeStrToSeconds = (timeStr) => {
   if (!timeStr) return 0;
   const cleaned = String(timeStr).trim();
@@ -94,9 +129,52 @@ exports.updateCompanySettings = async (req, res) => {
     }
 
     let settings = await CompanySettings.findOne();
+    const isShiftUpdate = Boolean(
+      rawData.shiftStartTime !== undefined ||
+      rawData.shiftEndTime !== undefined ||
+      rawData.shiftEffectiveFrom !== undefined
+    );
+
     if (!settings) {
       settings = new CompanySettings(rawData);
     } else {
+      if (isShiftUpdate && !rawData.shiftHistory) {
+        const prevHistory = Array.isArray(settings.shiftHistory) ? [...settings.shiftHistory] : [];
+        const effectiveFrom = String(rawData.shiftEffectiveFrom || getIstDateString()).trim();
+
+        // Snapshot previous baseline policy before first date-based change so past dates stay 100% intact
+        if (prevHistory.length === 0) {
+          prevHistory.push({
+            effectiveFrom: '1970-01-01',
+            shiftStartTime: settings.shiftStartTime || '10:00 AM',
+            shiftEndTime: settings.shiftEndTime || '07:00 PM',
+            standardWorkHours: settings.standardWorkHours ?? 9,
+            gracePeriodMinutes: settings.gracePeriodMinutes ?? 15,
+            halfDayThresholdHours: settings.halfDayThresholdHours ?? 4.5,
+            minOvertimeMinutes: settings.minOvertimeMinutes ?? 0,
+            updatedAt: settings.lastUpdatedAt || new Date().toISOString(),
+            updatedBy: settings.lastUpdatedBy || 'System Baseline'
+          });
+        }
+
+        const newEntry = {
+          effectiveFrom,
+          shiftStartTime: rawData.shiftStartTime || settings.shiftStartTime || '10:00 AM',
+          shiftEndTime: rawData.shiftEndTime || settings.shiftEndTime || '07:00 PM',
+          standardWorkHours: rawData.standardWorkHours !== undefined ? Number(rawData.standardWorkHours) : (settings.standardWorkHours ?? 9),
+          gracePeriodMinutes: rawData.gracePeriodMinutes !== undefined ? Number(rawData.gracePeriodMinutes) : (settings.gracePeriodMinutes ?? 15),
+          halfDayThresholdHours: rawData.halfDayThresholdHours !== undefined ? Number(rawData.halfDayThresholdHours) : (settings.halfDayThresholdHours ?? 4.5),
+          minOvertimeMinutes: rawData.minOvertimeMinutes !== undefined ? Number(rawData.minOvertimeMinutes) : (settings.minOvertimeMinutes ?? 0),
+          updatedAt: new Date().toISOString(),
+          updatedBy: rawData.lastUpdatedBy || 'Admin'
+        };
+
+        const filtered = prevHistory.filter(h => h && h.effectiveFrom !== effectiveFrom);
+        filtered.push(newEntry);
+        filtered.sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+        rawData.shiftHistory = filtered;
+        rawData.shiftEffectiveFrom = effectiveFrom;
+      }
       Object.assign(settings, rawData);
     }
     await settings.save();
@@ -146,31 +224,44 @@ exports.applyShiftPolicyToOrg = async (req, res) => {
     }
 
     let recalculatedAttendanceCount = 0;
-    if (recalculateScope === 'today' || recalculateScope === 'month') {
+    const effectiveFrom = String(settings.shiftEffectiveFrom || '').trim();
+    if (recalculateScope === 'today' || recalculateScope === 'month' || recalculateScope === 'from_effective_date') {
       const todayStr = getIstDateString();
-      const dateFilter = recalculateScope === 'month'
-        ? { date: new RegExp(`^${todayStr.slice(0, 7)}`) }
-        : { date: todayStr };
+      let dateFilter = null;
 
-      const shiftStartSecs = parseTimeStrToSeconds(shiftStartTime);
-      const graceLimitSecs = shiftStartSecs + (graceMins * 60);
+      if (recalculateScope === 'from_effective_date') {
+        dateFilter = { date: { $gte: effectiveFrom || todayStr } };
+      } else if (recalculateScope === 'month') {
+        const monthPrefix = todayStr.slice(0, 7);
+        const minDate = effectiveFrom && effectiveFrom > `${monthPrefix}-01` ? effectiveFrom : `${monthPrefix}-01`;
+        dateFilter = { date: { $gte: minDate, $lte: `${monthPrefix}-31` } };
+      } else {
+        // today scope: only recalculate today if today >= effectiveFrom
+        if (!effectiveFrom || todayStr >= effectiveFrom) {
+          dateFilter = { date: todayStr };
+        }
+      }
 
-      const records = await Attendance.find({
+      const records = dateFilter ? await Attendance.find({
         ...dateFilter,
         status: { $in: ['present', 'late', 'half_day'] }
-      });
+      }) : [];
 
       for (const rec of records) {
-        let changed = false;
+        const policy = getShiftPolicyForDate(settings, rec.date);
+        const recShiftStartSecs = parseTimeStrToSeconds(policy.shiftStartTime);
+        const recGraceLimitSecs = recShiftStartSecs + (policy.gracePeriodMinutes * 60);
+        const recWindowLabel = `${policy.shiftStartTime} - ${policy.shiftEndTime}`;
+
         let nextStatus = rec.status;
         let isLate = false;
         let lateByMinutes = 0;
 
         if (rec.clockInTime) {
           const inSecs = parseTimeStrToSeconds(rec.clockInTime);
-          if (inSecs > graceLimitSecs) {
+          if (inSecs > recGraceLimitSecs) {
             isLate = true;
-            lateByMinutes = Math.floor((inSecs - shiftStartSecs) / 60);
+            lateByMinutes = Math.floor((inSecs - recShiftStartSecs) / 60);
             nextStatus = 'half_day';
           } else {
             nextStatus = 'present';
@@ -181,12 +272,12 @@ exports.applyShiftPolicyToOrg = async (req, res) => {
           ? +(Number(rec.workSeconds) / 3600).toFixed(2)
           : (Number(rec.totalWorkingHours) || 0);
 
-        if (rec.clockOutTime && effectiveWorkHours > 0 && effectiveWorkHours < halfDayThresholdHours) {
+        if (rec.clockOutTime && effectiveWorkHours > 0 && effectiveWorkHours < policy.halfDayThresholdHours) {
           nextStatus = 'half_day';
         }
 
-        const rawOtMins = Math.max(0, Math.round((effectiveWorkHours - standardWorkHours) * 60));
-        const qualifiedOtHours = rawOtMins >= minOvertimeMinutes && rawOtMins > 0 ? +(rawOtMins / 60).toFixed(2) : 0;
+        const rawOtMins = Math.max(0, Math.round((effectiveWorkHours - policy.standardWorkHours) * 60));
+        const qualifiedOtHours = rawOtMins >= policy.minOvertimeMinutes && rawOtMins > 0 ? +(rawOtMins / 60).toFixed(2) : 0;
         const qualifiedOtSecs = Math.round(qualifiedOtHours * 3600);
 
         if (
@@ -202,14 +293,10 @@ exports.applyShiftPolicyToOrg = async (req, res) => {
           rec.overtimeSeconds = qualifiedOtSecs;
           if (qualifiedOtSecs > 0) {
             rec.overtimeStatus = 'auto_recorded';
-            rec.overtimeReason = `Auto-tracked (outside ${shiftWindowLabel} shift)`;
+            rec.overtimeReason = `Auto-tracked (outside ${recWindowLabel} shift)`;
           }
           await rec.save();
           recalculatedAttendanceCount++;
-          changed = true;
-        }
-        if (changed) {
-          // tracked in recalculatedAttendanceCount
         }
       }
     }

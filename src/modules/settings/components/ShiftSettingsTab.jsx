@@ -40,19 +40,31 @@ const WEEKDAYS = [
 export const ShiftSettingsTab = ({ onNavigateTab }) => {
   const { addToast } = useToast();
   const { currentUser } = useAuth();
-  const [formData, setFormData] = useState(getCompanySettings());
+  const getTodayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const [formData, setFormData] = useState(() => {
+    const cfg = getCompanySettings();
+    return { ...cfg, shiftEffectiveFrom: cfg.shiftEffectiveFrom || getTodayStr() };
+  });
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [syncEmployeeShifts, setSyncEmployeeShifts] = useState(true);
-  const [recalculateScope, setRecalculateScope] = useState('today');
+  const [recalculateScope, setRecalculateScope] = useState('from_effective_date');
   const isDirtyRef = React.useRef(false);
 
   useEffect(() => {
     fetchCompanySettingsFromDB().then(data => {
-      if (data && !isDirtyRef.current) setFormData(data);
+      if (data && !isDirtyRef.current) {
+        setFormData({ ...data, shiftEffectiveFrom: data.shiftEffectiveFrom || getTodayStr() });
+      }
     });
     const handleUpdate = () => {
-      if (!isDirtyRef.current) setFormData(getCompanySettings());
+      if (!isDirtyRef.current) {
+        const cfg = getCompanySettings();
+        setFormData({ ...cfg, shiftEffectiveFrom: cfg.shiftEffectiveFrom || getTodayStr() });
+      }
     };
     window.addEventListener('company-settings-updated', handleUpdate);
     return () => window.removeEventListener('company-settings-updated', handleUpdate);
@@ -331,7 +343,36 @@ export const ShiftSettingsTab = ({ onNavigateTab }) => {
                 Auto-computed from start/end (editable). Drives shift target bar.
               </span>
             </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Effective From Date *
+              </label>
+              <input
+                type="date"
+                value={formData.shiftEffectiveFrom || getTodayStr()}
+                onChange={e => handleChange('shiftEffectiveFrom', e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-bold outline-none focus:border-blue-500 transition-colors shadow-xs"
+              />
+              <span className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 block">
+                Dates before this keep the previous shift timing; this date onwards uses the new shift.
+              </span>
+            </div>
           </div>
+
+          {Array.isArray(formData.shiftHistory) && formData.shiftHistory.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 flex-wrap text-[11px]">
+              <span className="font-bold text-slate-500 dark:text-slate-400">Policy Timeline:</span>
+              {formData.shiftHistory.map((h, i) => (
+                <span
+                  key={`${h.effectiveFrom}_${i}`}
+                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-semibold"
+                >
+                  {h.effectiveFrom === '1970-01-01' ? 'Initial' : `From ${h.effectiveFrom}`}: {h.shiftStartTime} – {h.shiftEndTime}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Interactive Weekly Off Days Picker */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
@@ -594,8 +635,9 @@ export const ShiftSettingsTab = ({ onNavigateTab }) => {
                 onChange={e => setRecalculateScope(e.target.value)}
                 className="h-8 px-2.5 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs font-bold outline-none cursor-pointer"
               >
+                <option value="from_effective_date">From Effective Date ({formData.shiftEffectiveFrom || getTodayStr()})</option>
                 <option value="today">Today&apos;s Attendance</option>
-                <option value="month">This Entire Month</option>
+                <option value="month">This Month (From Effective Date)</option>
                 <option value="none">Future Clock-ins Only</option>
               </select>
             </div>

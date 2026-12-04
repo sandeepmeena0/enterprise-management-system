@@ -33,6 +33,8 @@ export const DEFAULT_COMPANY_SETTINGS = {
   gracePeriodMinutes: 15, // Grace period before marked Late (e.g. 15 mins)
   halfDayThresholdHours: 4.5, // Work hours below which is marked Half Day
   minOvertimeMinutes: 0, // Every minute outside shift window above this counts as overtime
+  shiftEffectiveFrom: '', // YYYY-MM-DD date from which current shift applies
+  shiftHistory: [], // Historical shift policies [{ effectiveFrom, shiftStartTime, shiftEndTime, ... }]
   lunchDurationMinutes: 45,
   teaBreakMinutes: 15,
   weeklyOffDays: [0], // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
@@ -103,6 +105,41 @@ export const computeHoursBetween12h = (startStr, endStr) => {
   let diff = toMins(endStr) - toMins(startStr);
   if (diff <= 0) diff += 24 * 60;
   return Math.max(1, Math.min(16, +(diff / 60).toFixed(1)));
+};
+
+export const getShiftPolicyForDate = (settings, dateStr) => {
+  const cfg = settings || getCompanySettings();
+  const fallback = {
+    shiftStartTime: cfg?.shiftStartTime || '10:00 AM',
+    shiftEndTime: cfg?.shiftEndTime || '07:00 PM',
+    standardWorkHours: cfg?.standardWorkHours !== undefined ? Number(cfg.standardWorkHours) : 9,
+    gracePeriodMinutes: cfg?.gracePeriodMinutes !== undefined ? Number(cfg.gracePeriodMinutes) : 15,
+    halfDayThresholdHours: cfg?.halfDayThresholdHours !== undefined ? Number(cfg.halfDayThresholdHours) : 4.5,
+    minOvertimeMinutes: cfg?.minOvertimeMinutes !== undefined ? Number(cfg.minOvertimeMinutes) : 0
+  };
+  const history = Array.isArray(cfg?.shiftHistory) ? cfg.shiftHistory : [];
+  if (history.length === 0 || !dateStr) return fallback;
+
+  const sorted = [...history]
+    .filter(h => h && h.effectiveFrom)
+    .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+
+  let matched = null;
+  for (const entry of sorted) {
+    if (String(entry.effectiveFrom) <= String(dateStr)) {
+      matched = entry;
+    }
+  }
+  if (!matched) return fallback;
+  return {
+    shiftStartTime: matched.shiftStartTime || fallback.shiftStartTime,
+    shiftEndTime: matched.shiftEndTime || fallback.shiftEndTime,
+    standardWorkHours: matched.standardWorkHours !== undefined ? Number(matched.standardWorkHours) : fallback.standardWorkHours,
+    gracePeriodMinutes: matched.gracePeriodMinutes !== undefined ? Number(matched.gracePeriodMinutes) : fallback.gracePeriodMinutes,
+    halfDayThresholdHours: matched.halfDayThresholdHours !== undefined ? Number(matched.halfDayThresholdHours) : fallback.halfDayThresholdHours,
+    minOvertimeMinutes: matched.minOvertimeMinutes !== undefined ? Number(matched.minOvertimeMinutes) : fallback.minOvertimeMinutes,
+    effectiveFrom: matched.effectiveFrom
+  };
 };
 
 export const getCompanySettings = () => {

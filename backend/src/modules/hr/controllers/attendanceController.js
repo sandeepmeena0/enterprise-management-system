@@ -267,13 +267,15 @@ const markAttendance = asyncHandler(async (req, res) => {
     console.warn('[attendanceController] Could not fetch CompanySettings, using defaults:', err.message);
   }
 
-  const shiftStartTime = companySettings?.shiftStartTime || '10:00 AM';
-  const shiftEndTime = companySettings?.shiftEndTime || '07:00 PM';
+  const { getShiftPolicyForDate } = require('../../settings/controllers/companySettingsController');
+  const policy = getShiftPolicyForDate(companySettings, date);
+  const shiftStartTime = policy.shiftStartTime;
+  const shiftEndTime = policy.shiftEndTime;
   const shiftWindowLabel = `${shiftStartTime} - ${shiftEndTime}`;
-  const graceMins = companySettings?.gracePeriodMinutes !== undefined ? Number(companySettings.gracePeriodMinutes) : 15;
-  const standardWorkHours = companySettings?.standardWorkHours !== undefined ? Number(companySettings.standardWorkHours) : 9;
-  const halfDayThresholdHours = companySettings?.halfDayThresholdHours !== undefined ? Number(companySettings.halfDayThresholdHours) : 4.5;
-  const minOvertimeMinutes = companySettings?.minOvertimeMinutes !== undefined ? Number(companySettings.minOvertimeMinutes) : 0;
+  const graceMins = policy.gracePeriodMinutes;
+  const standardWorkHours = policy.standardWorkHours;
+  const halfDayThresholdHours = policy.halfDayThresholdHours;
+  const minOvertimeMinutes = policy.minOvertimeMinutes;
 
   const shiftStartSecs = parseTimeStringToSeconds(shiftStartTime);
   const graceLimitSecs = shiftStartSecs + (graceMins * 60);

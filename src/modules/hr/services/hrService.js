@@ -12,7 +12,7 @@
 import { getCollection, saveCollection, KEYS, initStorage } from '../../../shared/services/storageService';
 import { API_BASE, getAuthHeaders as buildJwtAuthHeaders } from '../../../shared/config/apiConfig';
 import { holidaySyncService } from './holidaySyncService';
-import { getCompanySettings } from '../../../shared/services/companySettingsService';
+import { getCompanySettings, getShiftPolicyForDate } from '../../../shared/services/companySettingsService';
 import { getLocalDateString, getIstTimeString } from '../../../shared/utils/dateUtils';
 
 // Ensure storage is initialized
@@ -1154,8 +1154,9 @@ export const hrService = {
 
           const inSecs = parseToSecs(effectiveClockIn);
           const companySettings = getCompanySettings();
-          const shiftStartTime = companySettings.shiftStartTime || '10:00 AM';
-          const graceMins = companySettings.gracePeriodMinutes !== undefined ? Number(companySettings.gracePeriodMinutes) : 15;
+          const datePolicy = getShiftPolicyForDate(companySettings, date);
+          const shiftStartTime = datePolicy.shiftStartTime || '10:00 AM';
+          const graceMins = datePolicy.gracePeriodMinutes !== undefined ? Number(datePolicy.gracePeriodMinutes) : 15;
           const shiftStartSecs = parseToSecs(shiftStartTime);
           const graceLimitSecs = shiftStartSecs + (graceMins * 60);
 
@@ -1183,7 +1184,7 @@ export const hrService = {
             const outSecs = parseToSecs(effectiveClockOut);
             const diffSecs = Math.max(0, outSecs - inSecs);
             computedHours = +(diffSecs / 3600).toFixed(2);
-            const halfDayThreshold = companySettings.halfDayThresholdHours !== undefined ? Number(companySettings.halfDayThresholdHours) : 4.5;
+            const halfDayThreshold = datePolicy.halfDayThresholdHours !== undefined ? Number(datePolicy.halfDayThresholdHours) : 4.5;
             if (!attendanceData.isAdminOverride && !attendanceData.waiveLatePenalty && computedHours > 0 && computedHours < halfDayThreshold && effectiveStatus === 'present') {
               effectiveStatus = 'half_day';
             }

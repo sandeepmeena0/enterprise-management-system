@@ -14,7 +14,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useToast } from './ToastContext';
 import { useAuth } from './AuthContext';
 import { hrService } from '../../modules/hr/services/hrService';
-import { getCompanySettings } from '../services/companySettingsService';
+import { getCompanySettings, getShiftPolicyForDate } from '../services/companySettingsService';
 import { broadcastSyncEvent, SYNC_EVENTS } from '../services/realtimeSyncService';
 import { isSocketConnected } from '../services/socketService';
 import {
@@ -2453,8 +2453,9 @@ export const TimerProvider = ({ children }) => {
 
       // ⏱️ Dynamic Shift Policy Calculation from Company Settings
       const companySettings = getCompanySettings();
-      const shiftStartTime = companySettings.shiftStartTime || '10:00 AM';
-      const graceMins = companySettings.gracePeriodMinutes !== undefined ? Number(companySettings.gracePeriodMinutes) : 15;
+      const datePolicy = getShiftPolicyForDate(companySettings, today);
+      const shiftStartTime = datePolicy.shiftStartTime || '10:00 AM';
+      const graceMins = datePolicy.gracePeriodMinutes !== undefined ? Number(datePolicy.gracePeriodMinutes) : 15;
       const shiftStartSecs = parseTimeToSeconds(shiftStartTime);
       const graceLimitSecs = shiftStartSecs + (graceMins * 60);
       const clockInSecs = parseTimeToSeconds(initialClockIn);
@@ -2678,6 +2679,7 @@ export const TimerProvider = ({ children }) => {
     } catch (_) {}
 
     const cfg = getCompanySettings();
+    const datePolicy = getShiftPolicyForDate(cfg, today);
     const finalOvertimeSecs = calculateAutoOvertimeSeconds({
       punchSessions: (() => {
         try {
@@ -2691,16 +2693,16 @@ export const TimerProvider = ({ children }) => {
       clockOutTime: logoutStr,
       clockOutTimestamp: logoutTs,
       nowMs: logoutTs,
-      shiftStartTime: cfg?.shiftStartTime || '10:00 AM',
-      shiftEndTime: cfg?.shiftEndTime || '07:00 PM',
-      minOvertimeMinutes: Number(cfg?.minOvertimeMinutes ?? 0)
+      shiftStartTime: datePolicy.shiftStartTime || '10:00 AM',
+      shiftEndTime: datePolicy.shiftEndTime || '07:00 PM',
+      minOvertimeMinutes: Number(datePolicy.minOvertimeMinutes ?? 0)
     });
     setOvertimeSeconds(finalOvertimeSecs);
     writeTimerStorage(currentUser, 'overtime_seconds', finalOvertimeSecs);
-    const halfDayHrs = cfg?.halfDayThresholdHours !== undefined ? Number(cfg.halfDayThresholdHours) : 4.5;
+    const halfDayHrs = datePolicy.halfDayThresholdHours !== undefined ? Number(datePolicy.halfDayThresholdHours) : 4.5;
     const finalWorkHrs = +(finalSecs / 3600).toFixed(2);
-    const shiftStartSecs = parseTimeToSeconds(cfg?.shiftStartTime || '10:00 AM');
-    const graceMins = cfg?.gracePeriodMinutes !== undefined ? Number(cfg.gracePeriodMinutes) : 15;
+    const shiftStartSecs = parseTimeToSeconds(datePolicy.shiftStartTime || '10:00 AM');
+    const graceMins = datePolicy.gracePeriodMinutes !== undefined ? Number(datePolicy.gracePeriodMinutes) : 15;
     const graceLimitSecs = shiftStartSecs + (graceMins * 60);
     const clockInSecs = parseTimeToSeconds(loginTime);
     const isLateCheckIn = clockInSecs > graceLimitSecs;
