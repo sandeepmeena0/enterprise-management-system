@@ -5,14 +5,14 @@
 
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../../../shared/middleware/authMiddleware');
+const { authenticateUser } = require('../../../shared/middleware/authMiddleware');
 const {
   getResignations,
   submitResignation,
   reviewResignation
 } = require('../controllers/resignationController');
 
-router.use(protect);
+router.use(authenticateUser);
 router.get('/', getResignations);
 router.post('/', submitResignation);
 router.put('/:id/review', reviewResignation);
