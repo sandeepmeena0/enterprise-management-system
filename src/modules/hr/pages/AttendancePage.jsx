@@ -446,116 +446,60 @@ export const AttendancePage = () => {
         </div>
       </div>
 
-      {/* ── TODAY'S REAL-TIME WORKFORCE STATUS STRIP ── */}
-      <div className="bg-slate-50 dark:bg-slate-800/80 rounded-[10px] border border-slate-200 dark:border-slate-700/80 p-3 px-4 flex items-center justify-between flex-wrap gap-2.5 shadow-2xs">
-        <div className="flex items-center gap-2 flex-wrap text-xs">
-          <span className="font-bold text-slate-700 dark:text-slate-300">
-            📅 Today's Live Status ({todayStr}):
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-bold bg-white dark:bg-slate-900 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
-            <Users size={13} className="text-sky-600" />
-            <span>Team: {todayLiveStats.total}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-bold bg-green-50 dark:bg-green-950/60 px-2.5 py-1 rounded-md border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300">
-            <UserCheck size={13} className="text-green-600" />
-            <span>Present Today: {todayLiveStats.present}</span>
-            {todayLiveStats.late > 0 && <span className="text-[10.5px] font-medium text-amber-600">({todayLiveStats.late} late)</span>}
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-bold bg-red-50 dark:bg-red-950/60 px-2.5 py-1 rounded-md border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300">
-            <UserX size={13} className="text-red-600" />
-            <span>Absent Today: {todayLiveStats.absent}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-bold bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-md border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
-            <Palmtree size={13} className="text-amber-600" />
-            <span>On Leave: {todayLiveStats.onLeave}</span>
-          </span>
-        </div>
-        {todayLiveStats.workingLive > 0 && (
-          <span className="inline-flex items-center gap-1.5 font-bold text-xs bg-emerald-100 dark:bg-emerald-950/80 px-2.5 py-1 rounded-md text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{todayLiveStats.workingLive} Working Live Now</span>
-          </span>
-        )}
-      </div>
-
-      {/* Top Attendance Summary KPI Cards */}
-      <div className="kpi-grid-6">
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">Present Days</span>
-            <div className="kpi-icon-wrap bg-green-100 dark:bg-green-950/60 text-green-600 dark:text-green-400">
-              <UserCheck size={18} />
-            </div>
+      {/* Compact Live Status & Monthly KPI Summary Strip */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex flex-col gap-1.5 text-xs">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">
+              Today ({todayStr}):
+            </span>
+            <span>Team <strong className="text-slate-900 dark:text-slate-100">{todayLiveStats.total}</strong></span>
+            <span className="text-slate-200 dark:text-slate-700">|</span>
+            <span className="text-emerald-600 dark:text-emerald-400">
+              Present <strong>{todayLiveStats.present}</strong>
+              {todayLiveStats.late > 0 && <span className="text-[11px] text-amber-600 ml-1">({todayLiveStats.late} late)</span>}
+            </span>
+            <span className="text-red-600 dark:text-red-400">
+              Absent <strong>{todayLiveStats.absent}</strong>
+            </span>
+            <span className="text-amber-600 dark:text-amber-400">
+              On Leave <strong>{todayLiveStats.onLeave}</strong>
+            </span>
           </div>
-          <div className="kpi-value text-green-600 dark:text-green-400">{totalPresentCount}</div>
-          <div className="kpi-subtext text-green-600 dark:text-green-400">
-            <span>✔️ {onTimeCount} On Time • {lateCount} Late</span>
-          </div>
+          {todayLiveStats.workingLive > 0 && (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[11px] bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>{todayLiveStats.workingLive} Live</span>
+            </span>
+          )}
         </div>
 
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">Half Days</span>
-            <div className="kpi-icon-wrap bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400">
-              <Award size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-purple-600 dark:text-purple-400">{halfDayCount}</div>
-          <div className="kpi-subtext text-purple-600 dark:text-purple-400">
-            <span>🌟 &lt;{companySettings.halfDayThresholdHours ?? 4.5}h shifts</span>
-          </div>
-        </div>
-
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">Late Arrivals</span>
-            <div className="kpi-icon-wrap bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-              <AlertTriangle size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-amber-600 dark:text-amber-400">{lateCount}</div>
-          <div className="kpi-subtext text-amber-600 dark:text-amber-400">
-            <span>⚠️ Past {companySettings.shiftStartTime || '10:00 AM'} (+{companySettings.gracePeriodMinutes ?? 15}m)</span>
-          </div>
-        </div>
-
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">Absences</span>
-            <div className="kpi-icon-wrap bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
-              <UserX size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-red-600 dark:text-red-400">{realAbsentCount}</div>
-          <div className="kpi-subtext text-red-600 dark:text-red-400">
-            <span>❌ Unplanned / No punch</span>
-          </div>
-        </div>
-
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">On Leave</span>
-            <div className="kpi-icon-wrap bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400">
-              <Palmtree size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-sky-600 dark:text-sky-400">{onLeaveCount}</div>
-          <div className="kpi-subtext text-sky-600 dark:text-sky-400">
-            <span>✈️ Approved leaves</span>
-          </div>
-        </div>
-
-        <div className="kpi-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="kpi-header">
-            <span className="kpi-title text-slate-600 dark:text-slate-300">Days Off & Holidays</span>
-            <div className="kpi-icon-wrap bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              <CalendarCheck size={18} />
-            </div>
-          </div>
-          <div className="kpi-value text-slate-800 dark:text-slate-100">{dayOffCount + holidayCount}</div>
-          <div className="kpi-subtext text-slate-500 dark:text-slate-400">
-            <span>📅 Weekends & Holidays</span>
-          </div>
+        <div className="flex items-center gap-4 flex-wrap pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[11.5px]">
+          <span title={`${onTimeCount} On Time • ${lateCount} Late`}>
+            <span className="text-slate-500 dark:text-slate-400">Present:</span>{' '}
+            <strong className="text-emerald-600 dark:text-emerald-400">{totalPresentCount}</strong>{' '}
+            <span className="text-slate-400">({onTimeCount} on time, {lateCount} late)</span>
+          </span>
+          <span title={`<${companySettings.halfDayThresholdHours ?? 4.5}h shifts`}>
+            <span className="text-slate-500 dark:text-slate-400">Half Days:</span>{' '}
+            <strong className="text-purple-600 dark:text-purple-400">{halfDayCount}</strong>
+          </span>
+          <span title={`Past ${companySettings.shiftStartTime || '10:00 AM'} (+${companySettings.gracePeriodMinutes ?? 15}m)`}>
+            <span className="text-slate-500 dark:text-slate-400">Late:</span>{' '}
+            <strong className="text-amber-600 dark:text-amber-400">{lateCount}</strong>
+          </span>
+          <span>
+            <span className="text-slate-500 dark:text-slate-400">Absent:</span>{' '}
+            <strong className="text-red-600 dark:text-red-400">{realAbsentCount}</strong>
+          </span>
+          <span>
+            <span className="text-slate-500 dark:text-slate-400">On Leave:</span>{' '}
+            <strong className="text-sky-600 dark:text-sky-400">{onLeaveCount}</strong>
+          </span>
+          <span>
+            <span className="text-slate-500 dark:text-slate-400">Off & Holidays:</span>{' '}
+            <strong className="text-slate-700 dark:text-slate-200">{dayOffCount + holidayCount}</strong>
+          </span>
         </div>
       </div>
 

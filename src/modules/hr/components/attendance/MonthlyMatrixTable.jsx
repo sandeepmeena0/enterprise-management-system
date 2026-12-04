@@ -150,14 +150,14 @@ export const MonthlyMatrixTable = ({
             {displayEmployees.map((emp) => {
               // Exact monthly filtering and mathematical calculation for this employee
               const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+              const eId = String(emp._id || emp.id || '').toLowerCase();
+              const eCode = String(emp.employeeCode || '').trim().toLowerCase();
+              const eName = (emp.name || '').trim().toLowerCase();
               const empRecords = attendance.filter(a => {
                 if (!a.date || !a.date.startsWith(monthPrefix)) return false;
                 const aEmpId = String(a.employeeId || (typeof a.employee === 'object' ? a.employee?._id : a.employee) || '').toLowerCase();
                 const aCode = String(a.employeeCode || '').trim().toLowerCase();
                 const aName = (a.employeeName || (typeof a.employee === 'object' ? a.employee?.name : '') || '').trim().toLowerCase();
-                const eId = String(emp._id || emp.id || '').toLowerCase();
-                const eCode = String(emp.employeeCode || '').trim().toLowerCase();
-                const eName = (emp.name || '').trim().toLowerCase();
 
                 return (eId && (aEmpId === eId || aCode === eId)) ||
                        (eCode && (aCode === eCode || aEmpId === eCode)) ||
