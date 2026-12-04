@@ -27,8 +27,17 @@ export const isTimerSoundEnabled = () => {
   }
 };
 
+const lastPlayedAt = {};
+const CHIME_COOLDOWN_MS = 1500;
+
 export const playTimerChime = (kind = 'start') => {
   if (!isTimerSoundEnabled()) return;
+  const nowMs = Date.now();
+  if (lastPlayedAt[kind] && nowMs - lastPlayedAt[kind] < CHIME_COOLDOWN_MS) {
+    return;
+  }
+  lastPlayedAt[kind] = nowMs;
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
