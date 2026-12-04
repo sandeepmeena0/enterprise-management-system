@@ -164,29 +164,19 @@ export const ExpensesPage = () => {
     <div className="flex flex-col gap-3">
 
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px] box-border shrink-0">
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-            <DollarSign size={17} />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="m-0 text-base font-extrabold text-slate-900 dark:text-slate-100 leading-tight">Finance & Expense Management</h1>
-              <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 font-bold">
-                {filteredExpenses.length} Records
-              </span>
-            </div>
-            <p className="mt-0.5 m-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Track vouchers, claims, bills, vendor payouts & reimbursement statuses
-            </p>
-          </div>
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Expenses</h1>
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
+            {filteredExpenses.length}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 flex-wrap">
           {canApprove && (
             <button
               onClick={() => setIsImportOpen(true)}
-              className="inline-flex items-center gap-[5px] px-3 h-[30px] rounded-md bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
             >
               <Upload size={13} />
               Import
@@ -195,15 +185,15 @@ export const ExpensesPage = () => {
           {canExport && (
             <button
               onClick={handleExport}
-              className="inline-flex items-center gap-[5px] px-3 h-[30px] rounded-md bg-white dark:bg-slate-800 hover:bg-blue-50/50 dark:hover:bg-slate-700/60 text-blue-600 dark:text-blue-400 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
             >
               <Download size={13} />
-              Export CSV
+              Export
             </button>
           )}
           <button
             onClick={() => setIsAddOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-blue-600 hover:bg-blue-700 text-white border-0 text-xs font-bold cursor-pointer shadow-xs transition-colors flex-1 sm:flex-initial justify-center"
+            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-md bg-sky-600 hover:bg-sky-700 text-white border-0 text-xs font-bold cursor-pointer transition-colors"
           >
             <Plus size={14} />
             Add Expense

@@ -397,22 +397,12 @@ export const LeadsPage = () => {
     <div className="flex flex-col gap-3 pb-8">
       
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px] shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-            <Building size={17} />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="m-0 text-[15px] font-extrabold text-slate-900 dark:text-slate-100">Lead Contacts & Deals</h1>
-              <span className="text-[10.5px] py-px px-1.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-bold">
-                {filteredLeads.length} Leads
-              </span>
-            </div>
-            <p className="m-0 mt-px text-[11.5px] text-slate-500 dark:text-slate-400">
-              Manage prospective sales leads, pipeline stages, deals value & owners
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2">
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Lead Contacts & Deals</h1>
+          <span className="text-[11px] py-0.5 px-2 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-semibold">
+            {filteredLeads.length} Leads
+          </span>
         </div>
 
         {/* View Switcher: Table vs Kanban */}
@@ -442,67 +432,51 @@ export const LeadsPage = () => {
         </div>
       </div>
 
-      {/* ── 📞 FOLLOW-UP OUTREACH ALERT BANNER ── */}
+      {/* Follow-up Alert Strip */}
       {followUpStats.totalAlerts > 0 && !isAlertBannerDismissed && (
-        <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-sky-950/30 border border-emerald-300 dark:border-emerald-800/80 rounded-[10px] p-3 px-4 flex items-center justify-between flex-wrap gap-3 shadow-xs">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-              <PhoneCall size={18} className="animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[13.5px] font-extrabold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5">
-                  CRM Follow-Up Alert: {followUpStats.totalAlerts} Client Lead{followUpStats.totalAlerts > 1 ? 's' : ''} Need Attention
-                </span>
-                {followUpStats.dueToday.length > 0 && (
-                  <span className="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                    🔔 {followUpStats.dueToday.length} Due Today
-                  </span>
-                )}
-                {followUpStats.overdue.length > 0 && (
-                  <span className="text-[10px] font-extrabold bg-red-100 dark:bg-red-900/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800 px-2 py-0.5 rounded-full animate-pulse">
-                    ⚠️ {followUpStats.overdue.length} Overdue
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-emerald-900 dark:text-emerald-200/90 mt-0.5">
-                Top Leads: <strong>{([...followUpStats.dueToday, ...followUpStats.overdue].slice(0, 3).map(l => l.companyName || l.client || l.name).join(', '))}</strong>
-                {followUpStats.totalAlerts > 3 && ` +${followUpStats.totalAlerts - 3} more`}
-              </div>
-            </div>
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            <PhoneCall size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-bold text-emerald-900 dark:text-emerald-200">
+              {followUpStats.totalAlerts} Follow-up{followUpStats.totalAlerts > 1 ? 's' : ''} Need Attention
+            </span>
+            <span className="text-slate-600 dark:text-slate-300 truncate max-w-[340px]">
+              ({([...followUpStats.dueToday, ...followUpStats.overdue].slice(0, 3).map(l => l.companyName || l.client || l.name).join(', '))}
+              {followUpStats.totalAlerts > 3 ? ` +${followUpStats.totalAlerts - 3} more` : ''})
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {followUpStats.dueToday.length > 0 && (
               <button
                 onClick={() => setFollowUpFilter('due_today')}
-                className={`py-1.5 px-3 rounded-md text-xs font-bold cursor-pointer transition-all ${
+                className={`py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer transition-colors ${
                   followUpFilter === 'due_today'
-                    ? 'bg-emerald-700 text-white shadow-xs'
+                    ? 'bg-emerald-600 text-white'
                     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 hover:bg-emerald-200'
                 }`}
               >
-                🔔 View Today ({followUpStats.dueToday.length})
+                Today ({followUpStats.dueToday.length})
               </button>
             )}
             {followUpStats.overdue.length > 0 && (
               <button
                 onClick={() => setFollowUpFilter('overdue')}
-                className={`py-1.5 px-3 rounded-md text-xs font-bold cursor-pointer transition-all ${
+                className={`py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer transition-colors ${
                   followUpFilter === 'overdue'
-                    ? 'bg-red-700 text-white shadow-xs'
+                    ? 'bg-red-600 text-white'
                     : 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200 hover:bg-red-200'
                 }`}
               >
-                ⚠️ View Overdue ({followUpStats.overdue.length})
+                Overdue ({followUpStats.overdue.length})
               </button>
             )}
             <button
               onClick={() => setIsAlertBannerDismissed(true)}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               title="Dismiss banner"
             >
-              <X size={16} />
+              <X size={14} />
             </button>
           </div>
         </div>

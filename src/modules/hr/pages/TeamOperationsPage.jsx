@@ -1561,25 +1561,15 @@ export const TeamOperationsPage = () => {
   return (
     <div className="flex flex-col gap-[18px] pb-[30px]">
       {/* ── HEADER BANNER ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between flex-wrap gap-2.5 shadow-sm min-h-[68px] box-border shrink-0">
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/50 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
-            <Zap size={17} className="fill-orange-600 text-orange-600" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-                Live Operations & Shift Controls
-              </h1>
-              <span className="text-[10.5px] font-bold bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800/60 px-1.5 py-0.5 rounded-[10px] inline-flex items-center gap-1">
-                <span className="w-[5px] h-[5px] rounded-full bg-emerald-500" />
-                Real-Time Sync
-              </span>
-            </div>
-            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 m-0 mt-0.5">
-              Administrative operational hub for real-time shift oversight, emergency overrides, and task controls.
-            </p>
-          </div>
+          <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+            Live Operations & Shift Controls
+          </h1>
+          <span className="text-[11px] font-semibold bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span className="w-[5px] h-[5px] rounded-full bg-emerald-500" />
+            Real-Time Sync
+          </span>
         </div>
 
         <button
@@ -1588,7 +1578,7 @@ export const TeamOperationsPage = () => {
             setSyncTick(t => t + 1);
             addToast('Refreshed live shift data', 'info');
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all"
+          className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all"
         >
           <RefreshCw size={13} />
           <span>Sync Now</span>

@@ -121,38 +121,24 @@ export const SettingsPage = () => {
     <div className="flex flex-col gap-[18px]">
 
       {/* ── Standard Compact Header ── */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 sm:px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-xs min-h-[64px] box-border shrink-0">
-        <div className="flex items-center gap-2.5 flex-1 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-white shadow-xs shrink-0">
-            <SettingsIcon size={16} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight tracking-tight truncate">
-                {activeSection === 'profile'
-                  ? 'Profile Settings'
-                  : activeSection === 'security'
-                  ? 'Security Settings'
-                  : activeSection === 'preferences'
-                  ? 'Work & Notification Preferences'
-                  : activeSection === 'permissions'
-                  ? 'Employee Access & Permissions'
-                  : activeSection === 'shifts'
-                  ? 'Work Shift & Timing Policy'
-                  : 'Company Profile & Legal Branding'}
-              </h1>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                Settings
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-[11.5px] text-slate-500 dark:text-slate-400 m-0 mt-0.5 truncate sm:whitespace-normal">
-              {activeSection === 'shifts'
-                ? 'Configure universal working hours, shift timings, late grace periods, and break rules.'
-                : activeSection === 'company'
-                ? 'Manage company legal identity, corporate address, tax IDs, and payslip letterhead.'
-                : 'Manage account profile, security credentials, RBAC permissions & work preferences.'}
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight truncate">
+            {activeSection === 'profile'
+              ? 'Profile Settings'
+              : activeSection === 'security'
+              ? 'Security Settings'
+              : activeSection === 'preferences'
+              ? 'Work & Notification Preferences'
+              : activeSection === 'permissions'
+              ? 'Employee Access & Permissions'
+              : activeSection === 'shifts'
+              ? 'Work Shift & Timing Policy'
+              : 'Company Profile & Legal Branding'}
+          </h1>
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+            Settings
+          </span>
         </div>
 
         {/* Live Work Clock */}

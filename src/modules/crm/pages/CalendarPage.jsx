@@ -704,25 +704,15 @@ export const CalendarPage = () => {
     <div className="flex flex-col gap-3 animate-fade-in">
       
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-md min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-slate-800 text-sky-500 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <CalendarIcon size={17} />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="m-0 text-base font-extrabold text-slate-900 dark:text-slate-100 leading-tight">Company Calendar & Daily Planner</h1>
-              <span className="text-[10.5px] px-1.5 py-[1px] rounded bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-bold">
-                {filteredEvents.length} Items & Milestones
-              </span>
-            </div>
-            <p className="mt-[1px] mb-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              National festivals, gazetted holidays, team milestones & your private daily notes
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2">
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Company Calendar & Daily Planner</h1>
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 font-semibold">
+            {filteredEvents.length} Items & Milestones
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end">
           {/* Quick Add Private Note Button */}
           <button
             onClick={() => handleOpenDateMemory(todayStr)}

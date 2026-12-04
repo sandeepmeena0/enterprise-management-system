@@ -221,22 +221,12 @@ export const TicketsPage = () => {
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
       
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <LifeBuoy size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-              Helpdesk & Support Tickets
-            </h1>
-            <p className="mt-0.5 mb-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Track employee issues, IT requests, and resolution workflows.
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+          Helpdesk & Support Tickets
+        </h1>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end">
           <button
             onClick={() => setIsRaiseModalOpen(true)}
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-[5px] px-3 h-[32px] rounded-md bg-sky-600 hover:bg-sky-700 text-white border-0 text-xs font-bold cursor-pointer shadow-[0_1px_3px_rgba(2,132,199,0.2)] transition-colors"

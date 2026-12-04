@@ -269,47 +269,41 @@ export const TasksPage = () => {
   return (
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-              Tasks & Work Delegation
-            </h1>
-            <p className="mt-0.5 mb-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Manage team assignments, live task tracking, and work execution.
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+            Tasks
+          </h1>
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            {displayTasks.length}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
-          {/* Assignment & Project History Modal Button */}
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => setIsHistoryModalOpen(true)}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.25 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors"
             title="View complete project assignment & activity history audit log"
           >
             <History size={13} className="text-blue-600" />
-            <span>Assignment History</span>
+            <span>History</span>
           </button>
 
           {canExport && (
             <button
               onClick={handleExportCSV}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.25 px-3 h-[32px] rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors"
               title="Export tasks to CSV"
             >
               <Download size={13} />
-              <span>Export CSV</span>
+              <span>Export</span>
             </button>
           )}
 
           {canCreate && (
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.25 px-3 h-[32px] rounded-md bg-sky-600 text-white border-0 text-xs font-bold cursor-pointer shadow-[0_1px_2px_rgba(2,132,199,0.2)] hover:bg-sky-700 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 h-[32px] rounded-md bg-sky-600 text-white border-0 text-xs font-bold cursor-pointer hover:bg-sky-700 transition-colors"
               title="Create a new task"
             >
               <Plus size={13} />

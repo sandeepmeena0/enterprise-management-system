@@ -159,29 +159,19 @@ export const AppreciationPage = () => {
   return (
     <div className="animate-fade-in flex flex-col gap-3">
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <Trophy size={17} />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="m-0 text-[15px] font-extrabold text-slate-900 dark:text-slate-100">Employee Appreciation & Awards</h1>
-              <span className="text-[10.5px] py-px px-1.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">
-                {totalAppreciationsCount} Total Awards
-              </span>
-            </div>
-            <p className="m-0 mt-px text-[11.5px] text-slate-500 dark:text-slate-400">
-              Recognize top performers, peer milestones, rewards & spot awards
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2">
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Employee Appreciation & Awards</h1>
+          <span className="text-[11px] py-0.5 px-2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold">
+            {totalAppreciationsCount} Total Awards
+          </span>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           {canExport && (
             <button
               onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors flex-1 sm:flex-initial justify-center"
             >
               <Download size={13} />
               Export CSV
@@ -190,7 +180,7 @@ export const AppreciationPage = () => {
           {canGive && (
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-blue-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-blue-700 transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-blue-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-blue-700 transition-colors flex-1 sm:flex-initial justify-center"
             >
               <Plus size={14} />
               Give Award

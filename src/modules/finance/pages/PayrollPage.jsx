@@ -301,31 +301,21 @@ export const PayrollPage = () => {
     return (
       <div className="flex flex-col gap-3.5 min-h-full pb-8 animate-fade-in">
         {/* Header Bar */}
-        <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3.5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs">
-              <DollarSign size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-                  My Salary & Compensation Hub
-                </h1>
-                <span className="text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
-                  Direct In-Hand Salary
-                </span>
-              </div>
-              <p className="mt-0.5 m-0 text-xs text-slate-500 dark:text-slate-400">
-                View monthly agreed in-hand salary, live attendance tracking & official downloadable payslip
-              </p>
-            </div>
+        <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+              My Salary & Payslips
+            </h1>
+            <span className="text-[10.5px] font-bold bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
+              In-Hand
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2 flex-wrap">
             <select
               value={selectedMonth}
               onChange={e => setSelectedMonth(e.target.value)}
-              className="px-3 h-[32px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer outline-none focus:border-blue-500 transition-colors flex-1 sm:flex-initial"
+              className="px-3 h-[32px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer outline-none"
             >
               {payrollMonthOptions.map(m => (
                 <option key={m} value={m}>{m}</option>
@@ -334,10 +324,10 @@ export const PayrollPage = () => {
 
             <button
               onClick={() => handleOpenPayslip(myEmp)}
-              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-md bg-blue-600 hover:bg-blue-700 text-white border-0 text-xs font-bold cursor-pointer shadow-xs transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-md bg-sky-600 hover:bg-sky-700 text-white border-0 text-xs font-bold cursor-pointer transition-colors"
             >
               <FileText size={14} />
-              <span>Generate Official Payslip</span>
+              <span>Generate Payslip</span>
             </button>
           </div>
         </div>
@@ -616,40 +606,23 @@ export const PayrollPage = () => {
     <div className="flex flex-col gap-3.5 min-h-full pb-6 animate-fade-in">
       
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <DollarSign size={17} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-                Payroll & Compensation Hub
-              </h1>
-              {allEmployeesDisbursed || isCurrentMonthDisbursed ? (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    ✓ All Disbursed ({totalDisbursedCount})
-                  </span>
-                  {payrollDisbursedHistory[selectedMonth]?.disbursedBy && (
-                    <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                      by {payrollDisbursedHistory[selectedMonth].disbursedBy}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                  ⏳ Cycle Open ({totalPendingCount} Pending • {totalDisbursedCount} Paid)
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 m-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Enterprise payroll matrix: statutory recalculation, salary revisions, and automated bank disbursal.
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+            Salary & Payslips
+          </h1>
+          {allEmployeesDisbursed || isCurrentMonthDisbursed ? (
+            <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+              ✓ All Disbursed ({totalDisbursedCount})
+            </span>
+          ) : (
+            <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+              ⏳ {totalPendingCount} Pending • {totalDisbursedCount} Paid
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 flex-wrap">
           <select
             value={selectedMonth}
             onChange={e => setSelectedMonth(e.target.value)}

@@ -149,36 +149,26 @@ export const TimesheetPage = () => {
   return (
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Clock size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-white m-0 leading-tight">
-              Timesheet & Time Tracking
-            </h1>
-            <p className="mt-0.5 mb-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Live timers, work duration logs, and task time tracking.
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-white m-0 tracking-tight">
+          Timesheets
+        </h1>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
+        <div className="flex items-center gap-2 flex-wrap">
           {canExport && (
             <button
               onClick={handleExportCSV}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-colors"
               title="Export timesheets to CSV"
             >
               <Download size={13} />
-              <span>Export CSV</span>
+              <span>Export</span>
             </button>
           )}
 
           <button
             onClick={() => setIsLogModalOpen(true)}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-lg bg-sky-600 hover:bg-sky-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs shadow-sky-600/30 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-[32px] rounded-md bg-sky-600 hover:bg-sky-700 text-white border-none text-xs font-bold cursor-pointer transition-colors"
             title="Manually log time"
           >
             <Plus size={13} />

@@ -239,26 +239,16 @@ export const LeavesPage = () => {
   return (
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Palmtree size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-              Leave Management & Approvals
-            </h1>
-            <p className="m-0 mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Apply for leaves, track approval workflows, and view leave balances.
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+          Leaves & Offboarding
+        </h1>
 
         <div className="flex items-center gap-2 flex-wrap">
           {pageTab === 'leaves' && (
             <button
               onClick={() => setIsNewLeaveOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-emerald-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-emerald-700 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-md bg-emerald-600 text-white border-none text-xs font-bold cursor-pointer hover:bg-emerald-700 transition-colors"
               title="Apply for a new leave"
             >
               <Plus size={13} />

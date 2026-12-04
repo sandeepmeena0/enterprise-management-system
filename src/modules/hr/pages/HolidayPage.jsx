@@ -162,28 +162,18 @@ export const HolidayPage = () => {
   return (
     <div className="animate-fade-in flex flex-col gap-3">
       {/* Header Bar */}
-        <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-          <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <CalendarCheck size={17} />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h1 className="m-0 text-base font-extrabold text-slate-900 dark:text-white leading-tight">Company Holidays & Offs</h1>
-                  {canManageHolidays ? (
-                <span className="text-[10.5px] py-px px-1.5 rounded bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 font-bold">
-                  Admin & HR Access
-                </span>
-              ) : (
-                <span className="text-[10.5px] py-px px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold">
-                  Employee View
-                </span>
-              )}
-            </div>
-            <p className="m-0 mt-px text-[11.5px] text-slate-500 dark:text-slate-400">
-              Annual gazetted, national festivals & company declared leaves
-            </p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <div className="flex items-center gap-2">
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-white tracking-tight">Company Holidays & Offs</h1>
+          {canManageHolidays ? (
+            <span className="text-[11px] py-0.5 px-2 rounded-full bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 font-semibold">
+              Admin & HR Access
+            </span>
+          ) : (
+            <span className="text-[11px] py-0.5 px-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold">
+              Employee View
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
@@ -191,7 +181,7 @@ export const HolidayPage = () => {
             <button
               onClick={handleSyncAll12Months}
               disabled={isSyncing}
-              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors flex-1 sm:flex-initial justify-center"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors flex-1 sm:flex-initial justify-center"
               title="Synchronize all 12 months (Jan-Dec) of official Indian gazetted holidays and festivals for this year"
             >
               <Sparkles size={13} className={isSyncing ? 'animate-spin' : ''} />
@@ -200,14 +190,14 @@ export const HolidayPage = () => {
           )}
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex-1 sm:flex-initial justify-center"
+            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex-1 sm:flex-initial justify-center"
           >
             <Download size={13} />
             <span>Export Calendar</span>
           </button>
           <button
             onClick={handleOpenAddHoliday}
-            className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-blue-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-blue-700 transition-colors flex-1 sm:flex-initial justify-center"
+            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md bg-blue-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-blue-700 transition-colors flex-1 sm:flex-initial justify-center"
           >
             {canManageHolidays ? <Plus size={14} /> : <Lock size={13} />}
             <span>Declare Holiday</span>

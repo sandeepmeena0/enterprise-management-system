@@ -405,48 +405,38 @@ export const AttendancePage = () => {
   return (
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
       {/* Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <CalendarCheck size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-slate-100 m-0 leading-tight">
-              Attendance & Shift Tracking
-            </h1>
-            <p className="m-0 mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Live employee presence, monthly attendance matrix, and audit trails.
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+        <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+          Attendance
+        </h1>
 
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
+        <div className="flex items-center gap-2 flex-wrap">
           {canViewAllAttendance && (
             <button
               onClick={() => navigate('/team-operations?tab=audit')}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 text-xs font-bold cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors shadow-2xs"
+              className="inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               title="Inspect complete employee daily punch, break, and task history"
             >
               <History size={13} className="text-sky-600 dark:text-sky-400" />
-              <span>Shift & Activity Audit Hub</span>
+              <span>Activity Audit</span>
             </button>
           )}
 
           {canExport && (
             <button
               onClick={handleExportCSV}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               title="Export attendance records to CSV"
             >
               <Download size={13} />
-              <span>Export CSV</span>
+              <span>Export</span>
             </button>
           )}
 
           {hasEditAttendance && (
             <button
               onClick={() => setIsMarkModalOpen(true)}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 h-[32px] rounded-md bg-sky-600 text-white border-none text-xs font-bold cursor-pointer shadow-sm hover:bg-sky-700 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 h-[32px] rounded-md bg-sky-600 text-white border-none text-xs font-bold cursor-pointer hover:bg-sky-700 transition-colors"
               title="Manually log or update employee attendance"
             >
               <Plus size={13} />

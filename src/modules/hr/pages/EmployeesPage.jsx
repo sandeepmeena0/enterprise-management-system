@@ -190,71 +190,39 @@ export const EmployeesPage = () => {
         return (
         <div className="flex flex-col gap-3.5 pb-6">
 
-          {/* ── Page Header & Quick RBAC Bar ── */}
-            <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 p-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] min-h-[68px] box-border shrink-0">
-              <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                    <Users size={17} />
-                  </div>
-                  <div>
-                      <h1 className="text-base font-extrabold text-slate-900 dark:text-white m-0 leading-tight">
-                        Employees & Role Management
-                      </h1>
-                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400 m-0 mt-0.5">
-                          Total <strong className="text-blue-600 dark:text-blue-400">{employees?.length || 0}</strong> active employees • Manage roles, promotions & profiles.
-                        </p>
-                      </div>
-                  </div>
+          {/* ── Page Header Bar ── */}
+            <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-white m-0 tracking-tight">
+                  Employees & Roles
+                </h1>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  {activeCount} Active
+                </span>
+              </div>
 
-                  {/* Header Action Buttons */}
-                  <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end mt-1 sm:mt-0">
-                    <button
-                      onClick={() => navigate('/settings')}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 py-1.5 px-[11px] rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer h-[32px] hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                      title="Configure RBAC Roles & Custom Designations"
-                    >
-                      <ShieldCheck size={14} color="#2563eb" />
-                      <span>Roles & RBAC Matrix</span>
-                    </button>
+              {/* Header Action Buttons */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={() => navigate('/settings')}
+                  className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer h-[32px] hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                  title="Configure RBAC Roles & Custom Designations"
+                >
+                  <ShieldCheck size={14} color="#2563eb" />
+                  <span>Roles & RBAC</span>
+                </button>
 
-                    {canManage && (
-                      <button
-                        onClick={() => setIsAddOpen(true)}
-                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md bg-blue-600 text-white border-none text-xs font-bold cursor-pointer h-[32px] shadow-sm hover:bg-blue-700 transition-colors"
-                      >
-                        <Plus size={14} />
-                        <span>Add New Employee</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* ── Security Rule Explanation Card (Compact) ── */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-2.5">
-                    <div className="py-2 px-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 flex items-center gap-2">
-                      <span className="text-[15px]">👑</span>
-                      <div>
-                          <div className="text-[11.5px] font-extrabold text-blue-900 dark:text-blue-200">
-                            Super Admin Authority
-                          </div>
-                            <div className="text-[11px] text-blue-600 dark:text-blue-400 leading-tight">
-                              Can assign any role, create <strong>New Admins</strong>, HRs, Team Leads, or Custom Roles.
-                            </div>
-                          </div>
-                        </div>
-
-                          <div className="py-2 px-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center gap-2">
-                            <span className="text-[15px]">💼</span>
-                            <div>
-                                <div className="text-[11.5px] font-extrabold text-amber-800 dark:text-amber-300">
-                                  HR Manager Role Assignment
-                                </div>
-                                  <div className="text-[11px] text-amber-700 dark:text-amber-400 leading-tight">
-                                    Can promote Team Leads, Seniors, Juniors & Custom Roles (cannot create Admins).
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
+                {canManage && (
+                  <button
+                    onClick={() => setIsAddOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 py-1.5 px-3.5 rounded-md bg-sky-600 text-white border-none text-xs font-bold cursor-pointer h-[32px] hover:bg-sky-700 transition-colors"
+                  >
+                    <Plus size={14} />
+                    <span>Add Employee</span>
+                  </button>
+                )}
+              </div>
+            </div>
 
             {/* ── Workforce Status Filter: Active vs Archived Ex-Employees ── */}
             <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
