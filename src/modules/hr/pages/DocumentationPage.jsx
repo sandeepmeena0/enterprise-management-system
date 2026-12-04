@@ -14,7 +14,9 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-  RotateCw
+  RotateCw,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
@@ -48,6 +50,7 @@ export const DocumentationPage = () => {
   const [loadingPreviewId, setLoadingPreviewId] = useState(null);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewRotation, setPreviewRotation] = useState(0);
+  const [expandedEmpKeys, setExpandedEmpKeys] = useState({});
 
   const [documents, setDocuments] = useState(() => getCollection(KEYS.DOCUMENTS) || []);
 
@@ -534,134 +537,218 @@ export const DocumentationPage = () => {
           </select>
         </div>
 
-        {/* Documents Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider">
-                <th className="p-2 px-3 whitespace-nowrap">Document Name</th>
-                <th className="p-2 px-3 whitespace-nowrap">Employee</th>
-                <th className="p-2 px-3 whitespace-nowrap">Type</th>
-                <th className="p-2 px-3 whitespace-nowrap">Size</th>
-                <th className="p-2 px-3 whitespace-nowrap">Upload Date</th>
-                <th className="p-2 px-3 whitespace-nowrap">Status</th>
-                <th className="p-2 px-3 text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loadingDocs ? (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-slate-400">
-                    Loading documents from cloud storage...
-                  </td>
-                </tr>
-              ) : filteredDocs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-slate-400">
-                    No documents uploaded yet. Click &quot;Upload Document&quot; to store Aadhaar, PAN, Offer Letters or Policies in MongoDB Cloud.
-                  </td>
-                </tr>
-              ) : filteredDocs.map(doc => {
-                const rowId = doc._id || doc.id;
-                const canDeleteDoc = canManage || (currentUser?.employeeCode && String(doc.employeeCode || '').toUpperCase() === String(currentUser.employeeCode).toUpperCase());
-                return (
-                  <tr
-                    key={rowId}
-                    className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+        {/* Employee-Grouped Documents List */}
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {loadingDocs ? (
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              Loading documents from cloud storage...
+            </div>
+          ) : filteredDocs.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              No documents uploaded yet. Click &quot;Upload Document&quot; to store Aadhaar, PAN, Offer Letters or Policies in MongoDB Cloud.
+            </div>
+          ) : (() => {
+            const groupsMap = new Map();
+            filteredDocs.forEach(doc => {
+              const isCompanyWide = !doc.employeeCode && !doc.employeeId && !doc.employeeName;
+              const groupKey = isCompanyWide
+                ? '__company__'
+                : String(doc.employeeCode || doc.employeeId || doc.employeeName).trim().toUpperCase();
+              if (!groupsMap.has(groupKey)) {
+                groupsMap.set(groupKey, {
+                  key: groupKey,
+                  name: isCompanyWide ? 'Company-Wide Policies & Handbooks' : (doc.employeeName || doc.employeeCode || 'Employee'),
+                  code: doc.employeeCode || '',
+                  department: doc.department || '',
+                  avatar: doc.employeeAvatar || '',
+                  isCompanyWide,
+                  docs: [],
+                  totalBytes: 0,
+                  latestDate: doc.uploadDate || ''
+                });
+              }
+              const grp = groupsMap.get(groupKey);
+              grp.docs.push(doc);
+              grp.totalBytes += Number(doc.fileSizeBytes) || 0;
+              if (!grp.avatar && doc.employeeAvatar) grp.avatar = doc.employeeAvatar;
+              if (doc.uploadDate && (!grp.latestDate || doc.uploadDate > grp.latestDate)) {
+                grp.latestDate = doc.uploadDate;
+              }
+            });
+
+            const groups = Array.from(groupsMap.values());
+            const isFiltering = Boolean(searchTerm.trim() || selectedCategory !== 'all');
+
+            return groups.map(grp => {
+              const isExpanded = isFiltering || !canManage || Boolean(expandedEmpKeys[grp.key]);
+              const verifiedCount = grp.docs.filter(d => !d.status || d.status === 'verified').length;
+              const pendingCount = grp.docs.filter(d => d.status === 'pending').length;
+              const rejectedCount = grp.docs.filter(d => d.status === 'rejected').length;
+
+              return (
+                <div key={grp.key} className="bg-white dark:bg-slate-900">
+                  {/* Clickable Employee Summary Row */}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedEmpKeys(prev => ({ ...prev, [grp.key]: !isExpanded }))}
+                    className="w-full text-left px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors bg-transparent border-0 cursor-pointer"
                   >
-                    <td className="p-1.5 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <div className="w-[26px] h-[26px] rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          <FileText size={14} />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-slate-400 shrink-0">
+                        {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                      </span>
+                      {grp.avatar ? (
+                        <img
+                          src={grp.avatar}
+                          alt={grp.name}
+                          className="w-7 h-7 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center shrink-0">
+                          {grp.isCompanyWide ? 'C' : grp.name.charAt(0).toUpperCase()}
                         </div>
-                        <div>
-                          <div className="font-bold text-slate-900 dark:text-slate-100">{doc.title}</div>
-                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400">{doc.fileName}</div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {grp.name}
+                          {grp.code && <span className="ml-1.5 font-semibold text-slate-500">({grp.code})</span>}
                         </div>
-                      </div>
-                    </td>
-                    <td className="p-1.5 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {doc.employeeAvatar ? (
-                          <img
-                            src={doc.employeeAvatar}
-                            alt={doc.employeeName}
-                            className="w-[22px] h-[22px] rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-[22px] h-[22px] rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold flex items-center justify-center">
-                            {(doc.employeeName || 'C').charAt(0).toUpperCase()}
-                          </div>
-                        )}
-                        <div>
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">{doc.employeeName || 'Company-Wide'}</div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{doc.department || doc.employeeCode}</div>
+                        <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          {grp.department || (grp.isCompanyWide ? 'Organization Documents' : 'Employee')} • {grp.docs.length} {grp.docs.length === 1 ? 'document' : 'documents'} • {formatTotalBytes(grp.totalBytes)}
                         </div>
                       </div>
-                    </td>
-                  <td className="p-1.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">{doc.docType}</td>
-                  <td className="p-1.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{doc.fileSize}</td>
-                  <td className="p-1.5 px-3 whitespace-nowrap">
-                    <div className="text-slate-600 dark:text-slate-300 font-medium">{doc.uploadDate}</div>
-                    {doc.uploadedBy && (
-                      <div className="text-[10px] text-slate-400">by {doc.uploadedBy}</div>
-                    )}
-                  </td>
-                  <td className="p-1.5 px-3 whitespace-nowrap">
-                    {doc.status === 'pending' ? (
-                      <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10.5px] font-bold">
-                        <Clock size={11} />
-                        Pending
-                      </span>
-                    ) : doc.status === 'rejected' ? (
-                      <span
-                        title={doc.rejectionReason || 'Rejected'}
-                        className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold"
-                      >
-                        <XCircle size={11} />
-                        Rejected
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
-                        <CheckCircle size={11} />
-                        Verified
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-1.5 px-3 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        onClick={() => handlePreview(doc)}
-                        disabled={loadingPreviewId === rowId}
-                        className="bg-slate-100 dark:bg-slate-800 border-none text-indigo-600 dark:text-indigo-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
-                        title="Preview Document"
-                      >
-                        <Eye size={13} />
-                      </button>
-                      <button
-                        onClick={() => handleDownload(doc)}
-                        disabled={downloadingId === rowId}
-                        className="bg-slate-100 dark:bg-slate-800 border-none text-blue-600 dark:text-blue-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
-                        title="Download Document"
-                      >
-                        <Download size={13} />
-                      </button>
-                      {canDeleteDoc && (
-                        <button
-                          onClick={() => handleDelete(doc)}
-                          className="bg-red-100 dark:bg-red-950/60 border-none text-red-600 dark:text-red-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors"
-                          title="Delete Document"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {verifiedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
+                          <CheckCircle size={11} />
+                          {verifiedCount} Verified
+                        </span>
+                      )}
+                      {pendingCount > 0 && (
+                        <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10.5px] font-bold">
+                          <Clock size={11} />
+                          {pendingCount} Pending
+                        </span>
+                      )}
+                      {rejectedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold">
+                          <XCircle size={11} />
+                          {rejectedCount} Rejected
+                        </span>
+                      )}
+                      {grp.latestDate && (
+                        <span className="text-[10.5px] text-slate-400 hidden sm:inline">
+                          Updated {grp.latestDate}
+                        </span>
                       )}
                     </div>
-                  </td>
-                </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                  </button>
+
+                  {/* Expanded Employee Documents Table */}
+                  {isExpanded && (
+                    <div className="overflow-x-auto border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold text-[10.5px] uppercase tracking-wider">
+                            <th className="py-1.5 px-3 pl-10 whitespace-nowrap">Document Name</th>
+                            <th className="py-1.5 px-3 whitespace-nowrap">Type</th>
+                            <th className="py-1.5 px-3 whitespace-nowrap">Size</th>
+                            <th className="py-1.5 px-3 whitespace-nowrap">Upload Date</th>
+                            <th className="py-1.5 px-3 whitespace-nowrap">Status</th>
+                            <th className="py-1.5 px-3 text-right whitespace-nowrap">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {grp.docs.map(doc => {
+                            const rowId = doc._id || doc.id;
+                            const canDeleteDoc = canManage || (currentUser?.employeeCode && String(doc.employeeCode || '').toUpperCase() === String(currentUser.employeeCode).toUpperCase());
+                            return (
+                              <tr
+                                key={rowId}
+                                className="border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 hover:bg-white dark:hover:bg-slate-800/40 transition-colors"
+                              >
+                                <td className="py-1.5 px-3 pl-10 whitespace-nowrap">
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-[24px] h-[24px] rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                      <FileText size={13} />
+                                    </div>
+                                    <div>
+                                      <div className="font-bold text-slate-900 dark:text-slate-100">{doc.title}</div>
+                                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400">{doc.fileName}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">{doc.docType}</td>
+                                <td className="py-1.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{doc.fileSize}</td>
+                                <td className="py-1.5 px-3 whitespace-nowrap">
+                                  <div className="text-slate-600 dark:text-slate-300 font-medium">{doc.uploadDate}</div>
+                                  {doc.uploadedBy && (
+                                    <div className="text-[10px] text-slate-400">by {doc.uploadedBy}</div>
+                                  )}
+                                </td>
+                                <td className="py-1.5 px-3 whitespace-nowrap">
+                                  {doc.status === 'pending' ? (
+                                    <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10.5px] font-bold">
+                                      <Clock size={11} />
+                                      Pending
+                                    </span>
+                                  ) : doc.status === 'rejected' ? (
+                                    <span
+                                      title={doc.rejectionReason || 'Rejected'}
+                                      className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold"
+                                    >
+                                      <XCircle size={11} />
+                                      Rejected
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
+                                      <CheckCircle size={11} />
+                                      Verified
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-1.5 px-3 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      onClick={() => handlePreview(doc)}
+                                      disabled={loadingPreviewId === rowId}
+                                      className="bg-slate-100 dark:bg-slate-800 border-none text-indigo-600 dark:text-indigo-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                                      title="Preview Document"
+                                    >
+                                      <Eye size={13} />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDownload(doc)}
+                                      disabled={downloadingId === rowId}
+                                      className="bg-slate-100 dark:bg-slate-800 border-none text-blue-600 dark:text-blue-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                                      title="Download Document"
+                                    >
+                                      <Download size={13} />
+                                    </button>
+                                    {canDeleteDoc && (
+                                      <button
+                                        onClick={() => handleDelete(doc)}
+                                        className="bg-red-100 dark:bg-red-950/60 border-none text-red-600 dark:text-red-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors"
+                                        title="Delete Document"
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
         </div>
       </div>
 
