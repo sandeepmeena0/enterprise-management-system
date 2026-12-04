@@ -71,9 +71,7 @@ import { RejectLeaveModal } from '../../../shared/components/modals/RejectLeaveM
 import { CancelLeaveModal } from '../../../shared/components/modals/CancelLeaveModal';
 import { SubmitResignationModal } from '../components/resignations/SubmitResignationModal';
 import { getCompanySettings } from '../../../shared/services/companySettingsService';
-import { ActiveTaskTimerCard } from '../../work/components/dashboard/ActiveTaskTimerCard';
 import { WeeklyTimeLogsCard } from '../../work/components/dashboard/WeeklyTimeLogsCard';
-import { DashboardTasksSection } from '../components/dashboard/DashboardTasksSection';
 
 const formatTimeDurationSafe = (totalSecs) => {
   const safe = Math.max(0, Number(totalSecs) || 0);
@@ -2871,6 +2869,16 @@ export const DashboardPage = () => {
           <h2 className="text-[19px] font-extrabold text-slate-900 dark:text-white m-0 tracking-tight">
             {isViewingOtherEmployee ? `Viewing: ${effectiveTargetUser?.name || 'Employee'}` : `Welcome ${currentUser?.name || 'User'}`}
           </h2>
+          {displayedIsOnLeave && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
+              🏖️ On Leave Today
+            </span>
+          )}
+          {displayedIsOnBreak && !displayedIsOnLeave && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
+              ☕ On {displayedBreakType || 'Break'}
+            </span>
+          )}
           {/* Live Work Mode Dropdown */}
           <div className="relative inline-flex items-center">
             <button
@@ -2918,13 +2926,15 @@ export const DashboardPage = () => {
               {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-              {displayedIsClockedIn
-                ? `Clock in at - ${displayedLoginTime || '--'} (${displayedWorkDuration})`
-                : (displayedHadClockedOut ? `Shift Ended (${displayedWorkDuration})` : 'Not Clocked In')}
+              {displayedIsOnLeave
+                ? 'On Leave Today'
+                : (displayedIsClockedIn
+                    ? `Clock in at - ${displayedLoginTime || '--'} (${displayedWorkDuration})`
+                    : (displayedHadClockedOut ? `Shift Ended (${displayedWorkDuration})` : 'Not Clocked In'))}
             </div>
           </div>
 
-          {!isViewingOtherEmployee && (
+          {!isViewingOtherEmployee && !displayedIsOnLeave && (
             <div className="flex items-center gap-2">
               {!isClockedIn ? (
                 <button
@@ -3430,74 +3440,168 @@ export const DashboardPage = () => {
             shiftSeconds={currentShiftSecs}
           />
 
-          {/* 3. Active Task Timer Card */}
-          <ActiveTaskTimerCard
-            currentDateFormatted={currentDateFormatted}
-            displayActiveTask={displayActiveTask}
-            isClockedIn={isClockedIn}
-            handleClockIn={handleClockIn}
-            displayedIsOnBreak={displayedIsOnBreak}
-            displayedBreakType={displayedBreakType}
-            isViewingOtherEmployee={isViewingOtherEmployee}
-            resumeFromBreak={resumeFromBreak}
-            todayStr={todayStr}
-            isOnBreak={isOnBreak}
-            formatTimeDurationSafe={formatTimeDurationSafe}
-            effectiveTargetUser={effectiveTargetUser}
-            addToast={addToast}
-            completeAndNextTask={completeAndNextTask}
-            setActiveSelectedTaskId={setActiveSelectedTaskId}
-            pauseTaskTimer={pauseTaskTimer}
-            startTaskTimer={startTaskTimer}
-            completeTask={completeTask}
-            setSnoozeTaskTarget={setSnoozeTaskTarget}
-            setIsSnoozeModalOpen={setIsSnoozeModalOpen}
-            stopTaskTimer={stopTaskTimer}
-            upcomingQueueTasks={upcomingQueueTasks}
-            snoozedTasks={snoozedTasks}
-            resumeSnoozedTask={resumeSnoozedTask}
-            myCompletedTasks={myCompletedTasks}
-            setIsAddTaskOpen={setIsAddTaskOpen}
-            navigate={navigate}
-          />
+          {/* 3. My Tasks Card (Single Clean Table matching Reference UI — Personal Assigned Tasks Only) */}
+          <div id="tasks-delegation-widget" className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-[14px] font-bold text-slate-900 dark:text-white m-0">My Tasks</h3>
+                <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setDashboardTaskTab('pending')}
+                    className={`px-2 py-0.5 rounded border-none cursor-pointer font-semibold ${dashboardTaskTab !== 'completed' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs' : 'bg-transparent text-slate-500 dark:text-slate-400'}`}
+                  >
+                    Open ({myPendingTasks.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDashboardTaskTab('completed')}
+                    className={`px-2 py-0.5 rounded border-none cursor-pointer font-semibold ${dashboardTaskTab === 'completed' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs' : 'bg-transparent text-slate-500 dark:text-slate-400'}`}
+                  >
+                    Completed ({myCompletedTasks.length})
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddTaskOpen(true)}
+                  className="inline-flex items-center gap-1 bg-sky-600 hover:bg-sky-700 text-white border-none py-1 px-2.5 rounded text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  <Plus size={12} /> Add Task
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/tasks')}
+                  className="bg-transparent border-none text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer hover:underline"
+                >
+                  All →
+                </button>
+              </div>
+            </div>
 
-          {/* 4. My Tasks Section */}
-          <DashboardTasksSection
-            dashboardTaskScope={dashboardTaskScope}
-            setDashboardTaskScope={setDashboardTaskScope}
-            dashboardTaskTab={dashboardTaskTab}
-            setDashboardTaskTab={setDashboardTaskTab}
-            currentScopePool={currentScopePool}
-            currentUser={currentUser}
-            effectiveTargetUser={effectiveTargetUser}
-            myTasks={myTasks}
-            delegatedByMeTasks={delegatedByMeTasks}
-            allTeamTasks={allTeamTasks}
-            isUserAdminOrHR={isUserAdminOrHR}
-            perms={perms}
-            poolPendingTasks={poolPendingTasks}
-            poolLeftoverTasks={poolLeftoverTasks}
-            poolFutureTasks={poolFutureTasks}
-            poolInProgressTasksCount={poolInProgressTasksCount}
-            poolCompletedTasks={poolCompletedTasks}
-            todayStr={todayStr}
-            isTaskActuallyCompleted={isTaskActuallyCompleted}
-            isTaskAssignedToUser={isTaskAssignedToUser}
-            isClockedIn={isClockedIn}
-            isOnBreak={isOnBreak}
-            handleClockIn={handleClockIn}
-            startTaskTimer={startTaskTimer}
-            pauseTaskTimer={pauseTaskTimer}
-            completeTask={completeTask}
-            activeSelectedTaskId={activeSelectedTaskId}
-            setActiveSelectedTaskId={setActiveSelectedTaskId}
-            setSelectedTask={setSelectedTask}
-            canDeleteTask={canDeleteTask}
-            deleteTask={deleteTask}
-            addToast={addToast}
-            setIsAddTaskOpen={setIsAddTaskOpen}
-            navigate={navigate}
-          />
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
+                    <th className="py-1.5 px-1 font-semibold">Task#</th>
+                    <th className="py-1.5 px-1 font-semibold">Task</th>
+                    <th className="py-1.5 px-1 font-semibold">Status</th>
+                    <th className="py-1.5 px-1 font-semibold text-right">Due Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const list = dashboardTaskTab === 'completed' ? myCompletedTasks : myPendingTasks;
+                    if (!list || list.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan="4" className="text-center py-6 text-slate-400 dark:text-slate-500">
+                            <ListTodo size={20} className="mx-auto mb-1 opacity-60" />
+                            <div className="text-xs">- No record found. -</div>
+                          </td>
+                        </tr>
+                      );
+                    }
+                    return list.slice(0, 6).map(task => {
+                      const isDone = isTaskActuallyCompleted(task);
+                      const isRunning = Boolean(!isDone && displayActiveTask && String(displayActiveTask._id) === String(task._id) && displayActiveTask.timerRunning);
+                      const isOverdue = !isDone && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
+                      const liveSecs = isRunning ? (displayActiveTask.liveTodaySeconds ?? getTaskTodaySeconds(task, todayStr)) : 0;
+                      const statusLabel = isDone ? 'Completed' : (isRunning ? 'Running' : (task.status === 'in_progress' ? 'In Progress' : (task.status === 'on_hold' ? 'On Hold' : 'Incomplete')));
+                      return (
+                        <tr
+                          key={task._id}
+                          onClick={() => setSelectedTask(task)}
+                          className="border-b border-slate-50 dark:border-slate-800/70 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="py-2 px-1 text-sky-600 dark:text-sky-400 font-bold font-mono text-[11.5px] whitespace-nowrap">
+                            #{task.taskCode || 'TSK'}
+                          </td>
+                          <td className="py-2 px-1 text-slate-900 dark:text-white font-semibold">
+                            <div className="truncate max-w-[260px]">{task.title}</div>
+                          </td>
+                          <td className="py-2 px-1 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded text-[10.5px] font-semibold border ${
+                                isDone
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : isRunning
+                                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                              }`}>
+                                {isRunning && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                                {statusLabel}
+                                {isRunning && liveSecs > 0 && (
+                                  <span className="font-mono ml-0.5">{formatTimeDurationSafe(liveSecs)}</span>
+                                )}
+                              </span>
+                              {!isDone && !isViewingOtherEmployee && (
+                                <>
+                                  {isRunning ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => pauseTaskTimer(task._id)}
+                                      title="Pause timer"
+                                      className="p-1 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-none cursor-pointer hover:bg-amber-200"
+                                    >
+                                      <Pause size={11} />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!isClockedIn) {
+                                          addToast('Please Clock In first to start a task timer', 'error');
+                                          return;
+                                        }
+                                        if (isOnBreak) {
+                                          addToast('Please resume from break first', 'error');
+                                          return;
+                                        }
+                                        startTaskTimer(task._id);
+                                      }}
+                                      title="Start timer"
+                                      className="p-1 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-none cursor-pointer hover:bg-sky-200"
+                                    >
+                                      <Play size={11} />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => completeTask(task._id)}
+                                    title="Mark Completed"
+                                    className="p-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-none cursor-pointer hover:bg-emerald-200"
+                                  >
+                                    <Check size={11} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`py-2 px-1 text-right text-[11px] whitespace-nowrap ${isOverdue ? 'text-red-600 dark:text-red-400 font-bold' : 'text-slate-500 dark:text-slate-400'}`}>
+                            {task.hasNoDueDate ? 'No Due Date' : (task.dueDate || '—')}
+                          </td>
+                        </tr>
+                      );
+                    });
+                  })()}
+                </tbody>
+              </table>
+            </div>
+
+            {(dashboardTaskTab === 'completed' ? myCompletedTasks.length : myPendingTasks.length) > 6 && (
+              <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 text-center">
+                <button
+                  type="button"
+                  onClick={() => navigate('/tasks')}
+                  className="bg-transparent border-none text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                >
+                  Showing 6 of {dashboardTaskTab === 'completed' ? myCompletedTasks.length : myPendingTasks.length} tasks • View All in Tasks →
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* 5. Tickets Card */}
           <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex flex-col gap-3">
