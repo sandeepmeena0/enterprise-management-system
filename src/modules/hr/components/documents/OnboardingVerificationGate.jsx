@@ -246,19 +246,27 @@ export const OnboardingVerificationGate = ({ user }) => {
 
         {/* Body */}
         <div className="p-5 flex flex-col gap-4">
-          {status === 'rejected' && (
+          {(() => {
+            const rejectedDocsList = docs.filter(d => d.status === 'rejected');
+            const hasRejectedDocs = rejectedDocsList.length > 0;
+            const showRejectionBanner = status === 'rejected' || hasRejectedDocs;
+            const showWaitingView = status === 'pending_review' && !hasRejectedDocs;
+            const fallbackRejectedText = rejectedDocsList.map(d => `${d.docType}${d.rejectionReason ? ` (${d.rejectionReason})` : ''}`).join(', ');
+            return (
+              <>
+          {showRejectionBanner && (
             <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 rounded-lg p-3 flex items-start gap-2.5 text-xs text-red-800 dark:text-red-200">
               <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">Document Verification Rejected</div>
                 <div className="mt-0.5">
-                  {rejectionNote || 'One or more documents were rejected. Please re-upload clearly and submit again.'}
+                  {rejectionNote || (fallbackRejectedText ? `Rejected: ${fallbackRejectedText}. Please re-upload clearly and submit again.` : 'One or more documents were rejected. Please re-upload clearly and submit again.')}
                 </div>
               </div>
             </div>
           )}
 
-          {status === 'pending_review' ? (
+          {showWaitingView ? (
             <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg p-5 text-center flex flex-col items-center gap-2.5">
               <Clock size={28} className="text-amber-600" />
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -365,6 +373,9 @@ export const OnboardingVerificationGate = ({ user }) => {
               </div>
             </>
           )}
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>
