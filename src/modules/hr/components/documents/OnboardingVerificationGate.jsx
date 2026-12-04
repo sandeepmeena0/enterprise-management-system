@@ -161,10 +161,20 @@ export const OnboardingVerificationGate = ({ user }) => {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/documents/onboarding-submit`, {
+      let res = await fetch(`${API_BASE}/documents/onboarding-submit`, {
         method: 'POST',
         headers: getAuthHeaders({ 'Content-Type': 'application/json' })
       });
+      if (res.status === 404 && (user?._id || user?.employeeCode)) {
+        res = await fetch(`${API_BASE}/employees/${encodeURIComponent(user._id || user.employeeCode)}`, {
+          method: 'PUT',
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            onboardingStatus: 'pending_review',
+            onboardingRejectionReason: ''
+          })
+        });
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok) {
         throw new Error(json?.message || 'Submission failed');
