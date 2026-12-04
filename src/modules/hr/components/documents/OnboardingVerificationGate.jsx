@@ -194,6 +194,11 @@ export const OnboardingVerificationGate = ({ user }) => {
     return docs.find(d => d.docType === docType) || null;
   };
 
+  const isElevatedRole = ['hr', 'team_leader', 'admin'].includes(String(user?.systemRole || '').toLowerCase()) ||
+    String(user?.role || '').toLowerCase().includes('lead') ||
+    String(user?.role || '').toLowerCase().includes('hr');
+  const approverLabel = isElevatedRole ? 'Admin' : 'TL / HR / Admin';
+
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center p-4">
       <div className="w-full max-w-[640px] bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
@@ -241,10 +246,10 @@ export const OnboardingVerificationGate = ({ user }) => {
             <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg p-5 text-center flex flex-col items-center gap-2.5">
               <Clock size={28} className="text-amber-600" />
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Documents Submitted — Waiting for TL / Admin Approval
+                Documents Submitted — Waiting for {approverLabel} Approval
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 m-0 max-w-md">
-                Once your Team Leader or Admin verifies and approves your documents, you will automatically enter the CRM. This is a one-time process.
+                Once {approverLabel} verifies and approves your documents, you will automatically enter the CRM. This is a one-time process.
               </p>
               <button
                 type="button"
@@ -258,7 +263,7 @@ export const OnboardingVerificationGate = ({ user }) => {
           ) : (
             <>
               <div className="text-xs text-slate-600 dark:text-slate-400">
-                Upload your KYC documents below. After approval from your Team Leader / Admin, your CRM access will be unlocked permanently.
+                Upload your KYC documents below. After approval from {approverLabel}, your CRM access will be unlocked permanently.
               </div>
 
               <div className="flex flex-col gap-2.5">

@@ -12,7 +12,7 @@ import {
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { canAccessModule, canManageDocumentation, isTeamLeader } from '../../../shared/utils/permissionUtils';
+import { canAccessModule, canManageDocumentation, isTeamLeader, isAdmin } from '../../../shared/utils/permissionUtils';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { API_BASE, getAuthHeaders } from '../../../shared/config/apiConfig';
 import { UploadDocumentModal } from '../components/documents/UploadDocumentModal';
@@ -225,11 +225,18 @@ export const DocumentationPage = () => {
         </button>
       </div>
 
-      {/* Pending Onboarding Document Verifications (TL / HR / Admin) */}
+      {/* Pending Onboarding Document Verifications (Admin reviews HR/TL + Members; TL/HR reviews Members) */}
       {canReviewOnboarding && (() => {
-        const onboardingEmps = (employees || []).filter(e =>
-          ['pending_review', 'rejected', 'pending_documents'].includes(e.onboardingStatus)
-        );
+        const reviewerIsAdmin = isAdmin(currentUser);
+        const onboardingEmps = (employees || []).filter(e => {
+          if (!['pending_review', 'rejected', 'pending_documents'].includes(e.onboardingStatus)) return false;
+          if (String(e._id) === String(currentUser?._id)) return false;
+          const sysRole = String(e.systemRole || '').toLowerCase();
+          const roleTitle = String(e.role || '').toLowerCase();
+          const isElevated = sysRole === 'admin' || sysRole === 'hr' || sysRole === 'team_leader' || roleTitle.includes('lead') || roleTitle.includes('hr');
+          if (isElevated && !reviewerIsAdmin) return false;
+          return true;
+        });
         if (onboardingEmps.length === 0) return null;
 
         const handleDocReview = async (docId, action) => {

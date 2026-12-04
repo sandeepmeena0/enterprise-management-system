@@ -5,15 +5,36 @@ const asyncHandler = require('../../../shared/middleware/asyncHandler');
 const { getIstDateString } = require('../../../shared/utils/dateUtils');
 const { emitToAll } = require('../../../shared/socket/socketManager');
 
-const canReviewOnboardingDocs = (u) => Boolean(
+const isReviewerAdmin = (u) => Boolean(
   u && (
     u.isAdmin ||
+    u.isSuperAdmin ||
     u.isDelegatedAdmin ||
     u.systemRole === 'admin' ||
+    u.permissions?.allAccess
+  )
+);
+
+const isElevatedOnboardingTarget = (emp) => {
+  if (!emp) return false;
+  const sysRole = String(emp.systemRole || '').toLowerCase();
+  const roleTitle = String(emp.role || '').toLowerCase();
+  return (
+    sysRole === 'admin' ||
+    sysRole === 'hr' ||
+    sysRole === 'team_leader' ||
+    roleTitle.includes('lead') ||
+    roleTitle.includes('hr') ||
+    roleTitle.includes('manager')
+  );
+};
+
+const canReviewOnboardingDocs = (u) => Boolean(
+  u && (
+    isReviewerAdmin(u) ||
     u.systemRole === 'hr' ||
     u.systemRole === 'team_leader' ||
     String(u.role || '').toLowerCase().includes('lead') ||
-    u.permissions?.allAccess ||
     u.permissions?.manageDocuments ||
     u.permissions?.manageEmployees ||
     u.permissions?.documentation
@@ -79,6 +100,24 @@ exports.downloadDocument = asyncHandler(async (req, res) => {
   const doc = await Document.findById(id).lean();
   if (!doc) {
     return res.status(404).json({ success: false, message: 'Document not found' });
+  }
+
+  // Enforce approval hierarchy: HR / TL onboarding docs can ONLY be reviewed by Admin
+  if (doc.employeeId || doc.employeeCode) {
+    const targetEmp = await Employee.findOne({
+      $or: [
+        ...(doc.employeeId && mongoose.Types.ObjectId.isValid(String(doc.employeeId)) ? [{ _id: doc.employeeId }] : []),
+        ...(doc.employeeCode ? [{ employeeCode: String(doc.employeeCode).toUpperCase() }] : [])
+      ]
+    }).lean();
+    if (targetEmp) {
+      if (String(targetEmp._id) === String(u._id)) {
+        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
+      }
+      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+        return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
+      }
+    }
   }
   if (!isDocAccessibleToUser(doc, req.user)) {
     return res.status(403).json({ success: false, message: 'Access denied to this document' });
@@ -171,6 +210,24 @@ exports.deleteDocument = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'Document not found' });
   }
 
+  // Enforce approval hierarchy: HR / TL onboarding docs can ONLY be reviewed by Admin
+  if (doc.employeeId || doc.employeeCode) {
+    const targetEmp = await Employee.findOne({
+      $or: [
+        ...(doc.employeeId && mongoose.Types.ObjectId.isValid(String(doc.employeeId)) ? [{ _id: doc.employeeId }] : []),
+        ...(doc.employeeCode ? [{ employeeCode: String(doc.employeeCode).toUpperCase() }] : [])
+      ]
+    }).lean();
+    if (targetEmp) {
+      if (String(targetEmp._id) === String(u._id)) {
+        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
+      }
+      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+        return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
+      }
+    }
+  }
+
   const u = req.user;
   const isOwner = Boolean(u && (
     (doc.uploadedById && String(doc.uploadedById) === String(u._id || u.id)) ||
@@ -201,6 +258,24 @@ exports.reviewDocument = asyncHandler(async (req, res) => {
   const doc = await Document.findById(id);
   if (!doc) {
     return res.status(404).json({ success: false, message: 'Document not found' });
+  }
+
+  // Enforce approval hierarchy: HR / TL onboarding docs can ONLY be reviewed by Admin
+  if (doc.employeeId || doc.employeeCode) {
+    const targetEmp = await Employee.findOne({
+      $or: [
+        ...(doc.employeeId && mongoose.Types.ObjectId.isValid(String(doc.employeeId)) ? [{ _id: doc.employeeId }] : []),
+        ...(doc.employeeCode ? [{ employeeCode: String(doc.employeeCode).toUpperCase() }] : [])
+      ]
+    }).lean();
+    if (targetEmp) {
+      if (String(targetEmp._id) === String(u._id)) {
+        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
+      }
+      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+        return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
+      }
+    }
   }
 
   const { action, rejectionReason = '' } = req.body || {};
@@ -285,6 +360,15 @@ exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
   });
   if (!emp) {
     return res.status(404).json({ success: false, message: 'Employee not found' });
+  }
+  if (String(emp._id) === String(u._id)) {
+    return res.status(403).json({ success: false, message: 'You cannot approve or reject your own onboarding.' });
+  }
+  if (isElevatedOnboardingTarget(emp) && !isReviewerAdmin(u)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Only Admin can approve or reject onboarding for HR or Team Leaders.'
+    });
   }
 
   const reviewerLabel = u?.employeeCode ? `${u.name || 'Reviewer'} (${u.employeeCode})` : (u?.name || 'Reviewer');
