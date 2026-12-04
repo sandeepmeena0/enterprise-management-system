@@ -123,9 +123,10 @@ export const LeavesPage = () => {
   }, [leaves, currentUser, isPrivileged]);
 
   // 1. Exact mathematical calculations: Leaves taken, balance, pending, approved, rejected
-  const approvedLeaves = scopedLeaves.filter(l => l.status === 'approved');
-  const pendingLeaves = scopedLeaves.filter(l => l.status === 'pending');
-  const rejectedLeaves = scopedLeaves.filter(l => l.status === 'rejected');
+  const normStatus = (s) => String(s || '').toLowerCase().trim();
+  const approvedLeaves = scopedLeaves.filter(l => normStatus(l.status) === 'approved');
+  const pendingLeaves = scopedLeaves.filter(l => normStatus(l.status) === 'pending');
+  const rejectedLeaves = scopedLeaves.filter(l => normStatus(l.status) === 'rejected');
 
   // Real-time unacknowledged decisions for the current logged-in employee
   const myRecentDecisions = useMemo(() => {
@@ -662,7 +663,8 @@ export const LeavesPage = () => {
                             const canReview = canReviewLeave(leave, currentUser);
                             const canCancel = canCancelLeave(leave, currentUser);
 
-                            if (leave.status === 'pending' && canReview) {
+                            const isPending = normStatus(leave.status) === 'pending';
+                            if (isPending && canReview) {
                               return (
                                 <div className="inline-flex gap-1">
                                   <button
@@ -683,7 +685,7 @@ export const LeavesPage = () => {
                               );
                             }
 
-                            if (leave.status === 'pending' && isApplicant) {
+                            if (isPending && isApplicant) {
                               return (
                                 <div className="inline-flex items-center gap-1.5">
                                   <span className="text-[11px] text-amber-600 bg-amber-100 border border-amber-200 py-0.5 px-[7px] rounded-[5px] font-bold">
