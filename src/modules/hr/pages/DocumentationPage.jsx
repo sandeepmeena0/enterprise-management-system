@@ -7,7 +7,9 @@ import {
   ShieldCheck,
   Download,
   Trash2,
-  CheckCircle
+  CheckCircle,
+  Eye,
+  X
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
@@ -37,6 +39,8 @@ export const DocumentationPage = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [loadingPreviewId, setLoadingPreviewId] = useState(null);
 
   const [documents, setDocuments] = useState(() => getCollection(KEYS.DOCUMENTS) || []);
 
@@ -92,23 +96,67 @@ export const DocumentationPage = () => {
     }
   };
 
+  const fetchDocumentFileData = async (doc) => {
+    const docId = doc._id || doc.id;
+    let fileDataUrl = doc.fileDataUrl || '';
+    let fileName = doc.fileName || `${doc.title || 'document'}`;
+    let mimeType = doc.mimeType || '';
+
+    if (!fileDataUrl && docId && /^[a-fA-F0-9]{24}$/.test(String(docId))) {
+      const res = await fetch(`${API_BASE}/documents/${docId}/download`, {
+        headers: getAuthHeaders()
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message || `Failed to fetch document (${res.status})`);
+      }
+      if (json?.data?.fileDataUrl) fileDataUrl = json.data.fileDataUrl;
+      if (json?.data?.fileName) fileName = json.data.fileName;
+      if (json?.data?.mimeType) mimeType = json.data.mimeType;
+    }
+
+    if (!fileDataUrl && (doc.hasFile || Number(doc.fileSizeBytes || 0) > 0)) {
+      throw new Error('Document file data is missing on the server. Please ask the employee to re-upload.');
+    }
+
+    return { fileDataUrl, fileName, mimeType };
+  };
+
+  const handlePreview = async (doc) => {
+    const docId = doc._id || doc.id;
+    setLoadingPreviewId(docId);
+    try {
+      const { fileDataUrl, fileName, mimeType } = await fetchDocumentFileData(doc);
+      if (!fileDataUrl) {
+        addToast({
+          title: 'No Preview Available',
+          message: 'This older record has no attached photo or PDF file.',
+          type: 'info'
+        });
+        return;
+      }
+      setPreviewDoc({
+        ...doc,
+        fileDataUrl,
+        fileName,
+        mimeType: mimeType || (fileDataUrl.startsWith('data:image/') ? 'image/*' : fileDataUrl.startsWith('data:application/pdf') ? 'application/pdf' : '')
+      });
+    } catch (err) {
+      addToast({
+        title: 'Preview Failed',
+        message: err?.message || 'Could not load document preview.',
+        type: 'error'
+      });
+    } finally {
+      setLoadingPreviewId(null);
+    }
+  };
+
   const handleDownload = async (doc) => {
     const docId = doc._id || doc.id;
     setDownloadingId(docId);
     try {
-      let fileDataUrl = doc.fileDataUrl || '';
-      let fileName = doc.fileName || `${doc.title || 'document'}`;
-
-      if (!fileDataUrl && docId && /^[a-fA-F0-9]{24}$/.test(String(docId))) {
-        const res = await fetch(`${API_BASE}/documents/${docId}/download`, {
-          headers: getAuthHeaders()
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data?.fileDataUrl) fileDataUrl = json.data.fileDataUrl;
-          if (json?.data?.fileName) fileName = json.data.fileName;
-        }
-      }
+      let { fileDataUrl, fileName } = await fetchDocumentFileData(doc);
 
       if (!fileDataUrl) {
         // Fallback summary only when an older metadata-only record had no binary file attached
@@ -346,11 +394,12 @@ export const DocumentationPage = () => {
                           <div key={doc._id || doc.id} className="flex items-center gap-1.5 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]">
                             <button
                               type="button"
-                              onClick={() => handleDownload(doc)}
-                              className="text-blue-600 hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
-                              title="Download / View document"
+                              onClick={() => handlePreview(doc)}
+                              disabled={loadingPreviewId === (doc._id || doc.id)}
+                              className="text-blue-600 hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                              title="Preview document photo / PDF"
                             >
-                              {doc.docType}
+                              {loadingPreviewId === (doc._id || doc.id) ? 'Loading...' : doc.docType}
                             </button>
                             <span className={`text-[10px] font-bold ${
                               doc.status === 'verified' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : 'text-amber-600'
@@ -555,6 +604,14 @@ export const DocumentationPage = () => {
                   <td className="p-1.5 px-3 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
                       <button
+                        onClick={() => handlePreview(doc)}
+                        disabled={loadingPreviewId === rowId}
+                        className="bg-slate-100 dark:bg-slate-800 border-none text-indigo-600 dark:text-indigo-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                        title="Preview Document"
+                      >
+                        <Eye size={13} />
+                      </button>
+                      <button
                         onClick={() => handleDownload(doc)}
                         disabled={downloadingId === rowId}
                         className="bg-slate-100 dark:bg-slate-800 border-none text-blue-600 dark:text-blue-400 w-6 h-6 rounded-[5px] inline-flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
@@ -586,6 +643,74 @@ export const DocumentationPage = () => {
         onClose={() => setIsUploadOpen(false)}
         onDocumentUploaded={handleDocumentUploaded}
       />
+
+      {/* Document Photo / PDF Preview Modal */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+              <div>
+                <h3 className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {previewDoc.title || previewDoc.docType}
+                </h3>
+                <p className="m-0 text-[11px] text-slate-500">
+                  {previewDoc.employeeName} {previewDoc.employeeCode ? `(${previewDoc.employeeCode})` : ''} • {previewDoc.fileName}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDownload(previewDoc)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer"
+                >
+                  <Download size={13} />
+                  Download
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 border-0 cursor-pointer"
+                  title="Close"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 overflow-auto flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+              {previewDoc.fileDataUrl?.startsWith('data:image/') || String(previewDoc.mimeType || '').startsWith('image/') ? (
+                <img
+                  src={previewDoc.fileDataUrl}
+                  alt={previewDoc.fileName || previewDoc.docType}
+                  className="max-w-full max-h-[72vh] rounded-lg object-contain shadow"
+                />
+              ) : previewDoc.fileDataUrl?.startsWith('data:application/pdf') || String(previewDoc.mimeType || '').includes('pdf') ? (
+                <iframe
+                  src={previewDoc.fileDataUrl}
+                  title={previewDoc.fileName || previewDoc.docType}
+                  className="w-full h-[72vh] rounded-lg border border-slate-200 dark:border-slate-700"
+                />
+              ) : (
+                <div className="text-center py-8 text-xs text-slate-500">
+                  <p className="mb-3">Inline preview is not supported for this file type ({previewDoc.mimeType || 'file'}).</p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(previewDoc)}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold border-0 cursor-pointer"
+                  >
+                    Download {previewDoc.fileName}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
