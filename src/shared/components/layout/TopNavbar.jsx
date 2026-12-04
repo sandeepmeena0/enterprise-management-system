@@ -7,7 +7,6 @@ import {
   Play,
   Pause,
   Square,
-  Settings,
   Calendar,
   Clock,
   User,
@@ -681,15 +680,6 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
           ) : (
             <Moon size={17} className="transition-transform duration-200" />
           )}
-        </button>
-
-        {/* ── ⚙️ Settings Icon (Hidden on mobile phones, accessible in sidebar & profile) ── */}
-        <button
-          onClick={() => navigate('/settings')}
-          className="hidden sm:flex w-8 h-8 rounded-md border-none bg-transparent items-center justify-center cursor-pointer transition-colors relative hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0"
-          title="Settings"
-        >
-          <Settings size={18} />
         </button>
 
         {/* ── 👤 User Avatar Pill (Matching 'A Work' in Novainfinity Screenshot) ── */}
