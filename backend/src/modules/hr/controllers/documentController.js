@@ -1,19 +1,28 @@
 const mongoose = require('mongoose');
 const Document = require('../models/Document');
+const Employee = require('../models/Employee');
 const asyncHandler = require('../../../shared/middleware/asyncHandler');
 const { getIstDateString } = require('../../../shared/utils/dateUtils');
 const { emitToAll } = require('../../../shared/socket/socketManager');
 
-const canManageDocs = (u) => Boolean(
+const canReviewOnboardingDocs = (u) => Boolean(
   u && (
     u.isAdmin ||
     u.isDelegatedAdmin ||
     u.systemRole === 'admin' ||
     u.systemRole === 'hr' ||
+    u.systemRole === 'team_leader' ||
+    String(u.role || '').toLowerCase().includes('lead') ||
     u.permissions?.allAccess ||
     u.permissions?.manageDocuments ||
     u.permissions?.manageEmployees ||
     u.permissions?.documentation
+  )
+);
+
+const canManageDocs = (u) => Boolean(
+  u && (
+    canReviewOnboardingDocs(u)
   )
 );
 
@@ -134,7 +143,9 @@ exports.uploadDocument = asyncHandler(async (req, res) => {
     uploadedBy: payload.uploadedBy || actorLabel,
     uploadedById: String(u?._id || u?.id || payload.uploadedById || ''),
     uploadedByCode: u?.employeeCode || payload.uploadedByCode || '',
-    status: payload.status || 'verified'
+    status: payload.isOnboarding ? 'pending' : (payload.status || 'verified'),
+    isOnboarding: Boolean(payload.isOnboarding),
+    rejectionReason: ''
   });
 
   const safeDoc = doc.toObject();
@@ -175,4 +186,155 @@ exports.deleteDocument = asyncHandler(async (req, res) => {
   } catch (_) {}
 
   res.json({ success: true, message: 'Document removed', data: { id: String(doc._id) } });
+});
+
+// ─── PATCH /api/documents/:id/review ─────────────────────────────────────────
+exports.reviewDocument = asyncHandler(async (req, res) => {
+  const u = req.user;
+  if (!canReviewOnboardingDocs(u)) {
+    return res.status(403).json({ success: false, message: 'Access denied: Only TL, HR, or Admin can review documents.' });
+  }
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ success: false, message: 'Invalid document ID' });
+  }
+  const doc = await Document.findById(id);
+  if (!doc) {
+    return res.status(404).json({ success: false, message: 'Document not found' });
+  }
+
+  const { action, rejectionReason = '' } = req.body || {};
+  const reviewerLabel = u?.employeeCode ? `${u.name || 'Reviewer'} (${u.employeeCode})` : (u?.name || 'Reviewer');
+
+  if (action === 'approve') {
+    doc.status = 'verified';
+    doc.rejectionReason = '';
+    doc.verifiedBy = reviewerLabel;
+    doc.verifiedById = String(u?._id || '');
+    doc.verifiedByCode = u?.employeeCode || '';
+    doc.verifiedAt = new Date();
+  } else if (action === 'reject') {
+    doc.status = 'rejected';
+    doc.rejectionReason = String(rejectionReason || 'Document rejected by reviewer. Please re-upload clearly.').trim();
+    doc.verifiedBy = reviewerLabel;
+    doc.verifiedById = String(u?._id || '');
+    doc.verifiedByCode = u?.employeeCode || '';
+    doc.verifiedAt = new Date();
+  } else {
+    return res.status(400).json({ success: false, message: 'Invalid action. Use approve or reject.' });
+  }
+
+  await doc.save();
+  const safeDoc = doc.toObject();
+  delete safeDoc.fileDataUrl;
+  safeDoc.id = String(safeDoc._id);
+
+  try {
+    emitToAll('document:updated', { action: 'review', item: safeDoc });
+  } catch (_) {}
+
+  res.json({ success: true, data: safeDoc });
+});
+
+// ─── POST /api/documents/onboarding-submit ───────────────────────────────────
+exports.submitOnboardingDocuments = asyncHandler(async (req, res) => {
+  const u = req.user;
+  if (!u) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+  const emp = await Employee.findOne({
+    $or: [
+      ...(mongoose.Types.ObjectId.isValid(String(u._id || '')) ? [{ _id: u._id }] : []),
+      ...(u.employeeCode ? [{ employeeCode: String(u.employeeCode).toUpperCase() }] : [])
+    ]
+  });
+  if (!emp) {
+    return res.status(404).json({ success: false, message: 'Employee record not found' });
+  }
+  if (emp.onboardingStatus === 'approved') {
+    return res.json({ success: true, data: { onboardingStatus: 'approved' } });
+  }
+
+  emp.onboardingStatus = 'pending_review';
+  emp.onboardingRejectionReason = '';
+  await emp.save();
+
+  try {
+    emitToAll('employee:updated', { action: 'onboarding_submit', employeeId: String(emp._id), onboardingStatus: 'pending_review' });
+  } catch (_) {}
+
+  res.json({
+    success: true,
+    data: { onboardingStatus: emp.onboardingStatus },
+    message: 'Documents submitted for TL / HR approval.'
+  });
+});
+
+// ─── POST /api/documents/onboarding-decision ─────────────────────────────────
+exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
+  const u = req.user;
+  if (!canReviewOnboardingDocs(u)) {
+    return res.status(403).json({ success: false, message: 'Access denied: Only TL, HR, or Admin can approve or reject onboarding.' });
+  }
+  const { employeeId, employeeCode, action, rejectionReason = '' } = req.body || {};
+  const emp = await Employee.findOne({
+    $or: [
+      ...(employeeId && mongoose.Types.ObjectId.isValid(String(employeeId)) ? [{ _id: employeeId }] : []),
+      ...(employeeCode ? [{ employeeCode: String(employeeCode).toUpperCase() }] : [])
+    ]
+  });
+  if (!emp) {
+    return res.status(404).json({ success: false, message: 'Employee not found' });
+  }
+
+  const reviewerLabel = u?.employeeCode ? `${u.name || 'Reviewer'} (${u.employeeCode})` : (u?.name || 'Reviewer');
+
+  if (action === 'approve') {
+    emp.onboardingStatus = 'approved';
+    emp.onboardingRejectionReason = '';
+    emp.onboardingReviewedBy = reviewerLabel;
+    emp.onboardingReviewedAt = new Date();
+    await emp.save();
+
+    await Document.updateMany(
+      {
+        $or: [{ employeeId: String(emp._id) }, { employeeCode: emp.employeeCode }],
+        status: 'pending'
+      },
+      {
+        $set: {
+          status: 'verified',
+          rejectionReason: '',
+          verifiedBy: reviewerLabel,
+          verifiedById: String(u?._id || ''),
+          verifiedByCode: u?.employeeCode || '',
+          verifiedAt: new Date()
+        }
+      }
+    );
+  } else if (action === 'reject') {
+    emp.onboardingStatus = 'rejected';
+    emp.onboardingRejectionReason = String(rejectionReason || 'Please re-upload rejected document(s) clearly.').trim();
+    emp.onboardingReviewedBy = reviewerLabel;
+    emp.onboardingReviewedAt = new Date();
+    await emp.save();
+  } else {
+    return res.status(400).json({ success: false, message: 'Invalid action. Use approve or reject.' });
+  }
+
+  try {
+    emitToAll('employee:updated', { action: 'onboarding_decision', employeeId: String(emp._id), onboardingStatus: emp.onboardingStatus });
+    emitToAll('document:updated', { action: 'onboarding_decision', employeeId: String(emp._id) });
+  } catch (_) {}
+
+  res.json({
+    success: true,
+    data: {
+      employeeId: String(emp._id),
+      employeeCode: emp.employeeCode,
+      onboardingStatus: emp.onboardingStatus,
+      onboardingRejectionReason: emp.onboardingRejectionReason
+    },
+    message: action === 'approve' ? `Onboarding approved for ${emp.name}` : `Onboarding rejected for ${emp.name}`
+  });
 });

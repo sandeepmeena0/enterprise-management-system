@@ -17,6 +17,7 @@ import { ringtoneService } from '../../../modules/crm/utils/ringtoneService';
 import { emitSocketEvent } from '../../services/socketService';
 import { canAccessModule } from '../../utils/permissionUtils';
 import { playTimerChime } from '../../utils/soundUtils';
+import { OnboardingVerificationGate } from '../../../modules/hr/components/documents/OnboardingVerificationGate';
 
 // Map protected URL paths to their RBAC module key
 const getRequiredModuleForPath = (pathname) => {
@@ -292,6 +293,15 @@ export const Layout = () => {
 
   if (!authUser || !isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  const needsOnboardingGate = Boolean(
+    effectiveUser &&
+    String(effectiveUser.employeeCode || '').toUpperCase() !== 'ADM-001' &&
+    ['pending_documents', 'pending_review', 'rejected'].includes(effectiveUser.onboardingStatus)
+  );
+  if (needsOnboardingGate) {
+    return <OnboardingVerificationGate user={effectiveUser} />;
   }
 
   const requiredModule = getRequiredModuleForPath(location.pathname);

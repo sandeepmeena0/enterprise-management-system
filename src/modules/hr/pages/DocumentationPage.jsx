@@ -12,7 +12,7 @@ import {
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { canAccessModule, canManageDocumentation } from '../../../shared/utils/permissionUtils';
+import { canAccessModule, canManageDocumentation, isTeamLeader } from '../../../shared/utils/permissionUtils';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { API_BASE, getAuthHeaders } from '../../../shared/config/apiConfig';
 import { UploadDocumentModal } from '../components/documents/UploadDocumentModal';
@@ -24,12 +24,13 @@ const formatTotalBytes = (bytes = 0) => {
 };
 
 export const DocumentationPage = () => {
-  const { employees = [] } = useHR();
+  const { employees = [], refreshData } = useHR();
   const { currentUser } = useAuth();
   const { addToast } = useToast();
 
   const canManage = canManageDocumentation(currentUser);
-  const canAccessDocs = canAccessModule(currentUser, 'documentation');
+  const canReviewOnboarding = canManage || isTeamLeader(currentUser);
+  const canAccessDocs = canAccessModule(currentUser, 'documentation') || canReviewOnboarding;
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -223,6 +224,165 @@ export const DocumentationPage = () => {
           Upload Document
         </button>
       </div>
+
+      {/* Pending Onboarding Document Verifications (TL / HR / Admin) */}
+      {canReviewOnboarding && (() => {
+        const onboardingEmps = (employees || []).filter(e =>
+          ['pending_review', 'rejected', 'pending_documents'].includes(e.onboardingStatus)
+        );
+        if (onboardingEmps.length === 0) return null;
+
+        const handleDocReview = async (docId, action) => {
+          let rejectionReason = '';
+          if (action === 'reject') {
+            rejectionReason = window.prompt('Reason for rejecting this document:') || '';
+            if (!rejectionReason.trim()) return;
+          }
+          try {
+            const res = await fetch(`${API_BASE}/documents/${docId}/review`, {
+              method: 'PATCH',
+              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ action, rejectionReason })
+            });
+            if (!res.ok) throw new Error('Failed to review document');
+            addToast(action === 'approve' ? 'Document verified' : 'Document rejected', 'success');
+            await fetchDocumentsFromDB();
+          } catch (err) {
+            addToast(err?.message || 'Review failed', 'error');
+          }
+        };
+
+        const handleOnboardingDecision = async (emp, action) => {
+          let rejectionReason = '';
+          if (action === 'reject') {
+            rejectionReason = window.prompt(`Reason for rejecting ${emp.name}'s onboarding documents:`) || '';
+            if (!rejectionReason.trim()) return;
+          }
+          try {
+            const res = await fetch(`${API_BASE}/documents/onboarding-decision`, {
+              method: 'POST',
+              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({
+                employeeId: emp._id,
+                employeeCode: emp.employeeCode,
+                action,
+                rejectionReason
+              })
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok) throw new Error(json?.message || 'Action failed');
+            addToast(json?.message || 'Updated onboarding status', 'success');
+            if (typeof refreshData === 'function') refreshData();
+            await fetchDocumentsFromDB();
+          } catch (err) {
+            addToast(err?.message || 'Failed to update onboarding', 'error');
+          }
+        };
+
+        return (
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200 dark:border-amber-800/60 p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={16} className="text-amber-600" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 m-0">
+                  Pending Onboarding Approvals ({onboardingEmps.length})
+                </h2>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                First-time document verification before CRM entry
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              {onboardingEmps.map(emp => {
+                const empDocs = (documents || []).filter(d =>
+                  (emp.employeeCode && String(d.employeeCode || '').toUpperCase() === String(emp.employeeCode).toUpperCase()) ||
+                  (emp._id && String(d.employeeId) === String(emp._id))
+                );
+                return (
+                  <div key={emp._id || emp.employeeCode} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="text-xs">
+                        <strong className="text-slate-900 dark:text-slate-100">{emp.name}</strong>{' '}
+                        <span className="text-slate-500">({emp.employeeCode} • {emp.department})</span>
+                        <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          emp.onboardingStatus === 'pending_review'
+                            ? 'bg-amber-100 text-amber-800'
+                            : emp.onboardingStatus === 'rejected'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {emp.onboardingStatus === 'pending_review' ? 'Ready for Review' : emp.onboardingStatus === 'rejected' ? 'Rejected (Re-upload)' : 'Awaiting Upload'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOnboardingDecision(emp, 'approve')}
+                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold border-0 cursor-pointer"
+                        >
+                          Approve & Unlock CRM
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOnboardingDecision(emp, 'reject')}
+                          className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold border-0 cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+
+                    {empDocs.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {empDocs.map(doc => (
+                          <div key={doc._id || doc.id} className="flex items-center gap-1.5 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(doc)}
+                              className="text-blue-600 hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+                              title="Download / View document"
+                            >
+                              {doc.docType}
+                            </button>
+                            <span className={`text-[10px] font-bold ${
+                              doc.status === 'verified' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : 'text-amber-600'
+                            }`}>
+                              ({doc.status})
+                            </span>
+                            {doc.status !== 'verified' && (
+                              <button
+                                type="button"
+                                onClick={() => handleDocReview(doc._id || doc.id, 'approve')}
+                                className="text-emerald-600 font-bold bg-transparent border-0 p-0 cursor-pointer"
+                                title="Approve document"
+                              >
+                                ✓
+                              </button>
+                            )}
+                            {doc.status !== 'rejected' && (
+                              <button
+                                type="button"
+                                onClick={() => handleDocReview(doc._id || doc.id, 'reject')}
+                                className="text-red-600 font-bold bg-transparent border-0 p-0 cursor-pointer"
+                                title="Reject document"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-400">No documents uploaded yet.</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Metric Cards - Compact High-Density Grid */}
       {(() => {

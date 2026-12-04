@@ -49,9 +49,20 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
 
   const canGrantAccess = canUserGrantPermissions(currentUser);
 
-  // Smart calculation of next available employee/admin code by role prefix (ADM-XXX vs EMP-XXX)
-  const getNextAvailableCode = (role = formData?.systemRole || 'team_member') => {
-    const prefix = String(role || '').toLowerCase() === 'admin' ? 'ADM' : 'EMP';
+  // Smart calculation of next available employee/admin code by track/department (DEV-XXX, DM-XXX, HR-XXX, ADM-XXX)
+  const getPrefixForTrack = (role, department) => {
+    if (String(role || '').toLowerCase() === 'admin') return 'ADM';
+    const d = String(department || '').toLowerCase();
+    if (d.includes('marketing') || d.includes('seo') || d.includes('content') || d.includes('social')) return 'DM';
+    if (d.includes('development') || d.includes('software') || d.includes('engineering') || d.includes('design') || d.includes('qa') || d.includes('devops')) return 'DEV';
+    if (d.includes('human resource') || d === 'hr') return 'HR';
+    if (d.includes('sales')) return 'SLS';
+    if (d.includes('finance') || d.includes('account')) return 'FIN';
+    return 'EMP';
+  };
+
+  const getNextAvailableCode = (role = formData?.systemRole || 'team_member', department = formData?.department || 'IT & Software Development') => {
+    const prefix = getPrefixForTrack(role, department);
     const existingCodes = (employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim()).filter(Boolean);
     const prefixRegex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
     const nums = [];
@@ -233,15 +244,28 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   // Handle system role change: auto-apply baseline role permissions & switch ADM/EMP ID prefix
   const handleSystemRoleChange = (newRole) => {
     const defaultPerms = DEFAULT_MODULE_PERMISSIONS[newRole] || DEFAULT_MODULE_PERMISSIONS.team_member;
-    const nextCode = getNextAvailableCode(newRole);
+    const nextCode = getNextAvailableCode(newRole, formData.department);
     setFormData(prev => {
       const curCode = String(prev.employeeCode || '').trim();
-      const isAutoPattern = !curCode || /^(EMP|ADM)-\d+$/i.test(curCode);
+      const isAutoPattern = !curCode || /^(EMP|ADM|DEV|DM|HR|SLS|FIN)-\d+$/i.test(curCode);
       return {
         ...prev,
         systemRole: newRole,
         employeeCode: isAutoPattern ? nextCode : prev.employeeCode,
         permissions: { ...defaultPerms }
+      };
+    });
+  };
+
+  const handleTrackSelect = (deptName) => {
+    const nextCode = getNextAvailableCode(formData.systemRole, deptName);
+    setFormData(prev => {
+      const curCode = String(prev.employeeCode || '').trim();
+      const isAutoPattern = !curCode || /^(EMP|ADM|DEV|DM|HR|SLS|FIN)-\d+$/i.test(curCode);
+      return {
+        ...prev,
+        department: deptName,
+        employeeCode: isAutoPattern ? nextCode : prev.employeeCode
       };
     });
   };
@@ -355,6 +379,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
       const created = await addEmployee({
         ...formData,
         employeeCode: empCode,
+        onboardingStatus: formData.systemRole === 'admin' ? 'approved' : 'pending_documents',
         dob: formData.dob || '',
         phone: formData.phone || '',
         gender: formData.gender || 'Male',
@@ -503,6 +528,37 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
       maxWidth="720px"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 max-h-[76vh] overflow-y-auto pr-1">
+
+        {/* Track Selector: Development vs Digital Marketing (Auto-assigns DEV-xxx / DM-xxx ID) */}
+        <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 flex items-center justify-between flex-wrap gap-2">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Department Track (Auto ID):
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleTrackSelect('IT & Software Development')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${
+                getPrefixForTrack(formData.systemRole, formData.department) === 'DEV'
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Development (DEV-)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTrackSelect('Digital Marketing')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${
+                getPrefixForTrack(formData.systemRole, formData.department) === 'DM'
+                  ? 'bg-purple-600 text-white border-purple-600'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Digital Marketing (DM-)
+            </button>
+          </div>
+        </div>
         
         {/* Row 1: Full Name & Employee ID */}
         <div className="grid grid-cols-2 gap-3">

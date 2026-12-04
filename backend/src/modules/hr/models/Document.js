@@ -23,7 +23,9 @@ const DocumentSchema = new mongoose.Schema(
     verifiedById: { type: String, default: '' },
     verifiedByCode: { type: String, default: '', uppercase: true, trim: true },
     verifiedAt: { type: Date },
-    status: { type: String, enum: ['verified', 'pending', 'rejected'], default: 'verified' }
+    status: { type: String, enum: ['verified', 'pending', 'rejected'], default: 'verified' },
+    rejectionReason: { type: String, default: '' },
+    isOnboarding: { type: Boolean, default: false }
   },
   { timestamps: true }
 );

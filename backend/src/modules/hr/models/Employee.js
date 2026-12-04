@@ -92,6 +92,23 @@ const EmployeeSchema = new mongoose.Schema(
       type: String,
       default: 'active'
     },
+    onboardingStatus: {
+      type: String,
+      enum: ['approved', 'pending_documents', 'pending_review', 'rejected'],
+      default: 'approved'
+    },
+    onboardingRejectionReason: {
+      type: String,
+      default: ''
+    },
+    onboardingReviewedBy: {
+      type: String,
+      default: ''
+    },
+    onboardingReviewedAt: {
+      type: Date,
+      default: null
+    },
     tokenVersion: {
       type: Number,
       default: 1

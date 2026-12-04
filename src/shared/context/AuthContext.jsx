@@ -174,6 +174,7 @@ export const AuthProvider = ({ children }) => {
             JSON.stringify(effectivePerms) !== JSON.stringify(parsed.permissions || {}) ||
             Boolean(matched.isDelegatedAdmin) !== Boolean(parsed.isDelegatedAdmin) ||
             Boolean(matched.isAdmin) !== Boolean(parsed.isAdmin) ||
+            (matched.onboardingStatus && matched.onboardingStatus !== parsed.onboardingStatus) ||
             (matched.systemRole && matched.systemRole !== parsed.systemRole) ||
             (matched.role && matched.role !== parsed.role);
 
