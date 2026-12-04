@@ -93,6 +93,7 @@ exports.getDocuments = asyncHandler(async (req, res) => {
 
 // ─── GET /api/documents/:id/download ─────────────────────────────────────────
 exports.downloadDocument = asyncHandler(async (req, res) => {
+  const u = req.user;
   const { id } = req.params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return res.status(400).json({ success: false, message: 'Invalid document ID' });
@@ -111,10 +112,7 @@ exports.downloadDocument = asyncHandler(async (req, res) => {
       ]
     }).lean();
     if (targetEmp) {
-      if (String(targetEmp._id) === String(u._id)) {
-        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
-      }
-      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+      if (u && String(targetEmp._id) !== String(u._id) && doc.isOnboarding && isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
         return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
       }
     }
@@ -219,10 +217,7 @@ exports.deleteDocument = asyncHandler(async (req, res) => {
       ]
     }).lean();
     if (targetEmp) {
-      if (String(targetEmp._id) === String(u._id)) {
-        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
-      }
-      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+      if (u && String(targetEmp._id) !== String(u._id) && doc.isOnboarding && isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
         return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
       }
     }
@@ -269,10 +264,7 @@ exports.reviewDocument = asyncHandler(async (req, res) => {
       ]
     }).lean();
     if (targetEmp) {
-      if (String(targetEmp._id) === String(u._id)) {
-        return res.status(403).json({ success: false, message: 'You cannot review your own onboarding documents.' });
-      }
-      if (isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
+      if (u && String(targetEmp._id) !== String(u._id) && doc.isOnboarding && isElevatedOnboardingTarget(targetEmp) && !isReviewerAdmin(u)) {
         return res.status(403).json({ success: false, message: 'Only Admin can approve or reject HR / Team Leader documents.' });
       }
     }
