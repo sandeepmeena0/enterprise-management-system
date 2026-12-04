@@ -1421,7 +1421,7 @@ export const DashboardPage = () => {
       isClockedIn: isClockedIn && !isClockedOut,
       isOnBreak,
       shiftSeconds: shiftSecs,
-      clampToShift: customDate === todayStr && shiftSecs > 0
+      clampToShift: shiftSecs > 0
     });
     const tasksWorked = taskBreakdown.tasksWorked;
     const totalTaskSeconds = taskBreakdown.totalTaskSeconds;
@@ -2059,6 +2059,15 @@ export const DashboardPage = () => {
         };
       }
 
+      // Attendance record for break & shift duration info
+      const dayAtt = (attendance || []).find(a =>
+        a.date === dateStr && (
+          (uId && (String(a.employeeId).toLowerCase() === uId || String(a.employee).toLowerCase() === uId)) ||
+          (uCode && (String(a.employeeCode).toLowerCase() === uCode || String(a.employeeId).toLowerCase() === uCode)) ||
+          (uName && a.employeeName?.toLowerCase().includes(uName))
+        )
+      );
+
       // Calculate day total seconds using canonical SSOT
       let dayTotalSecs = 0;
       let tasksWorked = [];
@@ -2066,10 +2075,14 @@ export const DashboardPage = () => {
         dayTotalSecs = totalTaskTodaySecs || 0;
         tasksWorked = todayTaskBreakdown.tasksWorked;
       } else {
+        const dayShiftSecs = dayAtt
+          ? (Number(dayAtt.workSeconds) || (Number(dayAtt.totalHours) ? Math.round(Number(dayAtt.totalHours) * 3600) : 0))
+          : 0;
         const dayBreakdown = getUserDailyTaskBreakdown(effectiveWeekUser, dateStr, {
           tasks,
           timesheets,
-          clampToShift: false
+          shiftSeconds: dayShiftSecs,
+          clampToShift: dayShiftSecs > 0
         });
         dayTotalSecs = dayBreakdown.totalTaskSeconds;
         tasksWorked = dayBreakdown.tasksWorked;
@@ -2080,15 +2093,6 @@ export const DashboardPage = () => {
       const durationText = dayTotalSecs > 0
         ? (dayTotalSecs < 60 ? `${dayTotalSecs}s` : `${hrs}h ${String(mins).padStart(2, '0')}m`)
         : '0h 00m';
-
-      // Attendance record for break info
-      const dayAtt = (attendance || []).find(a =>
-        a.date === dateStr && (
-          (uId && (String(a.employeeId).toLowerCase() === uId || String(a.employee).toLowerCase() === uId)) ||
-          (uCode && (String(a.employeeCode).toLowerCase() === uCode || String(a.employeeId).toLowerCase() === uCode)) ||
-          (uName && a.employeeName?.toLowerCase().includes(uName))
-        )
-      );
 
       return {
         day: item.day,

@@ -159,6 +159,11 @@ export const WeeklyTimeLogsCard = ({
                 ? (bHrs > 0 ? `${bHrs}h ${bMins}m` : (bMins > 0 ? `${bMins}m ${bSecs}s` : `${bSecs}s`))
                 : '0s';
 
+            const pastAttShiftSecs = attRec
+                ? (Number(attRec.workSeconds) || (Number(attRec.totalHours) ? Math.round(Number(attRec.totalHours) * 3600) : 0))
+                : 0;
+            const dayShiftSecs = isCurrentDay ? effectiveShiftSeconds : pastAttShiftSecs;
+
             // Canonical SSOT calculation for this day (strictly pure task time — NEVER copies shift working time!)
             const breakdown = getUserDailyTaskBreakdown(effectiveUser, dateStr, {
                 tasks,
@@ -166,8 +171,8 @@ export const WeeklyTimeLogsCard = ({
                 activeTimer: isCurrentDay ? activeRunningTask : null,
                 isClockedIn: isCurrentDay ? isEffectiveClockedIn : false,
                 isOnBreak: false,
-                shiftSeconds: isCurrentDay ? effectiveShiftSeconds : 0,
-                clampToShift: isCurrentDay && effectiveShiftSeconds > 0
+                shiftSeconds: dayShiftSecs,
+                clampToShift: dayShiftSecs > 0
             });
             const dayTotalSecs = breakdown.totalTaskSeconds;
             const tasksWorked = breakdown.tasksWorked;

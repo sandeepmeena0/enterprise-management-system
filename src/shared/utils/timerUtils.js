@@ -2006,12 +2006,10 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
     });
   }
 
-  // Guard against runaway/stale auto-tracked task sessions exceeding today's actual shift duration
+  // Guard against runaway/stale auto-tracked task sessions exceeding the day's actual shift duration
+  // Works for BOTH today AND past dates (e.g. yesterday) so midnight-rollover ghost sessions never inflate totals!
   // IMPORTANT: Completed/paused tasks MUST NEVER tick live alongside shiftSeconds!
-  if (isToday && shiftSeconds > 0) {
-    const activeRunningSecs = tasksWorked
-      .filter(t => t.timerRunning && !t.isCompleted)
-      .reduce((sum, t) => sum + (Number(t.durationSeconds) || 0), 0);
+  if (shiftSeconds > 0) {
     const nowSnapMs = Date.now();
     const shiftStartSnapMs = nowSnapMs - (shiftSeconds * 1000);
 
@@ -2021,16 +2019,17 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
           t.durationSeconds = shiftSeconds;
           t.durationText = formatSecondsToDigital(shiftSeconds);
         } else {
-          // Freeze corrupted completed/paused task duration so it NEVER ticks with shiftSeconds
+          // Freeze corrupted completed/paused task duration to remaining non-corrupted shift capacity so it NEVER ticks with shiftSeconds
+          const otherValidSecs = tasksWorked
+            .filter(o => o !== t && Number(o.durationSeconds) <= shiftSeconds)
+            .reduce((sum, o) => sum + (Number(o.durationSeconds) || 0), 0);
           const matchingTask = empTasks.find(pt =>
             String(pt._id || pt.id) === String(t.taskId) ||
             (t.taskCode && pt.taskCode && String(t.taskCode).trim().toLowerCase() === String(pt.taskCode).trim().toLowerCase())
           );
           const doneAtMs = matchingTask?.completedAt ? new Date(matchingTask.completedAt).getTime() : 0;
-          let frozenCap = activeRunningSecs > 0
-            ? Math.max(0, shiftSeconds - activeRunningSecs)
-            : shiftSeconds;
-          if (doneAtMs >= shiftStartSnapMs && doneAtMs <= nowSnapMs) {
+          let frozenCap = Math.max(0, shiftSeconds - otherValidSecs);
+          if (isToday && doneAtMs >= shiftStartSnapMs && doneAtMs <= nowSnapMs) {
             const doneCap = Math.max(0, Math.floor((doneAtMs - shiftStartSnapMs) / 1000));
             frozenCap = Math.min(frozenCap, doneCap);
           }

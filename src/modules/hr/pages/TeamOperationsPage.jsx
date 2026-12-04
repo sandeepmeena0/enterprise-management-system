@@ -1290,7 +1290,7 @@ export const TeamOperationsPage = () => {
       isClockedIn: isCurrentDay ? Boolean(isClockedIn) : false,
       isOnBreak: isCurrentDay ? Boolean(isOnBreak) : false,
       shiftSeconds: workSecs,
-      clampToShift: isCurrentDay && workSecs > 0
+      clampToShift: workSecs > 0
     });
     tasksWorked = taskBreakdown.tasksWorked || [];
     const totalTaskSeconds = taskBreakdown.totalTaskSeconds || 0;

@@ -3490,9 +3490,9 @@ export const WorkProvider = ({ children }) => {
       : ((matchesActiveSnap && activeTimer?.startedAt)
           ? Number(activeTimer.startedAt)
           : (targetTask.timerRunning && targetTask.startedAt ? Number(targetTask.startedAt) : now));
-    const effectiveStartTs = Math.max(startTs, todayMidnightMs);
-    const sessionElapsed = (isWorkerRunning && startTs > 0 && startTs <= now)
-      ? Math.max(0, Math.floor((now - effectiveStartTs) / 1000))
+    // CRITICAL: If startTs was before today's midnight (e.g. stale timer from yesterday), NEVER count midnight-to-now ghost hours!
+    const sessionElapsed = (isWorkerRunning && startTs >= todayMidnightMs && startTs <= now)
+      ? Math.max(0, Math.floor((now - startTs) / 1000))
       : 0;
 
     // Update worker's specific sessions and total hours (persist under both workerKey and workerIdStr)
@@ -3842,11 +3842,13 @@ export const WorkProvider = ({ children }) => {
     const todayMidnightMs = todayMidnight.getTime();
     lastTaskActionRef.current = { taskId: String(taskId), action: 'stop', at: Date.now() };
 
-    // Calculate live session elapsed (today-only, capped at midnight)
+    // Calculate live session elapsed (strictly today-only; never count stale pre-midnight timers as today's hours)
     let sessionElapsed = 0;
     if (targetTask?.timerRunning && targetTask?.startedAt) {
-      const effectiveStart = Math.max(Number(targetTask.startedAt), todayMidnightMs);
-      sessionElapsed = Math.max(0, Math.floor((Date.now() - effectiveStart) / 1000));
+      const stopStartTs = Number(targetTask.startedAt);
+      if (stopStartTs >= todayMidnightMs && stopStartTs <= Date.now()) {
+        sessionElapsed = Math.max(0, Math.floor((Date.now() - stopStartTs) / 1000));
+      }
     } else if (activeTimer && String(activeTimer.taskId) === String(taskId)) {
       const base = Number(activeTimer.accumulatedSeconds) || 0;
       sessionElapsed = Math.max(0, getElapsedSeconds(activeTimer) - base);
@@ -4083,9 +4085,8 @@ export const WorkProvider = ({ children }) => {
         : ((activeTimer && (String(activeTimer.taskId) === String(taskId) || String(activeTimer._id) === String(taskId)) && activeTimer.timerRunning && activeTimer.startedAt)
             ? Number(activeTimer.startedAt)
             : ((targetTask.timerRunning && targetTask.startedAt) ? Number(targetTask.startedAt) : 0));
-      if (activeStartTs > 0 && activeStartTs <= now) {
-        const effectiveStart = Math.max(activeStartTs, todayMidnightMs);
-        liveSessionElapsed = Math.max(0, Math.floor((now - effectiveStart) / 1000));
+      if (activeStartTs >= todayMidnightMs && activeStartTs <= now) {
+        liveSessionElapsed = Math.max(0, Math.floor((now - activeStartTs) / 1000));
       }
 
       // 3. True Total Duration: Base plus Live Session (Guaranteed 1x, Never Doubled)
