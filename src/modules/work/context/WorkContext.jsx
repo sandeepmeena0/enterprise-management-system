@@ -3048,19 +3048,26 @@ export const WorkProvider = ({ children }) => {
       } : {})
     };
     const updatedDailySessions = { ...(targetTask.dailySessions || {}), [today]: existingTodaySecs };
+    const startOtherTeammatesRunning = isMultiAssignee && targetTask.assigneeTimers && Object.entries(targetTask.assigneeTimers).some(([k, v]) => {
+      const lk = String(k).toLowerCase();
+      return v?.timerRunning && lk !== String(currentWorkerId).toLowerCase() && lk !== String(targetWorkerObj?.employeeCode || '').toLowerCase();
+    });
     const updatedAll = allTasks.map(t => {
       const tId = String(t._id || t.id);
       if (tId === String(taskId)) {
+        const combinedTeamSecs = isMultiAssignee
+          ? getMultiAssigneeCombinedSeconds({ ...t, assigneeTimers: updatedAssigneeTimers, assigneeSessions: updatedAssigneeSessions }, now)
+          : existingSecs;
         return {
           ...t,
           timerRunning: true,
-          startedAt: now,
-          accumulatedSeconds: existingSecs,
-          accumulatedTodaySeconds: existingTodaySecs,
-          timerSeconds: existingSecs,
-          todayWorkSeconds: existingTodaySecs,
+          startedAt: startOtherTeammatesRunning ? (t.startedAt || now) : now,
+          accumulatedSeconds: startOtherTeammatesRunning ? Math.max(Number(t.accumulatedSeconds) || 0, combinedTeamSecs) : existingSecs,
+          accumulatedTodaySeconds: startOtherTeammatesRunning ? (t.accumulatedTodaySeconds ?? existingTodaySecs) : existingTodaySecs,
+          timerSeconds: startOtherTeammatesRunning ? Math.max(Number(t.timerSeconds) || 0, combinedTeamSecs) : existingSecs,
+          todayWorkSeconds: startOtherTeammatesRunning ? (t.todayWorkSeconds ?? existingTodaySecs) : existingTodaySecs,
           liveTodaySeconds: existingTodaySecs,
-          dailySessions: updatedDailySessions,
+          dailySessions: startOtherTeammatesRunning ? (t.dailySessions || updatedDailySessions) : updatedDailySessions,
           assigneeTimers: updatedAssigneeTimers,
           assigneeSessions: updatedAssigneeSessions,
           activeWorkerId: currentWorkerId,
@@ -3579,17 +3586,22 @@ export const WorkProvider = ({ children }) => {
       assigneeTimers: updatedAssigneeTimers
     };
 
+    const stillRunningEntry = isMultiPause
+      ? Object.entries(updatedAssigneeTimers).find(([, v]) => v?.timerRunning)
+      : null;
+    const otherTeammatesStillRunningLocal = Boolean(stillRunningEntry);
+
     const pausedTask = {
       ...syncTaskPauseState(effectiveTaskForPause, { nowMs: now, todayStr: today, wasPausedForClockOut: false, wasPausedForBreak: false, knownElapsed: 0 }),
       pausedAt: now,
-      timerRunning: false,
-      startedAt: null,
-      activeWorkerId: null,
-      activeWorkerName: null,
-      activeWorkerAvatar: null,
-      activeWorkerRole: null,
-      activeUserId: null,
-      activeUserName: null,
+      timerRunning: otherTeammatesStillRunningLocal,
+      startedAt: otherTeammatesStillRunningLocal ? (stillRunningEntry[1]?.startedAt || targetTask.startedAt || now) : null,
+      activeWorkerId: otherTeammatesStillRunningLocal ? (stillRunningEntry[1]?.workerId || stillRunningEntry[0]) : null,
+      activeWorkerName: otherTeammatesStillRunningLocal ? (stillRunningEntry[1]?.workerName || targetTask.activeWorkerName || null) : null,
+      activeWorkerAvatar: otherTeammatesStillRunningLocal ? (targetTask.activeWorkerAvatar || null) : null,
+      activeWorkerRole: otherTeammatesStillRunningLocal ? (targetTask.activeWorkerRole || null) : null,
+      activeUserId: otherTeammatesStillRunningLocal ? (stillRunningEntry[1]?.workerId || stillRunningEntry[0]) : null,
+      activeUserName: otherTeammatesStillRunningLocal ? (stillRunningEntry[1]?.workerName || targetTask.activeUserName || null) : null,
       lastWorkerId: workerIdStr,
       lastWorkerName: workerNameStr,
       assigneeSessions: updatedAssigneeSessions,
@@ -3857,8 +3869,11 @@ export const WorkProvider = ({ children }) => {
     const isMultiAssignee = (Array.isArray(targetTask?.assignedToIds) && targetTask.assignedToIds.length > 1) ||
       (Array.isArray(targetTask?.assignees) && targetTask.assignees.length > 1);
 
-    // Identify the active worker who actually worked on this session
-    const activeWorkerId = targetTask?.activeWorkerId || activeTimer?.activeWorkerId || currentUser?._id;
+    // Identify the active worker who actually worked on this session (multi-assignee: prefer currentUser when stopping own timer)
+    const myRunningTimer = isMultiAssignee ? getWorkerTaskTimer(targetTask, currentUser) : null;
+    const activeWorkerId = (isMultiAssignee && myRunningTimer?.timerRunning)
+      ? (currentUser?._id || currentUser?.employeeCode)
+      : (targetTask?.activeWorkerId || activeTimer?.activeWorkerId || currentUser?._id);
     const workerObj = (employees || []).find(e => 
       String(e._id) === String(activeWorkerId) || 
       String(e.employeeCode) === String(activeWorkerId)
@@ -3869,12 +3884,14 @@ export const WorkProvider = ({ children }) => {
     const workerKey = String(workerCode || workerId);
 
     let durationToLog = 0;
+    let todaySessionSecs = 0;
     if (isMultiAssignee) {
       const workerSessions = targetTask?.assigneeSessions?.[workerKey] || targetTask?.assigneeSessions?.[String(workerId)] || {};
       const prevWorkerToday = Number(workerSessions[todayStr]) || 0;
-      durationToLog = prevWorkerToday + sessionElapsed;
+      const myTimerToday = (myRunningTimer?.sessionDate === todayStr) ? (Number(myRunningTimer.todayWorkSeconds) || 0) : 0;
+      durationToLog = Math.max(prevWorkerToday, myTimerToday) + sessionElapsed;
+      todaySessionSecs = durationToLog;
     } else {
-      let todaySessionSecs = 0;
       if (targetTask?.dailySessions && typeof targetTask.dailySessions === 'object' && targetTask.dailySessions[todayStr] !== undefined) {
         todaySessionSecs = (Number(targetTask.dailySessions[todayStr]) || 0) + sessionElapsed;
       } else if (targetTask?.sessionDate === todayStr && targetTask?.accumulatedTodaySeconds !== undefined && targetTask?.accumulatedTodaySeconds !== null) {
@@ -3938,42 +3955,88 @@ export const WorkProvider = ({ children }) => {
       const stoppedAt = Date.now();
       const updatedAssigneeTimers = { ...(targetTask?.assigneeTimers || {}) };
       const stopMatchKeys = new Set([String(workerId), String(workerCode), String(workerKey)].filter(Boolean).map(s => s.toLowerCase()));
+      const stoppedWorkerState = {
+        timerRunning: false,
+        startedAt: null,
+        pausedAt: stoppedAt,
+        accumulatedSeconds: isMultiAssignee ? Math.max(Number(myRunningTimer?.accumulatedSeconds || 0) + sessionElapsed, durationToLog) : totalSecs,
+        todayWorkSeconds: durationToLog,
+        sessionDate: todayStr,
+        workerId: String(workerId),
+        workerName: String(workerName),
+        updatedAt: stoppedAt
+      };
       for (const ek of Object.keys(updatedAssigneeTimers)) {
         if (stopMatchKeys.has(String(ek).toLowerCase())) {
           updatedAssigneeTimers[ek] = {
             ...(updatedAssigneeTimers[ek] || {}),
-            timerRunning: false,
-            startedAt: null,
-            pausedAt: stoppedAt,
-            todayWorkSeconds: durationToLog,
-            sessionDate: todayStr,
-            updatedAt: stoppedAt
+            ...stoppedWorkerState
           };
         }
       }
-      const updatedAll = freshAllTasks.map(t => {
-        if (String(t._id || t.id) === String(taskId)) {
-          return {
-            ...t,
+      if (isMultiAssignee) {
+        updatedAssigneeTimers[workerKey] = { ...stoppedWorkerState };
+        if (workerId && String(workerId) !== workerKey) {
+          updatedAssigneeTimers[String(workerId)] = { ...stoppedWorkerState };
+        }
+      }
+      const updatedAssigneeSessions = { ...(targetTask?.assigneeSessions || {}) };
+      if (isMultiAssignee) {
+        updatedAssigneeSessions[workerKey] = { ...(updatedAssigneeSessions[workerKey] || {}), [todayStr]: durationToLog };
+        if (workerId && String(workerId) !== workerKey) {
+          updatedAssigneeSessions[String(workerId)] = { ...(updatedAssigneeSessions[String(workerId)] || {}), [todayStr]: durationToLog };
+        }
+      }
+      const stopStillRunningEntry = isMultiAssignee
+        ? Object.entries(updatedAssigneeTimers).find(([, v]) => v?.timerRunning)
+        : null;
+      const stopOtherRunning = Boolean(stopStillRunningEntry);
+      const stopTaskPatch = {
+        timerRunning: stopOtherRunning,
+        startedAt: stopOtherRunning ? (stopStillRunningEntry[1]?.startedAt || null) : null,
+        activeWorkerId: stopOtherRunning ? (stopStillRunningEntry[1]?.workerId || stopStillRunningEntry[0]) : null,
+        activeWorkerName: stopOtherRunning ? (stopStillRunningEntry[1]?.workerName || null) : null,
+        activeWorkerAvatar: null,
+        activeWorkerRole: null,
+        activeUserId: stopOtherRunning ? (stopStillRunningEntry[1]?.workerId || stopStillRunningEntry[0]) : null,
+        activeUserName: stopOtherRunning ? (stopStillRunningEntry[1]?.workerName || null) : null,
+        accumulatedSeconds: totalSecs,
+        timerSeconds: totalSecs,
+        durationSeconds: totalSecs,
+        todayWorkSeconds: todaySessionSecs,
+        dailySessions: updatedDailySessions,
+        assigneeTimers: updatedAssigneeTimers,
+        assigneeSessions: updatedAssigneeSessions,
+        hoursLogged: hoursLoggedNum,
+        hoursLoggedText: hoursLoggedFormatted,
+        liveDurationText: hoursLoggedFormatted,
+        sessionDate: todayStr
+      };
+      if (isMultiAssignee) {
+        workService.updateTask(taskId, {
+          ...(stopOtherRunning ? {} : {
             timerRunning: false,
             startedAt: null,
             activeWorkerId: null,
             activeWorkerName: null,
-            activeWorkerAvatar: null,
-            activeWorkerRole: null,
             activeUserId: null,
-            activeUserName: null,
-            accumulatedSeconds: totalSecs,
-            timerSeconds: totalSecs,
-            durationSeconds: totalSecs,
-            todayWorkSeconds: todaySessionSecs,
-            dailySessions: updatedDailySessions,
-            assigneeTimers: updatedAssigneeTimers,
-            hoursLogged: hoursLoggedNum,
-            hoursLoggedText: hoursLoggedFormatted,
-            liveDurationText: hoursLoggedFormatted,
-            sessionDate: todayStr
-          };
+            activeUserName: null
+          }),
+          assigneeTimerUpdate: {
+            workerId: String(workerId),
+            workerCode: String(workerCode || ''),
+            timerState: stoppedWorkerState
+          },
+          assigneeSessionUpdate: {
+            workerId: String(workerId),
+            date: todayStr,
+            seconds: durationToLog
+          }
+        }).catch(() => {});
+      }
+      const updatedAll = freshAllTasks.map(t => {
+        if (String(t._id || t.id) === String(taskId)) {
+          return { ...t, ...stopTaskPatch };
         }
         return t;
       });
@@ -3981,27 +4044,7 @@ export const WorkProvider = ({ children }) => {
 
       setTasks(prev => prev.map(t => {
         if (String(t._id || t.id) === String(taskId)) {
-          return {
-            ...t,
-            timerRunning: false,
-            startedAt: null,
-            activeWorkerId: null,
-            activeWorkerName: null,
-            activeWorkerAvatar: null,
-            activeWorkerRole: null,
-            activeUserId: null,
-            activeUserName: null,
-            accumulatedSeconds: totalSecs,
-            timerSeconds: totalSecs,
-            durationSeconds: totalSecs,
-            todayWorkSeconds: todaySessionSecs,
-            dailySessions: updatedDailySessions,
-            assigneeTimers: updatedAssigneeTimers,
-            hoursLogged: hoursLoggedNum,
-            hoursLoggedText: hoursLoggedFormatted,
-            liveDurationText: hoursLoggedFormatted,
-            sessionDate: todayStr
-          };
+          return { ...t, ...stopTaskPatch };
         }
         return t;
       }));
@@ -4058,10 +4101,12 @@ export const WorkProvider = ({ children }) => {
       const isMultiAssignee = (Array.isArray(targetTask.assignedToIds) && targetTask.assignedToIds.length > 1) ||
         (Array.isArray(targetTask.assignees) && targetTask.assignees.length > 1);
       const activeSnapMatches = activeTimer && (String(activeTimer.taskId) === String(taskId) || String(activeTimer._id) === String(taskId));
-      const completerWorkerId = targetTask.activeWorkerId ||
-        (activeSnapMatches ? activeTimer?.activeWorkerId : null) ||
-        targetTask.lastWorkerId ||
-        currentUser?._id;
+      const completerWorkerId = (isMultiAssignee && !isForOtherEmployee && isTaskAssignedToMe(targetTask))
+        ? (currentUser?._id || currentUser?.employeeCode)
+        : (targetTask.activeWorkerId ||
+          (activeSnapMatches ? activeTimer?.activeWorkerId : null) ||
+          targetTask.lastWorkerId ||
+          currentUser?._id);
       const completerObj = (employees || []).find(e =>
         String(e._id) === String(completerWorkerId) ||
         String(e.employeeCode) === String(completerWorkerId)
@@ -4205,19 +4250,61 @@ export const WorkProvider = ({ children }) => {
       }
 
       const updatedAssigneeTimers = { ...(targetTask.assigneeTimers || {}) };
+      const updatedAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
+      const updatedAssigneeHours = { ...(targetTask.assigneeHours || {}) };
+      const completerMatchKeys = new Set([String(workerKey), String(workerId), String(workerCode)].filter(Boolean).map(s => s.toLowerCase()));
+      const flushedTeammateLogs = [];
       for (const [k, v] of Object.entries(updatedAssigneeTimers)) {
         if (v && typeof v === 'object') {
+          let extraElapsed = 0;
+          if (v.timerRunning && v.startedAt && Number(v.startedAt) >= todayMidnightMs && Number(v.startedAt) <= now) {
+            extraElapsed = Math.max(0, Math.floor((now - Number(v.startedAt)) / 1000));
+          }
+          const isCompleterKey = completerMatchKeys.has(String(k).toLowerCase());
+          const prevToday = (v.sessionDate === todayStr ? Number(v.todayWorkSeconds) || 0 : 0);
+          const flushedToday = prevToday + extraElapsed;
+          const flushedAccum = Math.max((Number(v.accumulatedSeconds) || 0) + extraElapsed, flushedToday);
           updatedAssigneeTimers[k] = {
             ...v,
             timerRunning: false,
             startedAt: null,
             pausedAt: v.timerRunning ? now : v.pausedAt,
+            accumulatedSeconds: isCompleterKey ? v.accumulatedSeconds : flushedAccum,
+            todayWorkSeconds: isCompleterKey ? v.todayWorkSeconds : flushedToday,
+            sessionDate: v.timerRunning ? todayStr : v.sessionDate,
             updatedAt: now
           };
+          if (isMultiAssignee && !isCompleterKey && extraElapsed > 0) {
+            updatedAssigneeSessions[k] = { ...(updatedAssigneeSessions[k] || {}), [todayStr]: flushedToday };
+            updatedAssigneeHours[k] = Math.max(Number(updatedAssigneeHours[k]) || 0, flushedAccum);
+            const dedupId = String(v.workerId || k).toLowerCase();
+            if (!flushedTeammateLogs.some(item => item.dedupId === dedupId)) {
+              flushedTeammateLogs.push({
+                dedupId,
+                employeeId: v.workerId || k,
+                employeeName: v.workerName || 'Team Member',
+                totalDurationSeconds: flushedToday
+              });
+            }
+          }
         }
       }
-      const updatedAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
-      const updatedAssigneeHours = { ...(targetTask.assigneeHours || {}) };
+      for (const mateLog of flushedTeammateLogs) {
+        if (mateLog.totalDurationSeconds > 0) {
+          workService.stopTimer({
+            taskId: targetTask._id || taskId,
+            taskCode: targetTask.taskCode,
+            taskTitle: targetTask.title,
+            projectName: targetTask.projectName,
+            totalDurationSeconds: mateLog.totalDurationSeconds,
+            date: todayStr,
+            employeeId: mateLog.employeeId,
+            employeeCode: '',
+            employeeName: mateLog.employeeName,
+            memo: customMemo || `Completed task: ${targetTask.title}`
+          }).catch(() => {});
+        }
+      }
       if (isMultiAssignee) {
         const workerLifetimeFinal = Math.max(baseAccumulated + liveSessionElapsed, durationToLogForCompleter);
         const completerTimerState = {

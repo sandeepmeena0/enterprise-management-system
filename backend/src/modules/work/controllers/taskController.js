@@ -330,6 +330,9 @@ exports.updateTaskStatus = async (req, res, next) => {
       if (req.body.accumulatedTodaySeconds !== undefined) update.accumulatedTodaySeconds = req.body.accumulatedTodaySeconds;
       if (req.body.accumulatedSeconds !== undefined) update.accumulatedSeconds = req.body.accumulatedSeconds;
       if (req.body.dailySessions !== undefined) update.dailySessions = req.body.dailySessions;
+      if (req.body.assigneeTimers !== undefined) update.assigneeTimers = req.body.assigneeTimers;
+      if (req.body.assigneeSessions !== undefined) update.assigneeSessions = req.body.assigneeSessions;
+      if (req.body.assigneeHours !== undefined) update.assigneeHours = req.body.assigneeHours;
     } else {
       update.completedOn = null;
       update.completedAt = null;

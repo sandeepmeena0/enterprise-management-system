@@ -24,7 +24,7 @@ import { canDeleteTask } from '../../../../shared/utils/permissionUtils';
 import { useConfirm, confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { SnoozeTaskModal } from './SnoozeTaskModal';
 import { Pagination } from '../../../../shared/components/common/Pagination';
-import { getLocalDateString, isTaskRunningForUser } from '../../../../shared/utils/timerUtils';
+import { getLocalDateString, isTaskRunningForUser, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds, getWorkerTaskTimer } from '../../../../shared/utils/timerUtils';
 
 const STATUS_CONFIG = {
   incomplete: { label: 'Incomplete', color: '#dc2626', bg: '#fef2f2', dot: '#ef4444' },
@@ -168,11 +168,23 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
               const isMenuOpen = activeMenuId === task._id;
               const isSelected = selectedTaskIds.includes(task._id);
               const isOnLeave = isEmployeeOnLeave(task.assignedToId || task.assignedTo);
+              const isMulti = (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
+                (Array.isArray(task.assignees) && task.assignees.length > 1);
               const isMyRunning = isTaskRunningForUser(task, currentUser);
               const activeWorkerEntry = task.assigneeTimers && Object.values(task.assigneeTimers).find(v => v?.timerRunning);
               const activeWorkerName = isMyRunning
                 ? (currentUser?.name || 'You')
                 : (activeWorkerEntry?.workerName || task.activeWorkerName || task.activeUserName || task.assignedToName || 'Team Member');
+              const myWorkerTimer = isMulti ? getWorkerTaskTimer(task, currentUser) : null;
+              const myBaseTodaySecs = isMulti ? getWorkerDailySessionSeconds(task, currentUser, todayStr) : (Number(task.todayWorkSeconds) || 0);
+              const todayMidnightMs = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+              const myLiveElapsed = (isMulti && isMyRunning && myWorkerTimer?.startedAt && Number(myWorkerTimer.startedAt) >= todayMidnightMs)
+                ? Math.max(0, Math.floor((Date.now() - Number(myWorkerTimer.startedAt)) / 1000))
+                : 0;
+              const myTodaySecs = isMulti ? (myBaseTodaySecs + myLiveElapsed) : (Number(task.todayWorkSeconds) || 0);
+              const myTotalSecs = isMulti ? getWorkerTotalSeconds(task, currentUser) : (Number(task.timerSeconds) || 0);
+              const teamTotalSecs = isMulti ? getMultiAssigneeCombinedSeconds(task) : (Number(task.timerSeconds) || 0);
+              const myLiveText = isMulti ? formatSeconds(myTodaySecs) : (task.liveDurationText || formatSeconds(task.todayWorkSeconds || 0));
 
               return (
                 <tr
@@ -203,7 +215,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         <CheckCircle2 size={12} className="text-green-600" />
                         <span>Done ({task.hoursLoggedText || formatSeconds(task.timerSeconds || 0)})</span>
                       </span>
-                    ) : task.timerRunning ? (
+                    ) : (isMulti ? isMyRunning : task.timerRunning) ? (
                       <div className={`inline-flex items-center gap-1.5 text-white py-0.5 px-2 rounded-full text-[11px] font-bold shadow-xs ${
                         isMyRunning ? 'bg-sky-600 shadow-[0_2px_5px_rgba(2,132,199,0.35)]' : 'bg-emerald-600 shadow-[0_2px_5px_rgba(5,150,105,0.35)]'
                       }`}>
@@ -237,7 +249,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         </span>
 
                         <span className="font-mono tracking-wide text-[11px]">
-                          ⏱️ {task.liveDurationText || formatSeconds(task.todayWorkSeconds || 0)}
+                          ⏱️ {myLiveText}
                         </span>
 
                         {!isMyRunning && (
@@ -268,25 +280,33 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         </button>
                       </div>
                     ) : (
-                      <button
-                        title={(Number(task.todayWorkSeconds) > 0 || Number(task.timerSeconds) > 0) ? 'Resume Tracking Work' : 'Start Tracking Work'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startTaskTimer(task._id);
-                        }}
-                        className={`inline-flex items-center gap-1 border py-0.5 px-2 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
-                          Number(task.todayWorkSeconds) > 0
-                            ? 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
-                            : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300'
-                        }`}
-                      >
-                        <Play size={9} fill="currentColor" />
-                        <span>
-                          {Number(task.todayWorkSeconds) > 0
-                            ? `Resume (${formatSeconds(task.todayWorkSeconds)})`
-                            : (Number(task.timerSeconds) > 0 ? 'Resume' : 'Start')}
-                        </span>
-                      </button>
+                      <div className="inline-flex items-center gap-1 flex-wrap">
+                        <button
+                          title={(myTodaySecs > 0 || myTotalSecs > 0) ? 'Resume Tracking Work' : 'Start Tracking Work'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startTaskTimer(task._id);
+                          }}
+                          className={`inline-flex items-center gap-1 border py-0.5 px-2 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                            myTodaySecs > 0
+                              ? 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
+                              : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300'
+                          }`}
+                        >
+                          <Play size={9} fill="currentColor" />
+                          <span>
+                            {myTodaySecs > 0
+                              ? `Resume (${formatSeconds(myTodaySecs)})`
+                              : (myTotalSecs > 0 ? 'Resume' : 'Start')}
+                          </span>
+                        </button>
+                        {isMulti && activeWorkerEntry && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full" title={`${activeWorkerName} is currently working on this task`}>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            {activeWorkerName.split(' ')[0]}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </td>
 
@@ -363,26 +383,31 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                   <td className="py-1.5 px-2.5">
                     <div className="flex flex-col gap-1">
                       <div className="flex justify-between items-center text-[11px] font-bold text-slate-900">
-                        {task.timerRunning ? (
+                        {isMyRunning ? (
                           <span className="text-green-600 inline-flex items-center gap-1 font-extrabold">
                             <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
-                            ⏱️ {task.liveDurationText || formatSeconds(task.todayWorkSeconds || 0)} today
-                            {Number(task.timerSeconds) > (Number(task.todayWorkSeconds) || 0) && (
+                            ⏱️ {myLiveText} today
+                            {myTotalSecs > myTodaySecs && (
                               <span className="text-slate-500 font-normal text-[10px]">
-                                ({formatSeconds(task.timerSeconds)} total)
+                                ({formatSeconds(myTotalSecs)} total)
                               </span>
                             )}
                           </span>
-                        ) : Number(task.todayWorkSeconds) > 0 ? (
+                        ) : myTodaySecs > 0 ? (
                           <span className="text-sky-600 inline-flex items-center gap-1">
-                            ⏸️ {formatSeconds(task.todayWorkSeconds)} today {Number(task.timerSeconds) > Number(task.todayWorkSeconds) ? `(${formatSeconds(task.timerSeconds)} total)` : ''}
+                            ⏸️ {formatSeconds(myTodaySecs)} today {myTotalSecs > myTodaySecs ? `(${formatSeconds(myTotalSecs)} total)` : ''}
                           </span>
-                        ) : Number(task.timerSeconds) > 0 ? (
+                        ) : myTotalSecs > 0 ? (
                           <span className="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
-                            {formatSeconds(task.timerSeconds)} total
+                            {formatSeconds(myTotalSecs)} total
                           </span>
                         ) : (
                           <span>{task.hoursLogged ? `${task.hoursLogged}h` : '0h'} / {task.isUntimed || !task.estimatedHours ? 'Open' : `${task.estimatedHours}h`}</span>
+                        )}
+                        {isMulti && teamTotalSecs > myTotalSecs && (
+                          <span className="text-[9.5px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-px rounded ml-1" title="Combined team hours across all assignees">
+                            Team: {formatSeconds(teamTotalSecs)}
+                          </span>
                         )}
                         {task.isUntimed || !task.estimatedHours ? (
                           <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 py-px px-1.5 rounded">
