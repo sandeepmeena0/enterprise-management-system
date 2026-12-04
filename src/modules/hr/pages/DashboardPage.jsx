@@ -2372,441 +2372,65 @@ export const DashboardPage = () => {
         </div>
       </div>
 
-      {/* ── ⏰ LIVE DUE TASK REMINDER ALERT BANNER ── */}
+      {/* ── ⏰ COMPACT DUE TASK REMINDER ── */}
       {dueReminders.length > 0 && (
-        <div
-          className="bg-orange-50 dark:bg-orange-950/40 border-[1.5px] border-orange-400 dark:border-orange-800 rounded-[10px] py-2.5 px-3.5 flex items-center justify-between flex-wrap gap-2.5 shadow-[0_4px_12px_rgba(251,146,60,0.15)] animate-[reminderPulseGlow_2.5s_infinite]"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center shrink-0">
-              <Bell size={16} />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-extrabold bg-orange-200 dark:bg-orange-900/60 text-orange-900 dark:text-orange-200 px-1.5 py-px rounded">
-                  ⏰ REMINDER DUE
-                </span>
-                <span className="text-[13px] font-extrabold text-slate-900 dark:text-white">
-                  #{dueReminders[0].taskCode || 'TSK'}: {dueReminders[0].title}
-                </span>
-              </div>
-              <div className="text-[11px] text-orange-950 dark:text-orange-200 mt-0.5">
-                Paused at <strong>{dueReminders[0].hoursLoggedText || formatTimeDurationSafe(dueReminders[0].timerSeconds || 0)}</strong>
-                {dueReminders[0].reminderNote ? ` • Note: "${dueReminders[0].reminderNote}"` : ''}
-              </div>
-            </div>
+        <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/70 rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bell size={14} className="text-orange-600 shrink-0" />
+            <span className="font-bold text-orange-800 dark:text-orange-300 shrink-0">Reminder Due:</span>
+            <span className="font-semibold text-slate-900 dark:text-white truncate">#{dueReminders[0].taskCode || 'TSK'} {dueReminders[0].title}</span>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => resumeSnoozedTask(dueReminders[0]._id)}
-              className="inline-flex items-center gap-1 py-1.5 px-3.5 rounded-md bg-orange-600 text-white border-none text-xs font-bold cursor-pointer shadow-[0_2px_6px_rgba(234,88,12,0.3)] hover:bg-orange-700 transition-colors"
-            >
-              <Play size={12} fill="#fff" />
-              <span>Resume Timer & Work</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={() => resumeSnoozedTask(dueReminders[0]._id)} className="inline-flex items-center gap-1 py-1 px-2.5 rounded bg-orange-600 hover:bg-orange-700 text-white border-none text-[11px] font-bold cursor-pointer">
+              <Play size={10} fill="#fff" /> Resume
             </button>
-
-            <button
-              onClick={() => snoozeTask(dueReminders[0]._id, { remindInMinutes: 15, note: 'Snoozed 15m' })}
-              className="py-1.5 px-2.5 rounded-md bg-white dark:bg-slate-800 text-orange-900 dark:text-orange-300 border border-orange-300 dark:border-orange-800 text-[11.5px] font-semibold cursor-pointer hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors"
-              title="Snooze for another 15 minutes"
-            >
-              +15m Snooze
+            <button onClick={() => snoozeTask(dueReminders[0]._id, { remindInMinutes: 15, note: 'Snoozed 15m' })} className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-[11px] font-semibold cursor-pointer">
+              +15m
             </button>
-
-            <button
-              onClick={() => dismissTaskReminder(dueReminders[0]._id, targetActiveUid)}
-              className="py-1.5 px-2 rounded-md bg-transparent text-orange-900 dark:text-orange-300 border-none text-[11.5px] font-semibold cursor-pointer hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors"
-              title="Dismiss reminder"
-            >
-              ✕
+            <button onClick={() => dismissTaskReminder(dueReminders[0]._id, targetActiveUid)} className="p-1 text-orange-700 dark:text-orange-300 bg-transparent border-none cursor-pointer hover:opacity-75" title="Dismiss">
+              <X size={14} />
             </button>
           </div>
         </div>
       )}
 
-      {/* ── ⚠️ REOPENED PROJECTS BANNER (FOR ASSIGNEES) ── */}
+      {/* ── ⚠️ COMPACT REOPENED PROJECTS ── */}
       {reopenedProjectsForMe.length > 0 && (
-        <div className="bg-orange-50 dark:bg-orange-950/40 border-[1.5px] border-orange-300 dark:border-orange-800 rounded-[10px] py-2.5 px-3.5 flex items-center gap-2.5 shadow-[0_2px_6px_rgba(194,65,12,0.08)]">
-          <span className="text-lg">⚠️</span>
-          <div className="flex-1 text-xs text-orange-900 dark:text-orange-200">
-            <strong>Project{reopenedProjectsForMe.length > 1 ? 's' : ''} Reopened by Admin: </strong>
-            {reopenedProjectsForMe.map(p => `"${p.name}" (${p.reopenReason || 'Admin requested revisions'})`).join(', ')}
+        <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/70 rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <AlertCircle size={14} className="text-orange-600 shrink-0" />
+            <span className="text-orange-900 dark:text-orange-200 truncate">
+              <strong>Reopened Project{reopenedProjectsForMe.length > 1 ? 's' : ''}:</strong> {reopenedProjectsForMe.map(p => p.name).join(', ')}
+            </span>
           </div>
-          <button
-            onClick={() => navigate('/projects')}
-            className="py-1 px-2.5 bg-orange-700 text-white border-none rounded-md text-[11px] font-bold cursor-pointer hover:bg-orange-800 transition-colors"
-          >
-            View Projects
+          <button onClick={() => navigate('/projects')} className="py-1 px-2.5 bg-orange-600 hover:bg-orange-700 text-white border-none rounded text-[11px] font-bold cursor-pointer">
+            View →
           </button>
         </div>
       )}
 
-      {/* ── 📋 PROJECT COMPLETION APPROVALS QUEUE (ADMIN / HR PERSPECTIVE) ── */}
+      {/* ── 📋 COMPACT PROJECT COMPLETION APPROVALS ── */}
       {isUserAdminOrHR && pendingApprovalProjects.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border-[1.5px] border-purple-300 dark:border-purple-800 shadow-[0_4px_14px_rgba(147,51,234,0.08)] overflow-hidden">
-          <div className="py-2.5 px-4 bg-purple-50 dark:bg-purple-950/40 border-b border-purple-100 dark:border-purple-900/40 flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base">📋</span>
-              <div>
-                <span className="text-[13px] font-extrabold text-purple-950 dark:text-purple-200">
-                  Project Completion Review Queue ({pendingApprovalProjects.length})
-                </span>
-                <span className="text-[11px] text-purple-700 dark:text-purple-400 ml-1.5">
-                  Submitted for final sign-off
-                </span>
+        <div className="bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/70 rounded-lg py-2 px-3 flex flex-col gap-1.5 text-xs">
+          {pendingApprovalProjects.map(proj => (
+            <div key={proj._id} className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="py-0.5 px-1.5 rounded bg-purple-600 text-white text-[10px] font-bold">{proj.projectCode || 'PRJ'}</span>
+                <span className="font-bold text-slate-900 dark:text-white truncate">{proj.name}</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">• Awaiting sign-off ({proj.completionSubmittedBy || proj.creatorName || 'Member'})</span>
               </div>
-            </div>
-            <button
-              onClick={() => navigate('/projects')}
-              className="bg-transparent border-none text-purple-700 dark:text-purple-400 text-[11.5px] font-bold cursor-pointer underline hover:text-purple-900 dark:hover:text-purple-300"
-            >
-              Manage All in Projects →
-            </button>
-          </div>
-
-          <div className="p-2.5 px-3.5 flex flex-col gap-2">
-            {pendingApprovalProjects.map(proj => (
-              <div
-                key={proj._id}
-                className="flex items-center justify-between flex-wrap gap-2.5 py-2 px-3 rounded-lg bg-fuchsia-50/60 dark:bg-fuchsia-950/20 border border-fuchsia-200 dark:border-fuchsia-900/50"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="py-0.5 px-1.5 rounded bg-purple-600 text-white text-[10.5px] font-extrabold">
-                    {proj.projectCode || 'PRJ'}
-                  </span>
-                  <div>
-                    <div className="text-[12.5px] font-bold text-slate-900 dark:text-white">
-                      {proj.name}
-                    </div>
-                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                      Submitted by: <strong>{proj.completionSubmittedBy || proj.creatorName || 'Team Member'}</strong>
-                      {proj.completionSubmittedAt && ` • ${new Date(proj.completionSubmittedAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={async () => {
-                      await approveProjectCompletion(proj._id);
-                    }}
-                    className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-md bg-green-600 text-white border-none text-[11px] font-bold cursor-pointer shadow-xs hover:bg-green-700 transition-colors"
-                    title="Official Final Sign-off: Marks Project permanently Complete in database"
-                  >
-                    <span>✅ Final Approve</span>
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      const reason = window.prompt(`Enter reason to Reopen project "${proj.name}" (e.g. pending deliverables, missing documentation):`, 'Reopened by Admin for required revisions');
-                      if (reason && reason.trim()) {
-                        await reopenProject(proj._id, reason.trim());
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-md bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-[11px] font-bold cursor-pointer hover:bg-orange-100 dark:hover:bg-orange-900/50 transition-colors"
-                    title="Send project back to in-progress with revision notes"
-                  >
-                    <span>🔄 Reopen</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── ⏮️ LEFTOVER / PREVIOUS DAYS TASK REMINDER BANNER ── */}
-      {!isLeftoverDismissed && myLeftoverTasks.length > 0 && (
-        <div className="bg-red-50 dark:bg-red-950/40 border-[1.5px] border-red-400 dark:border-red-800 rounded-[10px] py-3 px-4 flex flex-col gap-2.5 shadow-[0_4px_14px_rgba(239,68,68,0.12)] relative">
-          {/* Header row */}
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
-                <Clock size={16} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10.5px] font-extrabold bg-red-100 dark:bg-red-900/60 text-red-800 dark:text-red-200 py-0.5 px-2 rounded uppercase tracking-wider">
-                    ⏮️ Leftover from Previous Day
-                  </span>
-                  <span className="text-xs font-bold text-red-700 dark:text-red-300">
-                    {myLeftoverTasks.length} task{myLeftoverTasks.length > 1 ? 's were' : ' was'} left incomplete
-                  </span>
-                </div>
-                <div className="text-[11px] text-red-900 dark:text-red-200 mt-0.5">
-                  Please take action: start working now, reschedule for future, snooze reminder, or mark completed.
-                </div>
-              </div>
-            </div>
-
-            {/* Pagination / navigation if multiple leftover tasks */}
-            <div className="flex items-center gap-1.5">
-              {myLeftoverTasks.length > 1 && (
-                <div className="flex items-center gap-1 mr-1.5">
-                  <button
-                    onClick={() => setActiveLeftoverIdx(i => Math.max(0, i - 1))}
-                    disabled={activeLeftoverIdx === 0}
-                    className={`py-1 px-1.5 rounded border border-red-300 dark:border-red-800 text-xs font-semibold ${activeLeftoverIdx === 0 ? 'bg-red-100 dark:bg-red-950/60 text-gray-400 cursor-default' : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 cursor-pointer'}`}
-                  >
-                    ◀
-                  </button>
-                  <span className="text-xs font-bold text-red-800 dark:text-red-300">
-                    {activeLeftoverIdx + 1} of {myLeftoverTasks.length}
-                  </span>
-                  <button
-                    onClick={() => setActiveLeftoverIdx(i => Math.min(myLeftoverTasks.length - 1, i + 1))}
-                    disabled={activeLeftoverIdx === myLeftoverTasks.length - 1}
-                    className={`py-1 px-1.5 rounded border border-red-300 dark:border-red-800 text-xs font-semibold ${activeLeftoverIdx === myLeftoverTasks.length - 1 ? 'bg-red-100 dark:bg-red-950/60 text-gray-400 cursor-default' : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 cursor-pointer'}`}
-                  >
-                    ▶
-                  </button>
-                </div>
-              )}
-              <button
-                onClick={handleDismissLeftover}
-                title="Dismiss reminder banner"
-                className="border-none bg-transparent text-red-800 dark:text-red-300 text-sm cursor-pointer py-0.5 px-1.5 rounded hover:bg-red-200/50 dark:hover:bg-red-900/40 transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          {/* Active Leftover Task Item */}
-          {(() => {
-            const currentLeftover = myLeftoverTasks[activeLeftoverIdx] || myLeftoverTasks[0];
-            if (!currentLeftover) return null;
-
-            // Calculate how many days ago it was due
-            const diffDays = currentLeftover.dueDate
-              ? Math.max(1, Math.round((new Date(todayStr) - new Date(currentLeftover.dueDate)) / (1000 * 60 * 60 * 24)))
-              : 1;
-
-            return (
-              <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/60 rounded-lg py-2.5 px-3.5 flex items-center justify-between flex-wrap gap-2.5">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11px] font-extrabold text-red-600 dark:text-red-400">
-                      #{currentLeftover.taskCode || 'TSK'}:
-                    </span>
-                    <span className="text-[13px] font-bold text-slate-800 dark:text-white">
-                      {currentLeftover.title}
-                    </span>
-                    {currentLeftover.projectName && (
-                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 py-px px-1.5 rounded font-semibold">
-                        📁 {currentLeftover.projectName}
-                      </span>
-                    )}
-                    <span className="text-[10px] bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 py-px px-1.5 rounded font-bold">
-                      Due {diffDays === 1 ? 'Yesterday' : `${diffDays} days ago`} ({currentLeftover.dueDate || 'Past Due'})
-                    </span>
-                  </div>
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-1">
-                    Priority: <strong className={`capitalize ${currentLeftover.priority === 'urgent' ? 'text-red-600 dark:text-red-400' : currentLeftover.priority === 'high' ? 'text-orange-600 dark:text-orange-400' : 'text-slate-600 dark:text-slate-300'}`}>{currentLeftover.priority || 'medium'}</strong> • Logged so far: <strong>{currentLeftover.hoursLoggedText || formatTimeDurationSafe(currentLeftover.timerSeconds || 0)}</strong>
-                    {currentLeftover.assignedBy && ` • Assigned by: ${currentLeftover.assignedBy}`}
-                  </div>
-                </div>
-
-                {/* Quick 1-Click Action Buttons */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {/* Work Now / Start Timer */}
-                  <button
-                    onClick={() => {
-                      startTaskTimer(currentLeftover._id, { forceOverdue: true });
-                      setActiveSelectedTaskId(currentLeftover._id);
-                    }}
-                    className="inline-flex items-center gap-1 py-1.5 px-3 rounded-md bg-red-600 text-white border-none text-[11.5px] font-bold cursor-pointer shadow-xs hover:bg-red-700 transition-colors"
-                    title="Start timer and work on this leftover task now"
-                  >
-                    <Play size={11} fill="#fff" />
-                    <span>Work Now</span>
-                  </button>
-
-                  {/* Quick Reschedule for Future (+1 Day / Tomorrow) */}
-                  <button
-                    onClick={async () => {
-                      const tomorrow = new Date();
-                      tomorrow.setDate(tomorrow.getDate() + 1);
-                      const tomorrowStr = getLocalDateString(tomorrow);
-                      if (rescheduleTaskForFuture) {
-                        await rescheduleTaskForFuture(currentLeftover._id, tomorrowStr, 'Rescheduled to tomorrow from Leftover Reminder');
-                        addToast(`📅 Task rescheduled to tomorrow (${tomorrowStr})`, 'success');
-                      }
-                    }}
-                    className="py-1.5 px-2.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[11.5px] font-semibold cursor-pointer hover:bg-blue-100 transition-colors"
-                    title="Move deadline to Tomorrow (+1 Day)"
-                  >
-                    📅 +1d Tomorrow
-                  </button>
-
-                  {/* Reschedule +7 Days */}
-                  <button
-                    onClick={async () => {
-                      const nextWeek = new Date();
-                      nextWeek.setDate(nextWeek.getDate() + 7);
-                      const nextWeekStr = getLocalDateString(nextWeek);
-                      if (rescheduleTaskForFuture) {
-                        await rescheduleTaskForFuture(currentLeftover._id, nextWeekStr, 'Rescheduled to next week (+7d)');
-                        addToast(`📅 Task rescheduled to next week (${nextWeekStr})`, 'success');
-                      }
-                    }}
-                    className="py-1.5 px-2.5 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11.5px] font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                    title="Move deadline to Next Week (+7 Days)"
-                  >
-                    +7d Next Week
-                  </button>
-
-                  {/* Snooze / Remind Later */}
-                  <button
-                    onClick={() => {
-                      setSnoozeTaskTarget(currentLeftover);
-                      setIsSnoozeModalOpen(true);
-                    }}
-                    className="py-1.5 px-2.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[11.5px] font-semibold cursor-pointer hover:bg-amber-200 transition-colors"
-                    title="Set reminder or snooze task"
-                  >
-                    ⏰ Snooze
-                  </button>
-
-                  {/* Mark Completed */}
-                  <button
-                    onClick={async () => {
-                      await completeTask(currentLeftover._id, 'Completed leftover task', false);
-                      addToast('✅ Leftover task marked as completed!', 'success');
-                    }}
-                    className="py-1.5 px-2.5 rounded-md bg-green-100 text-green-700 border border-green-200 text-[11.5px] font-semibold cursor-pointer hover:bg-green-200 transition-colors"
-                    title="Mark this leftover task as completed"
-                  >
-                    <CheckCircle2 size={12} className="inline mr-1" />
-                    Done
-                  </button>
-
-                  {/* Open Detail Modal (Full history + custom reschedule) */}
-                  <button
-                    onClick={() => setSelectedTask(currentLeftover)}
-                    className="py-1.5 px-2 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                    title="View details & assignment history"
-                  >
-                    Details
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* ── 📬 REAL-TIME RESIGNATION DECISION ALERT BANNER ── */}
-      {myResignation && (
-        myResignation.status === 'approved' && !myResignation.isRelieved ? (
-          <div className="rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-[1.5px] border-emerald-300 dark:border-emerald-800 shadow-[0_4px_12px_rgba(16,185,129,0.12)]">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-[9px] text-white flex items-center justify-center shrink-0 bg-emerald-500 shadow-xs">
-                <CheckCircle2 size={20} />
-              </div>
-              <div>
-                <div className="text-[13.5px] font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
-                  <span>🎉 Resignation Request Accepted & Approved!</span>
-                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-300">
-                    Serving Notice
-                  </span>
-                </div>
-                <div className="text-xs mt-0.5 text-emerald-700 dark:text-emerald-300">
-                  <span>Approved by <strong>{myResignation.reviewedByName || 'HR / Executive Leadership'}</strong></span>
-                  <span className="mx-1.5 opacity-60">•</span>
-                  <span>Approved Last Working Day: <strong>{myResignation.approvedLastWorkingDay || myResignation.proposedLastWorkingDay}</strong></span>
-                  {myResignation.reviewRemarks && (
-                    <>
-                      <span className="mx-1.5 opacity-60">•</span>
-                      <span className="italic">"{myResignation.reviewRemarks}"</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsResignationModalOpen(true)}
-                className="text-white border-none py-1.5 px-3.5 rounded-lg text-xs font-bold cursor-pointer transition-colors bg-emerald-600 hover:bg-emerald-700 shadow-xs"
-              >
-                View Separation Details
-              </button>
-            </div>
-          </div>
-        ) : myResignation.status === 'pending' ? (
-          <div className="rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 bg-amber-50 dark:bg-amber-950/40 border-[1.5px] border-amber-300 dark:border-amber-800 shadow-[0_4px_12px_rgba(245,158,11,0.12)]">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-[9px] text-white flex items-center justify-center shrink-0 bg-amber-500 shadow-xs">
-                <Clock size={20} />
-              </div>
-              <div>
-                <div className="text-[13.5px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  <span>⏳ Resignation Request Under Review</span>
-                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-300">
-                    Pending
-                  </span>
-                </div>
-                <div className="text-xs mt-0.5 text-amber-700 dark:text-amber-300">
-                  <span>Submitted on <strong>{myResignation.submissionDate}</strong></span>
-                  <span className="mx-1.5 opacity-60">•</span>
-                  <span>Proposed Last Working Day: <strong>{myResignation.proposedLastWorkingDay}</strong></span>
-                  <span className="mx-1.5 opacity-60">•</span>
-                  <span>Awaiting Executive / HR Clearance</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsResignationModalOpen(true)}
-                className="text-white border-none py-1.5 px-3.5 rounded-lg text-xs font-bold cursor-pointer transition-colors bg-amber-600 hover:bg-amber-700 shadow-xs"
-              >
-                View Status
-              </button>
-            </div>
-          </div>
-        ) : null
-      )}
-
-      {/* ── 📬 REAL-TIME LEAVE DECISION ALERT BANNER ── */}
-      {myDecidedLeaves.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {myDecidedLeaves.map(leave => (
-            <div
-              key={leave._id}
-              className={`rounded-[10px] py-3 px-4 flex items-center justify-between flex-wrap gap-2.5 ${leave.status === 'approved' ? 'bg-emerald-50 dark:bg-emerald-950/40 border-[1.5px] border-emerald-300 dark:border-emerald-800 shadow-[0_4px_12px_rgba(16,185,129,0.12)]' : 'bg-rose-50 dark:bg-rose-950/40 border-[1.5px] border-rose-300 dark:border-rose-800 shadow-[0_4px_12px_rgba(239,68,68,0.12)]'}`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-[9px] text-white flex items-center justify-center shrink-0 ${leave.status === 'approved' ? 'bg-emerald-500' : 'bg-red-500'}`}>
-                  {leave.status === 'approved' ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
-                </div>
-                <div>
-                  <div className={`text-[13.5px] font-bold ${leave.status === 'approved' ? 'text-emerald-900 dark:text-emerald-200' : 'text-red-900 dark:text-red-200'}`}>
-                    {leave.status === 'approved' ? '🎉 Leave Application Approved!' : '⚠️ Leave Application Declined'}
-                  </div>
-                  <div className={`text-xs mt-0.5 ${leave.status === 'approved' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`}>
-                    <strong>{leave.leaveType} ({leave.durationText || `${leave.durationDays} Days`})</strong> • 📅 {leave.startDate} to {leave.endDate}
-                    <span className="mx-1.5 opacity-60">•</span>
-                    <span>
-                      {leave.status === 'approved'
-                        ? `Approved by ${leave.approvedBy || leave.actionBy || 'Admin'}${leave.actionDateFormatted ? ` on ${leave.actionDateFormatted}` : ''}`
-                        : `Reviewed by ${leave.rejectedBy || leave.actionBy || 'Admin'}${leave.actionDateFormatted ? ` on ${leave.actionDateFormatted}` : ''}${leave.rejectionReason ? ` — Reason: "${leave.rejectionReason}"` : ''}`}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => acknowledgeLeave(leave._id)}
-                  className={`text-white border-none py-1.5 px-3.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${leave.status === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'}`}
-                >
-                  ✓ Acknowledge & Dismiss
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button onClick={async () => { await approveProjectCompletion(proj._id); }} className="py-1 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white border-none text-[11px] font-bold cursor-pointer">
+                  ✓ Approve
                 </button>
                 <button
-                  onClick={() => navigate('/leaves')}
-                  className="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 py-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                  onClick={async () => {
+                    const reason = window.prompt(`Enter reason to Reopen project "${proj.name}":`, 'Reopened by Admin for required revisions');
+                    if (reason && reason.trim()) await reopenProject(proj._id, reason.trim());
+                  }}
+                  className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-[11px] font-semibold cursor-pointer"
                 >
-                  View Details
+                  Reopen
                 </button>
               </div>
             </div>
@@ -2814,48 +2438,168 @@ export const DashboardPage = () => {
         </div>
       )}
 
-      {/* ── 📞 TOP ALERT BANNER: CRM LEADS SCHEDULED FOR FOLLOW-UP TODAY OR OVERDUE ── */}
-      {activeLeadFollowUps.total > 0 && !dismissedTopAlerts.includes(`lead_followup_${todayStr}`) && (
-        <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-sky-950/30 border-[1.5px] border-emerald-300 dark:border-emerald-800/80 rounded-[12px] py-3 px-4 flex items-center justify-between flex-wrap gap-3 shadow-[0_4px_16px_rgba(16,185,129,0.12)]">
-          <div className="flex items-center gap-3.5 flex-1 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <PhoneCall size={20} className="animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[14px] font-extrabold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5">
-                  📞 CRM Follow-Up Alert: {activeLeadFollowUps.total} Client Lead{activeLeadFollowUps.total > 1 ? 's' : ''} Need Attention!
+      {/* ── ⏮️ COMPACT LEFTOVER TASK BAR ── */}
+      {!isLeftoverDismissed && myLeftoverTasks.length > 0 && (() => {
+        const currentLeftover = myLeftoverTasks[activeLeftoverIdx] || myLeftoverTasks[0];
+        if (!currentLeftover) return null;
+        return (
+          <div className="bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/70 rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Clock size={14} className="text-rose-600 shrink-0" />
+              <span className="text-[10px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 rounded uppercase shrink-0">
+                Leftover ({activeLeftoverIdx + 1}/{myLeftoverTasks.length})
+              </span>
+              <span className="font-bold text-slate-900 dark:text-white truncate">
+                #{currentLeftover.taskCode || 'TSK'}: {currentLeftover.title}
+              </span>
+              {currentLeftover.dueDate && (
+                <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium shrink-0">
+                  Due {currentLeftover.dueDate}
                 </span>
-                {activeLeadFollowUps.today.length > 0 && (
-                  <span className="text-[10.5px] font-extrabold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                    🔔 {activeLeadFollowUps.today.length} Due Today
-                  </span>
-                )}
-                {activeLeadFollowUps.overdue.length > 0 && (
-                  <span className="text-[10.5px] font-extrabold bg-red-100 dark:bg-red-900/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800 px-2 py-0.5 rounded-full animate-pulse">
-                    ⚠️ {activeLeadFollowUps.overdue.length} Overdue
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-emerald-950 dark:text-emerald-200/90 mt-0.5">
-                Clients: <strong>{([...activeLeadFollowUps.today, ...activeLeadFollowUps.overdue].slice(0, 3).map(l => l.companyName || l.client || l.name).join(', '))}</strong>
-                {activeLeadFollowUps.total > 3 && ` and ${activeLeadFollowUps.total - 3} more`}
-              </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              {myLeftoverTasks.length > 1 && (
+                <div className="inline-flex items-center gap-0.5 mr-1">
+                  <button
+                    onClick={() => setActiveLeftoverIdx(i => Math.max(0, i - 1))}
+                    disabled={activeLeftoverIdx === 0}
+                    className="p-1 rounded border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-800 text-rose-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft size={11} />
+                  </button>
+                  <button
+                    onClick={() => setActiveLeftoverIdx(i => Math.min(myLeftoverTasks.length - 1, i + 1))}
+                    disabled={activeLeftoverIdx === myLeftoverTasks.length - 1}
+                    className="p-1 rounded border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-800 text-rose-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronRight size={11} />
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={() => {
+                  startTaskTimer(currentLeftover._id, { forceOverdue: true });
+                  setActiveSelectedTaskId(currentLeftover._id);
+                }}
+                className="inline-flex items-center gap-1 py-1 px-2.5 rounded bg-rose-600 hover:bg-rose-700 text-white border-none text-[11px] font-bold cursor-pointer"
+              >
+                <Play size={10} fill="#fff" /> Work
+              </button>
+              <button
+                onClick={async () => {
+                  const tomorrow = new Date();
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  const tomorrowStr = getLocalDateString(tomorrow);
+                  if (rescheduleTaskForFuture) {
+                    await rescheduleTaskForFuture(currentLeftover._id, tomorrowStr, 'Rescheduled to tomorrow from Leftover Reminder');
+                    addToast(`Task rescheduled to tomorrow (${tomorrowStr})`, 'success');
+                  }
+                }}
+                className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer hover:bg-slate-50"
+              >
+                +1d
+              </button>
+              <button
+                onClick={() => {
+                  setSnoozeTaskTarget(currentLeftover);
+                  setIsSnoozeModalOpen(true);
+                }}
+                className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold cursor-pointer hover:bg-amber-50"
+              >
+                Snooze
+              </button>
+              <button
+                onClick={async () => {
+                  await completeTask(currentLeftover._id, 'Completed leftover task', false);
+                  addToast('Leftover task marked as completed!', 'success');
+                }}
+                className="py-1 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white border-none text-[11px] font-bold cursor-pointer"
+              >
+                Done
+              </button>
+              <button
+                onClick={() => setSelectedTask(currentLeftover)}
+                className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer"
+              >
+                Details
+              </button>
+              <button
+                onClick={handleDismissLeftover}
+                title="Dismiss"
+                className="p-1 text-rose-700 dark:text-rose-300 bg-transparent border-none cursor-pointer hover:opacity-75"
+              >
+                <X size={14} />
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => navigate('/leads?filter=followup')}
-              className="py-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border-none text-xs font-bold cursor-pointer shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5"
+        );
+      })()}
+
+      {/* ── 📬 COMPACT RESIGNATION STATUS BAR ── */}
+      {myResignation && ((myResignation.status === 'approved' && !myResignation.isRelieved) || myResignation.status === 'pending') && (
+        <div className={`rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs border ${myResignation.status === 'approved' ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200' : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'}`}>
+          <div className="flex items-center gap-2 min-w-0">
+            {myResignation.status === 'approved' ? <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> : <Clock size={14} className="text-amber-600 shrink-0" />}
+            <span className="truncate">
+              <strong>{myResignation.status === 'approved' ? 'Resignation Approved (Serving Notice)' : 'Resignation Under Review'}</strong> • LWD: <strong>{myResignation.approvedLastWorkingDay || myResignation.proposedLastWorkingDay}</strong>
+            </span>
+          </div>
+          <button
+            onClick={() => setIsResignationModalOpen(true)}
+            className={`py-1 px-2.5 rounded text-white border-none text-[11px] font-bold cursor-pointer ${myResignation.status === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700'}`}
+          >
+            View Details
+          </button>
+        </div>
+      )}
+
+      {/* ── 📬 COMPACT LEAVE DECISION BAR ── */}
+      {myDecidedLeaves.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          {myDecidedLeaves.map(leave => (
+            <div
+              key={leave._id}
+              className={`rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs border ${leave.status === 'approved' ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'}`}
             >
-              <span>Open Leads CRM →</span>
+              <div className="flex items-center gap-2 min-w-0">
+                {leave.status === 'approved' ? <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> : <AlertCircle size={14} className="text-rose-600 shrink-0" />}
+                <span className="truncate">
+                  <strong>{leave.status === 'approved' ? 'Leave Approved:' : 'Leave Declined:'}</strong> {leave.leaveType} ({leave.startDate} to {leave.endDate})
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => acknowledgeLeave(leave._id)}
+                  className={`py-1 px-2.5 rounded text-white border-none text-[11px] font-bold cursor-pointer ${leave.status === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}
+                >
+                  ✓ Acknowledge
+                </button>
+                <button onClick={() => navigate('/leaves')} className="py-1 px-2 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer">
+                  Details
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── 📞 COMPACT CRM FOLLOW-UP BAR ── */}
+      {activeLeadFollowUps.total > 0 && !dismissedTopAlerts.includes(`lead_followup_${todayStr}`) && (
+        <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-lg py-2 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <PhoneCall size={14} className="text-emerald-600 shrink-0" />
+            <span className="text-emerald-950 dark:text-emerald-200 truncate">
+              <strong>CRM Follow-Ups ({activeLeadFollowUps.total}):</strong> {[...activeLeadFollowUps.today, ...activeLeadFollowUps.overdue].slice(0, 3).map(l => l.companyName || l.client || l.name).join(', ')}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={() => navigate('/leads?filter=followup')} className="py-1 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white border-none text-[11px] font-bold cursor-pointer">
+              Open Leads →
             </button>
-            <button
-              onClick={() => dismissTopAlert(`lead_followup_${todayStr}`)}
-              className="p-1.5 rounded-lg bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 border border-emerald-200 dark:border-emerald-900/60 cursor-pointer flex items-center justify-center transition-colors"
-              title="Dismiss alert from top for today"
-            >
-              <X size={16} />
+            <button onClick={() => dismissTopAlert(`lead_followup_${todayStr}`)} className="p-1 text-emerald-700 dark:text-emerald-300 bg-transparent border-none cursor-pointer hover:opacity-75" title="Dismiss">
+              <X size={14} />
             </button>
           </div>
         </div>
