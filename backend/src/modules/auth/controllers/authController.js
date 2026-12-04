@@ -80,6 +80,8 @@ const buildSessionUser = (employee) => {
     isDelegatedAdmin,
     delegationExpiresAt: employee.delegationExpiresAt || null,
     status: employee.status || 'active',
+    onboardingStatus: employee.onboardingStatus || 'approved',
+    onboardingRejectionReason: employee.onboardingRejectionReason || '',
     shiftTiming: employee.shiftTiming || '',
     workMode: employee.workMode || 'Office',
     phone: employee.phone || '',

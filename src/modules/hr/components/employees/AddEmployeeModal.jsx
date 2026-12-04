@@ -154,6 +154,38 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
 
   const [showNewRoleInput, setShowNewRoleInput] = useState(false);
   const [newRoleInput, setNewRoleInput] = useState('');
+  const [preUploadedDocs, setPreUploadedDocs] = useState([]);
+
+  const handlePreDocAttach = async (docType, file) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('Document size must be under 5 MB', 'error');
+      return;
+    }
+    try {
+      const fileDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+      setPreUploadedDocs(prev => [
+        ...prev.filter(d => d.docType !== docType),
+        {
+          docType,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          fileSize: file.size >= 1024 * 1024
+            ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+            : `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          fileSizeBytes: file.size,
+          fileDataUrl
+        }
+      ]);
+    } catch (_) {
+      addToast('Could not read file', 'error');
+    }
+  };
 
   const companySettings = getCompanySettings();
   const companyDefaultShift = `${companySettings.shiftStartTime || '10:00 AM'} - ${companySettings.shiftEndTime || '07:00 PM'}`;
@@ -376,10 +408,11 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
         localStorage.setItem('EMS_SALARY_MAP', JSON.stringify(savedMap));
       } catch (e) {}
 
+      const hasPreDocs = preUploadedDocs.length > 0;
       const created = await addEmployee({
         ...formData,
         employeeCode: empCode,
-        onboardingStatus: formData.systemRole === 'admin' ? 'approved' : 'pending_documents',
+        onboardingStatus: (formData.systemRole === 'admin' || hasPreDocs) ? 'approved' : 'pending_documents',
         dob: formData.dob || '',
         phone: formData.phone || '',
         gender: formData.gender || 'Male',
@@ -450,6 +483,31 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
         }
       } catch (e) {
         console.warn('Welcome message dispatch notice:', e);
+      }
+
+      if (hasPreDocs && created) {
+        for (const docItem of preUploadedDocs) {
+          fetch(`${API_BASE}/documents`, {
+            method: 'POST',
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              title: `${formData.name} - ${docItem.docType}`,
+              docType: docItem.docType,
+              employeeId: String(created?._id || ''),
+              employeeCode: empCode,
+              employeeName: formData.name,
+              department: formData.department,
+              fileName: docItem.fileName,
+              mimeType: docItem.mimeType,
+              fileSize: docItem.fileSize,
+              fileSizeBytes: docItem.fileSizeBytes,
+              fileDataUrl: docItem.fileDataUrl,
+              status: 'verified',
+              isOnboarding: false
+            })
+          }).catch(() => {});
+        }
+        setPreUploadedDocs([]);
       }
 
       addToast({
@@ -1308,6 +1366,47 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                 className="filter-input w-full h-9 pl-2.5 font-bold"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Optional: Upload Onboarding Documents Now (Skips First-Login Upload Gate) */}
+        <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl p-3 px-3.5">
+          <div className="flex items-center justify-between flex-wrap gap-1 mb-2">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              📄 Onboarding Documents (Optional)
+            </span>
+            <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+              {preUploadedDocs.length > 0
+                ? '✓ Docs attached — employee will enter CRM directly on login'
+                : 'Skip to require document upload on employee first login'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {['Aadhaar Card', 'PAN Card', 'Resume / CV'].map((docType) => {
+              const attached = preUploadedDocs.find(d => d.docType === docType);
+              return (
+                <label
+                  key={docType}
+                  className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                    attached
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="truncate">{attached ? `✓ ${attached.fileName}` : `+ ${docType}`}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handlePreDocAttach(docType, f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              );
+            })}
           </div>
         </div>
 
