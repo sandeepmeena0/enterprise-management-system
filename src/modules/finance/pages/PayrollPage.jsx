@@ -332,66 +332,28 @@ export const PayrollPage = () => {
           </div>
         </div>
 
-        {/* 4 Summary KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* 1. Monthly Direct In-Hand */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-3 px-4 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <DollarSign size={18} />
-            </div>
+        {/* Compact 1-Line Salary Summary Strip */}
+        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between flex-wrap gap-x-5 gap-y-1.5 text-xs">
+          <div className="flex items-center gap-4 flex-wrap">
             <div>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Monthly In-Hand Package</span>
-              <div className="text-xl font-black text-slate-900 dark:text-slate-100 leading-tight">
-                ₹{mySalary.toLocaleString('en-IN')}
-              </div>
-              <span className="text-[10px] text-blue-600 font-semibold">{selectedMonth}</span>
+              <span className="text-slate-500 dark:text-slate-400">Monthly Package:</span>{' '}
+              <strong className="text-slate-900 dark:text-slate-100">₹{mySalary.toLocaleString('en-IN')}</strong>
+            </div>
+            <span className="text-slate-200 dark:text-slate-700">|</span>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">Net Payable:</span>{' '}
+              <strong className="text-emerald-600 dark:text-emerald-400">₹{netTakeHome.toLocaleString('en-IN')}</strong>{' '}
+              <span className="text-[11px] text-slate-400">({isCurrentMonthDisbursed ? 'Disbursed' : 'Pending'})</span>
+            </div>
+            <span className="text-slate-200 dark:text-slate-700">|</span>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">Deductions:</span>{' '}
+              <strong className="text-rose-600 dark:text-rose-400">₹{totalDeductions.toLocaleString('en-IN')}</strong>{' '}
+              <span className="text-[11px] text-slate-400">({payroll.totalLopDays > 0 ? `${payroll.totalLopDays}d LOP` : 'Full Attendance'})</span>
             </div>
           </div>
-
-          {/* 2. Net Take-Home Pay */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-3 px-4 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <CreditCard size={18} />
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Net Payable This Month</span>
-              <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 leading-tight">
-                ₹{netTakeHome.toLocaleString('en-IN')}
-              </div>
-              <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold">
-                {isCurrentMonthDisbursed ? '✓ Disbursed to Bank' : '⏳ Pending Cycle'}
-              </span>
-            </div>
-          </div>
-
-          {/* 3. Deductions & LOP */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-3 px-4 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-              <ArrowUpDown size={18} />
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Attendance Deductions</span>
-              <div className="text-xl font-black text-rose-600 dark:text-rose-400 leading-tight">
-                ₹{totalDeductions.toLocaleString('en-IN')}
-              </div>
-              <span className="text-[10px] text-slate-500">
-                {payroll.totalLopDays > 0 ? `${payroll.totalLopDays}d Loss of Pay (LOP)` : 'Full Attendance'}
-              </span>
-            </div>
-          </div>
-
-          {/* 4. Annual Package */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl p-3 px-4 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-              <Building2 size={18} />
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Annual Equivalent</span>
-              <div className="text-xl font-black text-purple-700 dark:text-purple-400 leading-tight">
-                ₹{(mySalary * 12).toLocaleString('en-IN')}
-              </div>
-              <span className="text-[10px] text-slate-500">₹{(mySalary * 12 / 100000).toFixed(2)} LPA In-Hand</span>
-            </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            Annual: <strong className="text-purple-700 dark:text-purple-400">₹{(mySalary * 12).toLocaleString('en-IN')}</strong> ({(mySalary * 12 / 100000).toFixed(2)} LPA)
           </div>
         </div>
 
@@ -660,62 +622,26 @@ export const PayrollPage = () => {
         </div>
       </div>
 
-      {/* Metric Cards (Responsive Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {/* Total Payroll */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <DollarSign size={16} />
-          </div>
+      {/* Compact 1-Line Payroll Summary Strip */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between flex-wrap gap-x-5 gap-y-1.5 text-xs">
+        <div className="flex items-center gap-4 flex-wrap">
           <div>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Payroll Expense</span>
-            <div className="text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-              ₹{totalGross.toLocaleString('en-IN')}
-            </div>
-            <span className="text-[10.5px] text-green-600 font-semibold">Gross for {selectedMonth}</span>
+            <span className="text-slate-500 dark:text-slate-400">Gross ({selectedMonth}):</span>{' '}
+            <strong className="text-slate-900 dark:text-slate-100">₹{totalGross.toLocaleString('en-IN')}</strong>
+          </div>
+          <span className="text-slate-200 dark:text-slate-700">|</span>
+          <div>
+            <span className="text-slate-500 dark:text-slate-400">Net In-Hand:</span>{' '}
+            <strong className="text-emerald-600 dark:text-emerald-400">₹{totalNetPay.toLocaleString('en-IN')}</strong>
+          </div>
+          <span className="text-slate-200 dark:text-slate-700">|</span>
+          <div>
+            <span className="text-slate-500 dark:text-slate-400">Deductions:</span>{' '}
+            <strong className="text-rose-600 dark:text-rose-400">₹{totalDeductions.toLocaleString('en-IN')}</strong>
           </div>
         </div>
-
-        {/* Net Disbursed */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-green-50 dark:bg-green-950/60 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
-            <CreditCard size={16} />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Net In-Hand Pay</span>
-            <div className="text-lg font-extrabold text-green-700 dark:text-emerald-400 leading-tight">
-              ₹{totalNetPay.toLocaleString('en-IN')}
-            </div>
-            <span className="text-[10.5px] text-slate-500">Direct Bank Transfers</span>
-          </div>
-        </div>
-
-        {/* Deductions & Taxes */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-            <ArrowUpDown size={16} />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Deductions</span>
-            <div className="text-lg font-extrabold text-red-700 dark:text-rose-400 leading-tight">
-              ₹{totalDeductions.toLocaleString('en-IN')}
-            </div>
-            <span className="text-[10.5px] text-slate-500">PF, PT, TDS & LOP withheld</span>
-          </div>
-        </div>
-
-        {/* Workforce on Payroll */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-            <Building2 size={16} />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Active Payees</span>
-            <div className="text-lg font-extrabold text-purple-700 dark:text-purple-400 leading-tight">
-              {employees.length} Members
-            </div>
-            <span className="text-[10.5px] text-green-600 font-semibold">100% active database</span>
-          </div>
+        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          Active Payees: <strong className="text-purple-700 dark:text-purple-400">{employees.length}</strong>
         </div>
       </div>
 
@@ -753,24 +679,19 @@ export const PayrollPage = () => {
           </div>
         </div>
 
-        {/* Mobile Swipe Hint */}
-        <div className="xl:hidden px-3.5 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-          <span>👉 Swipe horizontally for Attendance, Deductions & Net In-Hand</span>
-        </div>
-
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wider whitespace-nowrap">
-                <th className="p-2 px-2.5">Employee</th>
-                <th className="p-2 px-2.5">Designation & Dept</th>
-                <th className="p-2 px-2.5">Agreed In-Hand Salary</th>
-                <th className="p-2 px-2.5">Attendance & Paid Days</th>
-                <th className="p-2 px-2.5">LOP Deductions</th>
-                <th className="p-2 px-2.5">Net Payable In-Hand</th>
-                <th className="p-2 px-2.5 text-center">Status</th>
-                <th className="p-2 px-2.5 text-right">Compensation Actions</th>
+                <th className="p-2 px-2">Employee</th>
+                <th className="p-2 px-2">Role / Dept</th>
+                <th className="p-2 px-2">In-Hand</th>
+                <th className="p-2 px-2">Paid Days</th>
+                <th className="p-2 px-2">LOP</th>
+                <th className="p-2 px-2">Net Pay</th>
+                <th className="p-2 px-2 text-center">Status</th>
+                <th className="p-2 px-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -788,24 +709,24 @@ export const PayrollPage = () => {
                     className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     {/* Employee info */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                    <td className="py-1.5 px-2 whitespace-nowrap max-w-[180px]">
+                      <div className="flex items-center gap-2 min-w-0">
                         <img
                           src={emp.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(emp.name)}`}
                           alt={emp.name}
-                          className="w-[26px] h-[26px] rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                          className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                         />
-                        <div>
-                          <div className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-tight">{emp.name}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-tight truncate">{emp.name}</div>
                           <div className="flex items-center gap-1 mt-[1px]">
-                            <span className="text-[10.5px] text-slate-500">{emp.employeeCode}</span>
+                            <span className="text-[10px] text-slate-500">{emp.employeeCode}</span>
                             {revisionPercent && (
-                              <span className={`inline-flex items-center gap-0.5 text-[9.5px] font-extrabold px-1 py-[1px] rounded border ${
+                              <span className={`inline-flex items-center gap-0.5 text-[9px] font-extrabold px-1 py-0 rounded border ${
                                 isPositiveHike
                                   ? 'text-green-700 bg-green-100 border-green-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
                                   : 'text-red-700 bg-red-100 border-red-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
                               }`}>
-                                {isPositiveHike ? <TrendingUp size={9} /> : <TrendingDown size={9} />}
+                                {isPositiveHike ? <TrendingUp size={8} /> : <TrendingDown size={8} />}
                                 {isPositiveHike ? `+${revisionPercent}%` : `-${revisionPercent}%`}
                               </span>
                             )}
@@ -815,124 +736,104 @@ export const PayrollPage = () => {
                     </td>
 
                     {/* Role & Department */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs">{emp.role}</div>
-                      <div className="text-[10.5px] text-slate-500">{emp.department}</div>
+                    <td className="py-1.5 px-2 whitespace-nowrap max-w-[140px]">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 text-[11.5px] truncate" title={emp.role}>{emp.role}</div>
+                      <div className="text-[10px] text-slate-500 truncate" title={emp.department}>{emp.department}</div>
                     </td>
 
                     {/* Agreed Monthly In-Hand */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="font-extrabold text-slate-900 dark:text-slate-100 text-xs">
+                    <td className="py-1.5 px-2 whitespace-nowrap">
+                      <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
                         ₹{p.monthlyGross.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        ₹{p.dailyRate.toLocaleString('en-IN')}/day
+                        ₹{p.dailyRate.toLocaleString('en-IN')}/d
                       </div>
                     </td>
 
                     {/* Attendance & Paid Days */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                        {p.paidDays} / {p.daysInMonth} Days
+                    <td className="py-1.5 px-2 whitespace-nowrap">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                        {p.paidDays}/{p.daysInMonth}d
                       </div>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-1 py-0.5 rounded font-semibold border border-emerald-200 dark:border-emerald-800">
-                          {p.presentDays}P
-                        </span>
-                        {p.halfDays > 0 && (
-                          <span className="text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 px-1 py-0.5 rounded font-semibold border border-amber-200 dark:border-amber-800">
-                            {p.halfDays}HD
-                          </span>
-                        )}
-                        {p.absentDays > 0 && (
-                          <span className="text-[10px] bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 px-1 py-0.5 rounded font-semibold border border-rose-200 dark:border-rose-800">
-                            {p.absentDays}A
-                          </span>
-                        )}
-                        {p.unpaidLeaveDays > 0 && (
-                          <span className="text-[10px] bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 px-1 py-0.5 rounded font-semibold border border-purple-200 dark:border-purple-800">
-                            {p.unpaidLeaveDays} LOP
-                          </span>
-                        )}
+                      <div className="text-[10px] text-slate-500">
+                        {p.presentDays}P{p.halfDays > 0 ? ` • ${p.halfDays}HD` : ''}{p.absentDays > 0 ? ` • ${p.absentDays}A` : ''}{p.unpaidLeaveDays > 0 ? ` • ${p.unpaidLeaveDays}LOP` : ''}
                       </div>
                     </td>
 
                     {/* LOP Deductions */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
+                    <td className="py-1.5 px-2 whitespace-nowrap">
                       {p.totalLopDeduction > 0 ? (
-                        <div>
+                        <div title={`${p.totalLopDays}d LOP (${p.absentDays} absent, ${p.halfDays} half-day)`}>
                           <div className="text-red-700 dark:text-rose-400 font-bold text-xs">
                             -₹{p.totalLopDeduction.toLocaleString('en-IN')}
                           </div>
                           <div className="text-[10px] text-amber-600 dark:text-amber-400">
-                            {p.totalLopDays}d LOP ({p.absentDays} absent, {p.halfDays} half-day)
+                            {p.totalLopDays}d LOP
                           </div>
                         </div>
                       ) : (
                         <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
-                          ₹0 (Full Attendance)
+                          ₹0
                         </span>
                       )}
                     </td>
 
                     {/* Net Pay */}
-                    <td className="py-[7px] px-2.5 font-extrabold text-green-700 dark:text-emerald-400 text-[13px] whitespace-nowrap">
+                    <td className="py-1.5 px-2 font-extrabold text-green-700 dark:text-emerald-400 text-xs whitespace-nowrap">
                       ₹{p.netSalary.toLocaleString('en-IN')}
                     </td>
 
                     {/* Status */}
-                    <td className="py-[7px] px-2.5 text-center whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-center whitespace-nowrap">
                       {isEmployeeDisbursed(emp) ? (
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
-                          <CheckCircle2 size={11} className="text-emerald-600 dark:text-emerald-400" />
-                          <span>Disbursed</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                          <CheckCircle2 size={10} className="text-emerald-600 dark:text-emerald-400" />
+                          <span>Paid</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
-                          <Clock size={11} className="text-amber-600 dark:text-amber-400" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                          <Clock size={10} className="text-amber-600 dark:text-amber-400" />
                           <span>Pending</span>
                         </span>
                       )}
                     </td>
 
                     {/* Actions */}
-                    <td className="py-[7px] px-2.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-[5px]">
-                        {/* Individual Disburse Button */}
+                    <td className="py-1.5 px-2 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
                         {canManageSalaries && (
                           <button
                             onClick={() => handleToggleIndividualDisburse(emp)}
-                            className={`inline-flex items-center gap-[3px] px-2 py-[3px] rounded-md text-[11px] font-bold cursor-pointer h-6 transition-colors shadow-xs ${
+                            className={`inline-flex items-center gap-1 px-2 py-[3px] rounded-md text-[11px] font-bold cursor-pointer h-6 transition-colors ${
                               isEmployeeDisbursed(emp)
                                 ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
                                 : 'bg-emerald-600 hover:bg-emerald-700 text-white border-0'
                             }`}
-                            title={isEmployeeDisbursed(emp) ? 'Salary marked as paid. Click to revert status' : 'Mark this employee salary as Disbursed/Paid'}
+                            title={isEmployeeDisbursed(emp) ? 'Salary marked as paid. Click to revert' : 'Mark salary as Disbursed/Paid'}
                           >
                             <CreditCard size={11} />
-                            <span>{isEmployeeDisbursed(emp) ? 'Paid ✓' : 'Pay / Disburse'}</span>
+                            <span>{isEmployeeDisbursed(emp) ? 'Paid' : 'Pay'}</span>
                           </button>
                         )}
 
-                        {/* Revise Salary Button */}
                         {canManageSalaries && (
                           <button
                             onClick={() => handleOpenRevisionModal(emp)}
-                            className="inline-flex items-center gap-[3px] px-2 py-[3px] rounded-md bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 text-[11px] font-bold cursor-pointer h-6 transition-colors"
-                            title="Edit Salary (Hike / Increase or Deduct / Decrease)"
+                            className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
+                            title="Edit Salary (Hike / Deduction)"
                           >
-                            <SlidersHorizontal size={11} className="text-blue-600 dark:text-blue-400" />
-                            <span>Edit Salary</span>
+                            <SlidersHorizontal size={11} />
                           </button>
                         )}
 
-                        {/* Payslip Button */}
                         <button
                           onClick={() => handleOpenPayslip(emp)}
-                          className="inline-flex items-center gap-[3px] px-2 py-[3px] rounded-md bg-blue-600 hover:bg-blue-700 text-white border-0 text-[11px] font-semibold cursor-pointer h-6 shadow-xs transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-[3px] rounded-md bg-blue-600 hover:bg-blue-700 text-white border-0 text-[11px] font-semibold cursor-pointer h-6 transition-colors"
+                          title="View & Download Payslip"
                         >
                           <FileText size={11} />
-                          <span>Payslip</span>
+                          <span>Slip</span>
                         </button>
                       </div>
                     </td>
