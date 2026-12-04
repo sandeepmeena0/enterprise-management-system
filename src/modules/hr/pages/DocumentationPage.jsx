@@ -8,8 +8,13 @@ import {
   Download,
   Trash2,
   CheckCircle,
+  Clock,
+  XCircle,
   Eye,
-  X
+  X,
+  ZoomIn,
+  ZoomOut,
+  RotateCw
 } from 'lucide-react';
 import { useHR } from '../context/HRContext';
 import { useAuth } from '../../../shared/context/AuthContext';
@@ -41,6 +46,8 @@ export const DocumentationPage = () => {
   const [downloadingId, setDownloadingId] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState(null);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewRotation, setPreviewRotation] = useState(0);
 
   const [documents, setDocuments] = useState(() => getCollection(KEYS.DOCUMENTS) || []);
 
@@ -135,6 +142,8 @@ export const DocumentationPage = () => {
         });
         return;
       }
+      setPreviewZoom(1);
+      setPreviewRotation(0);
       setPreviewDoc({
         ...doc,
         fileDataUrl,
@@ -220,6 +229,29 @@ export const DocumentationPage = () => {
     }
   };
 
+  const handleDocReview = async (docId, action) => {
+    let rejectionReason = '';
+    if (action === 'reject') {
+      rejectionReason = window.prompt('Reason for rejecting this document:') || '';
+      if (!rejectionReason.trim()) return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/documents/${docId}/review`, {
+        method: 'PATCH',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action, rejectionReason })
+      });
+      if (!res.ok) throw new Error('Failed to review document');
+      addToast(action === 'approve' ? 'Document verified' : 'Document rejected', 'success');
+      if (previewDoc && String(previewDoc._id || previewDoc.id) === String(docId)) {
+        setPreviewDoc(prev => prev ? { ...prev, status: action === 'approve' ? 'verified' : 'rejected', rejectionReason } : null);
+      }
+      await fetchDocumentsFromDB();
+    } catch (err) {
+      addToast(err?.message || 'Review failed', 'error');
+    }
+  };
+
   if (!canAccessDocs) {
     return (
       <div className="flex flex-col items-center justify-center p-[60px_20px] text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 my-6 mx-auto max-w-[540px]">
@@ -286,26 +318,6 @@ export const DocumentationPage = () => {
           return true;
         });
         if (onboardingEmps.length === 0) return null;
-
-        const handleDocReview = async (docId, action) => {
-          let rejectionReason = '';
-          if (action === 'reject') {
-            rejectionReason = window.prompt('Reason for rejecting this document:') || '';
-            if (!rejectionReason.trim()) return;
-          }
-          try {
-            const res = await fetch(`${API_BASE}/documents/${docId}/review`, {
-              method: 'PATCH',
-              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-              body: JSON.stringify({ action, rejectionReason })
-            });
-            if (!res.ok) throw new Error('Failed to review document');
-            addToast(action === 'approve' ? 'Document verified' : 'Document rejected', 'success');
-            await fetchDocumentsFromDB();
-          } catch (err) {
-            addToast(err?.message || 'Review failed', 'error');
-          }
-        };
 
         const handleOnboardingDecision = async (emp, action) => {
           let rejectionReason = '';
@@ -596,10 +608,25 @@ export const DocumentationPage = () => {
                     )}
                   </td>
                   <td className="p-1.5 px-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
-                      <CheckCircle size={11} />
-                      Verified
-                    </span>
+                    {doc.status === 'pending' ? (
+                      <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10.5px] font-bold">
+                        <Clock size={11} />
+                        Pending
+                      </span>
+                    ) : doc.status === 'rejected' ? (
+                      <span
+                        title={doc.rejectionReason || 'Rejected'}
+                        className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold"
+                      >
+                        <XCircle size={11} />
+                        Rejected
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
+                        <CheckCircle size={11} />
+                        Verified
+                      </span>
+                    )}
                   </td>
                   <td className="p-1.5 px-3 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
@@ -647,23 +674,90 @@ export const DocumentationPage = () => {
       {/* Document Photo / PDF Preview Modal */}
       {previewDoc && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setPreviewDoc(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <h3 className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {previewDoc.title || previewDoc.docType}
-                </h3>
-                <p className="m-0 text-[11px] text-slate-500">
+            <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                    {previewDoc.title || previewDoc.docType}
+                  </h3>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    previewDoc.status === 'verified'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : previewDoc.status === 'rejected'
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {previewDoc.status === 'verified' ? 'Verified' : previewDoc.status === 'rejected' ? 'Rejected' : 'Pending'}
+                  </span>
+                </div>
+                <p className="m-0 text-[11px] text-slate-500 truncate">
                   {previewDoc.employeeName} {previewDoc.employeeCode ? `(${previewDoc.employeeCode})` : ''} • {previewDoc.fileName}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(previewDoc.fileDataUrl?.startsWith('data:image/') || String(previewDoc.mimeType || '').startsWith('image/')) && (
+                  <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-1.5 py-1 rounded-lg mr-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom(z => Math.max(0.5, +(z - 0.25).toFixed(2)))}
+                      className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 bg-transparent border-0 cursor-pointer"
+                      title="Zoom Out"
+                    >
+                      <ZoomOut size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setPreviewZoom(1); setPreviewRotation(0); }}
+                      className="px-1.5 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-transparent border-0 cursor-pointer min-w-[44px]"
+                      title="Reset Zoom (100%)"
+                    >
+                      {Math.round(previewZoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom(z => Math.min(4, +(z + 0.25).toFixed(2)))}
+                      className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 bg-transparent border-0 cursor-pointer"
+                      title="Zoom In"
+                    >
+                      <ZoomIn size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRotation(r => (r + 90) % 360)}
+                      className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 bg-transparent border-0 cursor-pointer"
+                      title="Rotate 90°"
+                    >
+                      <RotateCw size={14} />
+                    </button>
+                  </div>
+                )}
+                {canReviewOnboarding && previewDoc.status !== 'verified' && (
+                  <button
+                    type="button"
+                    onClick={() => handleDocReview(previewDoc._id || previewDoc.id, 'approve')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold border-0 cursor-pointer"
+                  >
+                    <CheckCircle size={13} />
+                    Verify
+                  </button>
+                )}
+                {canReviewOnboarding && previewDoc.status !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => handleDocReview(previewDoc._id || previewDoc.id, 'reject')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold border-0 cursor-pointer"
+                  >
+                    <XCircle size={13} />
+                    Reject
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleDownload(previewDoc)}
@@ -682,13 +776,34 @@ export const DocumentationPage = () => {
                 </button>
               </div>
             </div>
-            <div className="p-4 overflow-auto flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+            <div
+              className="p-4 overflow-auto flex-1 flex items-center justify-center bg-slate-100 dark:bg-slate-950 min-h-[360px]"
+              onWheel={(e) => {
+                if (previewDoc.fileDataUrl?.startsWith('data:image/') || String(previewDoc.mimeType || '').startsWith('image/')) {
+                  if (e.ctrlKey || e.deltaY !== 0) {
+                    e.preventDefault();
+                    setPreviewZoom(z => {
+                      const step = e.deltaY < 0 ? 0.15 : -0.15;
+                      return Math.min(4, Math.max(0.5, +(z + step).toFixed(2)));
+                    });
+                  }
+                }
+              }}
+            >
               {previewDoc.fileDataUrl?.startsWith('data:image/') || String(previewDoc.mimeType || '').startsWith('image/') ? (
-                <img
-                  src={previewDoc.fileDataUrl}
-                  alt={previewDoc.fileName || previewDoc.docType}
-                  className="max-w-full max-h-[72vh] rounded-lg object-contain shadow"
-                />
+                <div className="flex items-center justify-center p-2">
+                  <img
+                    src={previewDoc.fileDataUrl}
+                    alt={previewDoc.fileName || previewDoc.docType}
+                    onClick={() => setPreviewZoom(z => (z >= 2 ? 1 : +(z + 0.5).toFixed(2)))}
+                    style={{
+                      transform: `scale(${previewZoom}) rotate(${previewRotation}deg)`,
+                      transformOrigin: 'center center'
+                    }}
+                    className="max-w-full max-h-[70vh] rounded-lg object-contain shadow transition-transform duration-150 cursor-zoom-in"
+                    title="Click or scroll to zoom"
+                  />
+                </div>
               ) : previewDoc.fileDataUrl?.startsWith('data:application/pdf') || String(previewDoc.mimeType || '').includes('pdf') ? (
                 <iframe
                   src={previewDoc.fileDataUrl}
