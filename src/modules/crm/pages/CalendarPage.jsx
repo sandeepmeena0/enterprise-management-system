@@ -736,59 +736,49 @@ export const CalendarPage = () => {
         </div>
       </div>
 
-      {/* Upcoming Festive Celebration Countdown Ribbon */}
+      {/* Compact Next Celebration Strip */}
       {nextFestivalOrHoliday && (
-        <div className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border border-amber-300/80 dark:border-amber-800/60 rounded-[10px] p-2.5 px-4 flex items-center justify-between flex-wrap gap-2 text-xs shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xl">{nextFestivalOrHoliday.icon || '🪔'}</span>
-            <div>
-              <span className="font-extrabold text-amber-950 dark:text-amber-200 text-xs">
-                Next Celebration: {nextFestivalOrHoliday.name}
-              </span>
-              <span className="text-slate-600 dark:text-slate-400 font-medium ml-1.5">
-                • {nextFestivalOrHoliday.date} ({nextFestivalOrHoliday.dayOfWeek || ''})
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 text-[11px]">
-              {nextFestivalOrHoliday.diffDays === 0 ? 'Today! 🎉' : nextFestivalOrHoliday.diffDays === 1 ? 'Tomorrow 🌟' : `In ${nextFestivalOrHoliday.diffDays} days`}
+        <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg py-1.5 px-3 flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span>{nextFestivalOrHoliday.icon || '🪔'}</span>
+            <span className="font-bold text-amber-950 dark:text-amber-200">
+              Next: {nextFestivalOrHoliday.name}
             </span>
-            {isPrivileged && !nextFestivalOrHoliday.isConfirmed && (
-              <button
-                onClick={() => {
-                  holidaySyncService.confirmHolidayAsCompanyOff(nextFestivalOrHoliday, currentUser);
-                  addToast(`Confirmed "${nextFestivalOrHoliday.name}" as official paid company holiday!`, 'success');
-                }}
-                className="text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 px-2.5 py-1 rounded cursor-pointer transition-colors shadow-xs"
-              >
-                Confirm as Off
-              </button>
-            )}
+            <span className="text-slate-600 dark:text-slate-400">
+              ({nextFestivalOrHoliday.date})
+            </span>
+            <span className="font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 rounded text-[10.5px]">
+              {nextFestivalOrHoliday.diffDays === 0 ? 'Today' : nextFestivalOrHoliday.diffDays === 1 ? 'Tomorrow' : `In ${nextFestivalOrHoliday.diffDays}d`}
+            </span>
           </div>
+          {isPrivileged && !nextFestivalOrHoliday.isConfirmed && (
+            <button
+              onClick={() => {
+                holidaySyncService.confirmHolidayAsCompanyOff(nextFestivalOrHoliday, currentUser);
+                addToast(`Confirmed "${nextFestivalOrHoliday.name}" as official paid company holiday!`, 'success');
+              }}
+              className="text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 px-2 py-0.5 rounded cursor-pointer transition-colors"
+            >
+              Confirm as Off
+            </button>
+          )}
         </div>
       )}
 
-      {/* Filter and Top Navigation Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between flex-wrap gap-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-md">
-        <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
-          
-          {/* Employee Filter */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 w-full sm:w-auto">
-            <span className="font-semibold shrink-0">Employee:</span>
-            <div className="flex items-center gap-1.5 px-2 h-[30px] rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-full sm:w-auto flex-1 sm:flex-initial">
-              <img
-                src={selectedEmployee?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-                alt={selectedEmployee?.name}
-                className="w-[18px] h-[18px] rounded-full object-cover shrink-0"
-              />
+      {/* Filter & Category Bar */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-col gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+            {/* Employee Filter */}
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-medium shrink-0">Employee:</span>
               <select
                 value={selectedEmployeeId}
                 onChange={e => setSelectedEmployeeId(e.target.value)}
                 disabled={!isPrivileged}
                 title={!isPrivileged ? "Calendar schedule is scoped to your personal profile" : "Select employee schedule"}
-                className={`border-0 bg-transparent outline-none text-xs font-semibold w-full sm:w-auto ${
-                  !isPrivileged ? 'text-slate-500 dark:text-slate-400 cursor-not-allowed' : 'text-slate-900 dark:text-slate-100 cursor-pointer'
+                className={`h-[30px] px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium outline-none ${
+                  !isPrivileged ? 'text-slate-400 cursor-not-allowed' : 'text-slate-900 dark:text-slate-100 cursor-pointer'
                 }`}
               >
                 {isPrivileged ? (
@@ -796,177 +786,112 @@ export const CalendarPage = () => {
                     <option value="all">All Employees</option>
                     {getActiveEmployees(employees).map(emp => (
                       <option key={emp._id || emp.id || emp.employeeCode} value={emp._id || emp.id}>
-                        {emp.name} {emp._id === currentUser?._id || emp.id === currentUser?._id ? "[It's You]" : ''}
+                        {emp.name} {emp._id === currentUser?._id || emp.id === currentUser?._id ? "(You)" : ''}
                       </option>
                     ))}
                   </>
                 ) : (
                   <option value={currentUser?._id || selectedEmployeeId}>
-                    {currentUser?.name || 'My Schedule'} [It's You]
+                    {currentUser?.name || 'My Schedule'} (You)
                   </option>
                 )}
               </select>
             </div>
-          </div>
 
-          {/* Client Filter */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 w-full sm:w-auto">
-            <span className="font-semibold shrink-0">Client:</span>
-            <select
-              value={clientFilter}
-              onChange={e => setClientFilter(e.target.value)}
-              className="h-[30px] px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 outline-none cursor-pointer w-full sm:w-auto flex-1 sm:flex-initial"
-            >
-              <option value="all">All Clients</option>
-              <option value="enterprise">Enterprise Clients</option>
-              <option value="internal">Internal Team</option>
-            </select>
-          </div>
-
-          {/* Search Input */}
-          <div className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 w-full sm:w-[220px] flex-1 sm:flex-initial">
-            <Search size={13} className="text-slate-400 dark:text-sky-400 shrink-0" />
-            <input
-              type="text"
-              placeholder="Search event, milestone, note, festival..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="border-0 outline-none text-xs w-full bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* 30-Day Celebrations Advance Alerts Banner */}
-      {upcomingCelebrations.length > 0 && (
-        <div className="rounded-[10px] border border-orange-200 dark:border-orange-950/80 p-3 px-4 flex flex-col gap-2.5 bg-gradient-to-br from-orange-50/60 to-white dark:from-orange-950/20 dark:to-slate-900 shadow-sm">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base">🎉</span>
-              <span className="text-[13px] font-extrabold text-orange-900 dark:text-orange-400">
-                Upcoming Celebrations (Next 30 Days)
-              </span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
-                {upcomingCelebrations.length} upcoming
-              </span>
-            </div>
-            <span className="text-[11.5px] text-orange-800 dark:text-orange-300 font-medium">
-              Advance notification to plan wishes & team greetings
-            </span>
-          </div>
-
-          <div className="flex gap-2.5 overflow-x-auto pb-1">
-            {upcomingCelebrations.map(c => (
-              <div
-                key={c.id}
-                className={`flex items-center gap-2.5 px-3 py-[7px] rounded-lg border min-w-[220px] shrink-0 ${
-                  c.type === 'birthday'
-                    ? 'bg-orange-50/70 border-orange-200 dark:bg-slate-800 dark:border-slate-700'
-                    : 'bg-purple-50/70 border-purple-200 dark:bg-slate-800 dark:border-slate-700'
-                }`}
+            {/* Client Filter */}
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-medium shrink-0">Client:</span>
+              <select
+                value={clientFilter}
+                onChange={e => setClientFilter(e.target.value)}
+                className="h-[30px] px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 outline-none cursor-pointer"
               >
-                <img
-                  src={c.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(c.name)}`}
-                  alt={c.name}
-                  className="w-[30px] h-[30px] rounded-full object-cover"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="text-[12.5px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap overflow-hidden text-ellipsis">
-                    {c.type === 'birthday' ? '🎂' : '🌟'} {c.name}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {c.type === 'birthday' ? 'Birthday' : `${c.yearsText} Anniversary`} • {c.date}
-                  </div>
-                </div>
-                <span className={`text-[10.5px] font-extrabold px-[7px] py-0.5 rounded text-white whitespace-nowrap ${
-                  c.diffDays === 0 ? 'bg-red-500' : (c.type === 'birthday' ? 'bg-orange-600' : 'bg-purple-600')
-                }`}>
-                  {c.badge}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                <option value="all">All Clients</option>
+                <option value="enterprise">Enterprise Clients</option>
+                <option value="internal">Internal Team</option>
+              </select>
+            </div>
 
-      {/* Category Filter Pills Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-2 px-3 flex items-center justify-between flex-wrap gap-2 dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)]">
-        <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Search Input */}
+            <div className="relative w-full sm:w-[210px] flex items-center">
+              <Search size={13} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search events, notes..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="w-full h-[30px] pl-7 pr-2.5 rounded-md border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={showShifts}
+              onChange={e => setShowShifts(e.target.checked)}
+              className="cursor-pointer"
+            />
+            <span className="font-medium">Show Daily Shifts</span>
+          </label>
+        </div>
+
+        {/* Compact Category Filter Pills */}
+        <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-slate-100 dark:border-slate-800">
           {[
-            { id: 'all', label: 'All Items' },
-            { id: 'memory', label: '🔒 My Private Notes', count: (userMemories || []).length },
-            { id: 'holiday', label: '🏖️ Official Holidays', count: (holidays || []).length },
-            { id: 'festival', label: '🪔 Festivals & Vrats' },
-            { id: 'project', label: '🚀 Projects Due', count: (projects || []).filter(p => p.deadline && p.status !== 'completed').length },
-            { id: 'birthday', label: '🎂 Birthdays', count: (computedBirthdays || []).length },
-            { id: 'anniversary', label: '🌟 Anniversaries', count: (computedAnniversaries || []).length },
-            { id: 'leave', label: '🌴 Leaves' },
-            { id: 'task', label: '📌 Tasks Due' },
-            { id: 'meeting', label: '🏢 Events' }
+            { id: 'all', label: 'All' },
+            { id: 'memory', label: 'Private Notes', count: (userMemories || []).length },
+            { id: 'holiday', label: 'Holidays', count: (holidays || []).length },
+            { id: 'festival', label: 'Festivals' },
+            { id: 'project', label: 'Projects Due', count: (projects || []).filter(p => p.deadline && p.status !== 'completed').length },
+            { id: 'birthday', label: 'Birthdays', count: (computedBirthdays || []).length },
+            { id: 'anniversary', label: 'Anniversaries', count: (computedAnniversaries || []).length },
+            { id: 'leave', label: 'Leaves' },
+            { id: 'task', label: 'Tasks Due' },
+            { id: 'meeting', label: 'Events' }
           ].map(tab => {
             const isActive = eventTypeFilter === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setEventTypeFilter(tab.id)}
-                className={`py-1.5 px-3 rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`py-1 px-2 rounded-md text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
                   isActive
-                    ? 'border border-blue-600 dark:border-blue-500 bg-blue-50 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold'
-                    : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                    ? 'bg-blue-600 text-white font-bold'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-[10px] font-bold py-0.5 px-1.5 rounded-full ${
-                    isActive
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
-                  }`}>
-                    {tab.count}
+                  <span className={`text-[10px] font-bold ${isActive ? 'text-blue-100' : 'text-slate-400'}`}>
+                    ({tab.count})
                   </span>
                 )}
               </button>
             );
           })}
         </div>
-
-        {/* Shift visibility toggle */}
-        <label className={`flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer py-1 px-2 rounded-md ${
-          showShifts ? 'bg-slate-100 dark:bg-slate-800' : 'bg-transparent'
-        }`}>
-          <input
-            type="checkbox"
-            checked={showShifts}
-            onChange={e => setShowShifts(e.target.checked)}
-            className="cursor-pointer"
-          />
-          <span className="font-semibold">Show Daily Shifts</span>
-        </label>
       </div>
 
-      {/* Quick Visual Legend Strip */}
-      <div className="flex items-center gap-4 px-3.5 py-2 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-800 text-[11.5px] flex-wrap shadow-2xs">
-        <span className="font-extrabold text-slate-400 dark:text-slate-500 uppercase text-[9.5px] tracking-wider">Legend:</span>
-        <div className="flex items-center gap-1.5 font-bold text-red-700 dark:text-red-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
-          <span>🏖️ Official Holiday (Off)</span>
+      {/* Slim Upcoming Celebrations & Inline Legend */}
+      {upcomingCelebrations.length > 0 && (
+        <div className="bg-orange-50/60 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-lg py-1.5 px-3 flex items-center gap-2 flex-wrap text-xs">
+          <span className="font-bold text-orange-900 dark:text-orange-300 shrink-0">
+            🎉 Upcoming ({upcomingCelebrations.length}):
+          </span>
+          <span className="text-slate-700 dark:text-slate-300">
+            {upcomingCelebrations.slice(0, 4).map(c => `${c.type === 'birthday' ? '🎂' : '🌟'} ${c.name} (${c.badge})`).join(' • ')}
+            {upcomingCelebrations.length > 4 ? ` +${upcomingCelebrations.length - 4} more` : ''}
+          </span>
         </div>
-        <div className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-          <span>🪔 Cultural Festival</span>
-        </div>
-        <div className="flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
-          <span>🏢 Company Event</span>
-        </div>
-        <div className="flex items-center gap-1.5 font-semibold text-purple-700 dark:text-purple-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block"></span>
-          <span>🔒 Private Note</span>
-        </div>
-        <div className="flex items-center gap-1.5 font-semibold text-orange-700 dark:text-orange-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
-          <span>🎂 Milestone Celebration</span>
-        </div>
+      )}
+
+      <div className="flex items-center gap-4 px-1 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> Holiday</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> Festival</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500" /> Event</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-500" /> Private Note</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> Celebration</span>
       </div>
 
       {/* Calendar Viewport */}
