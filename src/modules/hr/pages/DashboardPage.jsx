@@ -2394,7 +2394,7 @@ export const DashboardPage = () => {
               <Bell size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="text-amber-950 dark:text-amber-100 truncate">
                 <strong>Document Verification Pending ({pendingOnboardingUsers.length}):</strong>{' '}
-                {pendingOnboardingUsers.map(e => `${e.name}${e.employeeCode ? ` (${e.employeeCode})` : ''}`).join(', ')} ne onboarding documents verification ke liye submit kiye hain.
+                {pendingOnboardingUsers.map(e => `${e.name}${e.employeeCode ? ` (${e.employeeCode})` : ''}`).join(', ')} {pendingOnboardingUsers.length === 1 ? 'has' : 'have'} submitted onboarding documents for verification.
               </span>
             </div>
             <button
