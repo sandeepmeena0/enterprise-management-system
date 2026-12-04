@@ -106,43 +106,50 @@ export const LeadsKPIOverview = ({ leads = [], onSelectFollowUpFilter }) => {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-3">
-      {kpis.map((kpi, idx) => {
-        const Icon = kpi.icon;
-        return (
-          <div
-            key={idx}
-            onClick={kpi.onClick}
-            className={`bg-white dark:bg-slate-900 rounded-[10px] p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-1.5 relative overflow-hidden transition-all ${
-              kpi.clickable ? 'cursor-pointer hover:border-red-400 dark:hover:border-red-600 hover:shadow-sm select-none' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {kpi.title}
-              </span>
-              <div
-                className="w-[26px] h-[26px] rounded-md flex items-center justify-center shrink-0 dark:bg-slate-800"
-                style={{
-                  backgroundColor: kpi.bgColor,
-                  color: kpi.color
-                }}
-              >
-                <Icon size={14} />
-              </div>
-            </div>
+    <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between flex-wrap gap-x-5 gap-y-1.5 text-xs">
+      <div className="flex items-center gap-4 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">Total:</span>
+          <span className="font-bold text-slate-900 dark:text-slate-100">{totalLeads}</span>
+          <span className="text-[11px] text-slate-400">({formatCurrency(totalPipelineValue)})</span>
+        </div>
+        <span className="text-slate-200 dark:text-slate-700">|</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">New:</span>
+          <span className="font-bold text-sky-600 dark:text-sky-400">{newLeads}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">Active:</span>
+          <span className="font-bold text-amber-600 dark:text-amber-400">{activeLeads + negotiationLeads}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">Won:</span>
+          <span className="font-bold text-emerald-600 dark:text-emerald-400">{convertedLeads}</span>
+          <span className="text-[11px] text-slate-400">({conversionRate}%)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">Lost:</span>
+          <span className="font-semibold text-slate-600 dark:text-slate-300">{lostLeads}</span>
+        </div>
+      </div>
 
-            <div>
-              <div className="text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
-                {kpi.value}
-              </div>
-              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
-                {kpi.subtext}
-              </div>
-            </div>
-          </div>
-        );
-      })}
+      <button
+        type="button"
+        onClick={() => onSelectFollowUpFilter && onSelectFollowUpFilter(overdueFollowUps > 0 ? 'overdue' : 'due_today')}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+          overdueFollowUps > 0
+            ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/60 hover:bg-red-100'
+            : dueTodayFollowUps > 0
+            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
+            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+        }`}
+      >
+        <Clock size={12} />
+        <span>
+          Follow-ups: {totalFollowUpsDue}
+          {overdueFollowUps > 0 ? ` (${overdueFollowUps} overdue)` : dueTodayFollowUps > 0 ? ` (${dueTodayFollowUps} today)` : ''}
+        </span>
+      </button>
     </div>
   );
 };

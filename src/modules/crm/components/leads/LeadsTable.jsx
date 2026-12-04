@@ -239,107 +239,48 @@ export const LeadsTable = ({
                     </td>
 
                     {/* Contact Name & Company */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="flex flex-col">
-                        <div
+                    <td className="py-2 px-2.5 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span
                           onClick={() => onViewLead(lead)}
-                          className="font-bold text-slate-900 dark:text-slate-100 cursor-pointer text-xs flex items-center gap-1 leading-tight hover:underline"
+                          className="font-semibold text-slate-900 dark:text-slate-100 cursor-pointer text-xs hover:text-blue-600 dark:hover:text-blue-400 hover:underline"
                         >
                           {lead.name}
-                        </div>
-                        <div className="flex items-center gap-1 flex-wrap mt-0.5">
-                          {lead.companyName && (
-                            <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                              {lead.companyName}
-                            </span>
-                          )}
-                          {lead.leadType && (
-                            <span className="text-[9.5px] py-px px-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold">
-                              {lead.leadType}
-                            </span>
-                          )}
-                          {lead.nextFollowUpDate && (() => {
-                            const todayStr = getLocalDateString();
-                            const isOverdue = lead.nextFollowUpDate < todayStr && lead.status !== 'converted' && lead.status !== 'lost';
-                            const isDueToday = lead.nextFollowUpDate === todayStr && lead.status !== 'converted' && lead.status !== 'lost';
-                            return (
-                              <span
-                                className={`text-[9px] py-px px-1.5 rounded-full font-bold border inline-flex items-center gap-0.5 ${
-                                  isOverdue
-                                    ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                    : isDueToday
-                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800 animate-pulse'
-                                    : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                }`}
-                                title={`Follow-Up Date: ${lead.nextFollowUpDate}`}
-                              >
-                                {isOverdue ? `⚠️ Overdue (${lead.nextFollowUpDate})` : isDueToday ? '🔔 Due Today' : `📅 ${lead.nextFollowUpDate}`}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        {/* Latest Conversation / Activity Update Preview */}
-                        {(() => {
-                          const latestAct = Array.isArray(lead.activities) && lead.activities.length > 0 ? lead.activities[0] : null;
-                          if (latestAct) {
-                            const icon = latestAct.type === 'call' ? '📞' : latestAct.type === 'meeting' ? '🤝' : latestAct.type === 'email' ? '✉️' : '📝';
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => onViewLead(lead)}
-                                className="mt-1 text-left inline-flex items-center gap-1 max-w-[230px] py-0.5 px-1.5 rounded bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-300 dark:hover:border-blue-700 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors"
-                                title={`${latestAct.author || 'Team'}: ${latestAct.text}`}
-                              >
-                                <span className="shrink-0">{icon}</span>
-                                <span className="truncate font-medium">{latestAct.text}</span>
-                                {lead.activities.length > 1 && (
-                                  <span className="shrink-0 text-[9px] font-bold text-blue-600 dark:text-blue-400">
-                                    +{lead.activities.length - 1}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          }
-                          if (lead.notes) {
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => onViewLead(lead)}
-                                className="mt-1 text-left inline-flex items-center gap-1 max-w-[230px] py-0.5 px-1.5 rounded bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400 hover:text-blue-600 cursor-pointer transition-colors"
-                                title={lead.notes}
-                              >
-                                <span className="shrink-0">📝</span>
-                                <span className="truncate">{lead.notes}</span>
-                              </button>
-                            );
-                          }
+                        </span>
+                        {lead.companyName && (
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-[140px]">
+                            • {lead.companyName}
+                          </span>
+                        )}
+                        {lead.nextFollowUpDate && lead.status !== 'converted' && lead.status !== 'lost' && (() => {
+                          const todayStr = getLocalDateString();
+                          const isOverdue = lead.nextFollowUpDate < todayStr;
+                          const isDueToday = lead.nextFollowUpDate === todayStr;
+                          if (!isOverdue && !isDueToday) return null;
                           return (
-                            <button
-                              type="button"
-                              onClick={() => onViewLead(lead)}
-                              className="mt-0.5 text-left text-[9.5px] font-semibold text-blue-500/80 hover:text-blue-600 dark:text-blue-400/80 bg-transparent border-none p-0 cursor-pointer w-fit"
-                            >
-                              + Log conversation update
-                            </button>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOverdue ? 'bg-red-500' : 'bg-amber-500'}`}
+                              title={isOverdue ? `Follow-up overdue (${lead.nextFollowUpDate})` : 'Follow-up due today'}
+                            />
                           );
                         })()}
                       </div>
                     </td>
 
                     {/* Email */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
+                    <td className="py-2 px-2.5 whitespace-nowrap">
                       {lead.email ? (
                         <div className="flex items-center gap-1">
                           <a
                             href={`mailto:${lead.email}`}
-                            className="text-blue-600 dark:text-blue-400 no-underline text-[11.5px] hover:underline"
+                            className="text-slate-700 dark:text-slate-300 no-underline text-xs hover:text-blue-600 hover:underline"
                             title="Send email"
                           >
                             {lead.email}
                           </a>
                           <button
                             onClick={() => handleCopy(lead.email, `email_${lead._id}`)}
-                            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-600 p-0.5 flex"
+                            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-600 p-0.5 flex opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Copy email"
                           >
                             {copiedField === `email_${lead._id}` ? <Check size={11} className="text-green-600" /> : <Copy size={11} />}
@@ -350,30 +291,29 @@ export const LeadsTable = ({
                       )}
                     </td>
 
-                    {/* Phone Number & 1-Click WhatsApp */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
+                    {/* Phone Number & Quick Actions */}
+                    <td className="py-2 px-2.5 whitespace-nowrap">
                       {lead.phone ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <a
                             href={`tel:${lead.phone}`}
-                            className="text-slate-700 dark:text-slate-300 no-underline text-[11.5px] font-medium hover:underline inline-flex items-center gap-1"
+                            className="text-slate-700 dark:text-slate-300 no-underline text-xs hover:underline"
                             title="Direct phone call"
                           >
-                            <Phone size={10.5} className="text-slate-400" />
-                            <span>{lead.phone}</span>
+                            {lead.phone}
                           </a>
                           <a
                             href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-5 h-5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[10px] font-bold no-underline hover:scale-110 transition-transform"
+                            className="text-emerald-600 dark:text-emerald-400 text-[11px] no-underline opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"
                             title="Chat on WhatsApp"
                           >
                             💬
                           </a>
                           <button
                             onClick={() => handleCopy(lead.phone, `phone_${lead._id}`)}
-                            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-600 p-0.5 flex"
+                            className="bg-transparent border-none cursor-pointer text-slate-400 hover:text-slate-600 p-0.5 flex opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Copy phone"
                           >
                             {copiedField === `phone_${lead._id}` ? <Check size={11} className="text-green-600" /> : <Copy size={11} />}
@@ -384,63 +324,32 @@ export const LeadsTable = ({
                       )}
                     </td>
 
-                    {/* Lead Owner (Avatar + Name + Role) */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {lead.leadOwnerAvatar ? (
-                          <img
-                            src={lead.leadOwnerAvatar}
-                            alt={lead.leadOwnerName}
-                            className="w-[22px] h-[22px] rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-[22px] h-[22px] rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold">
-                            {lead.leadOwnerName?.charAt(0) || 'O'}
-                          </div>
-                        )}
-                        <div className="flex flex-col">
-                          <span className="text-[11.5px] font-semibold text-slate-800 dark:text-slate-200 leading-tight">
-                            {lead.leadOwnerName || 'Unassigned'}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {lead.leadOwnerRole || 'Senior'}
-                          </span>
-                        </div>
-                      </div>
+                    {/* Lead Owner */}
+                    <td className="py-2 px-2.5 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+                      {lead.leadOwnerName || '—'}
                     </td>
 
                     {/* Added By / Created By */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {lead.createdByAvatar ? (
-                          <img
-                            src={lead.createdByAvatar}
-                            alt={lead.createdByName}
-                            className="w-[22px] h-[22px] rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-[22px] h-[22px] rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold">
-                            {lead.createdByName?.charAt(0) || 'A'}
-                          </div>
-                        )}
-                        <div className="flex flex-col">
-                          <span className="text-[11.5px] font-semibold text-slate-800 dark:text-slate-200 leading-tight">
-                            {lead.createdByName || 'Team Member'}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {lead.createdByRole || 'Senior'}
-                          </span>
-                        </div>
-                      </div>
+                    <td className="py-2 px-2.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400">
+                      {lead.createdByName || '—'}
                     </td>
 
                     {/* Status with Quick Toggle Dropdown */}
-                    <td className="py-[7px] px-2.5 whitespace-nowrap">
+                    <td
+                      className="py-2 px-2.5 whitespace-nowrap"
+                      title={
+                        lead.status === 'converted' && lead.convertedBy
+                          ? `Converted by ${lead.convertedBy}`
+                          : lead.lastActionBy
+                          ? `Updated via ${lead.lastActionBy}`
+                          : undefined
+                      }
+                    >
                       {canEditLeads(currentUser, lead) ? (
                         <select
                           value={lead.status}
                           onChange={(e) => updateLeadStatus(lead._id, e.target.value)}
-                          className={`text-[10.5px] font-bold py-0.5 px-1.5 rounded cursor-pointer outline-none border ${statusBadge.className}`}
+                          className={`text-[10.5px] font-semibold py-0.5 px-1.5 rounded cursor-pointer outline-none border ${statusBadge.className}`}
                         >
                           <option value="new">New Inquiry</option>
                           <option value="active">Active</option>
@@ -450,18 +359,8 @@ export const LeadsTable = ({
                           <option value="lost">Lost</option>
                         </select>
                       ) : (
-                        <span className={`text-[10.5px] font-bold py-0.5 px-1.5 rounded inline-block border ${statusBadge.className}`}>
+                        <span className={`text-[10.5px] font-semibold py-0.5 px-1.5 rounded inline-block border ${statusBadge.className}`}>
                           {statusBadge.label}
-                        </span>
-                      )}
-                      {lead.status === 'converted' && lead.convertedBy && (
-                        <span className="text-[9.5px] text-emerald-600 dark:text-emerald-400 block mt-0.5 font-medium leading-tight">
-                          by {lead.convertedBy}
-                        </span>
-                      )}
-                      {lead.status !== 'converted' && lead.lastActionBy && (
-                        <span className="text-[9.5px] text-slate-400 dark:text-slate-500 block mt-0.5 leading-tight">
-                          via {lead.lastActionBy}
                         </span>
                       )}
                     </td>

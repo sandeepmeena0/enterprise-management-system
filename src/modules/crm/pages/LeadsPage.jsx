@@ -489,110 +489,10 @@ export const LeadsPage = () => {
       />
 
       {/* Main Filter & Action Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-2 px-3 shadow-xs flex flex-col gap-2.5">
-        {/* Quick Follow-Up Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-100 dark:border-slate-800">
-          <button
-            onClick={() => setFollowUpFilter('all')}
-            className={`py-1 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all shrink-0 ${
-              followUpFilter === 'all'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-            }`}
-          >
-            All Leads ({scopedLeads.length})
-          </button>
-          <button
-            onClick={() => setFollowUpFilter('due_today')}
-            className={`py-1 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all shrink-0 flex items-center gap-1 ${
-              followUpFilter === 'due_today'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
-            }`}
-          >
-            <span>🔔 Due Today</span>
-            <span className="py-px px-1.5 rounded-full text-[10px] bg-white/40 dark:bg-black/30 font-extrabold">
-              {followUpStats.dueToday.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setFollowUpFilter('overdue')}
-            className={`py-1 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all shrink-0 flex items-center gap-1 ${
-              followUpFilter === 'overdue'
-                ? 'bg-red-600 text-white shadow-xs'
-                : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 hover:bg-red-100'
-            }`}
-          >
-            <span>⚠️ Overdue</span>
-            <span className="py-px px-1.5 rounded-full text-[10px] bg-white/40 dark:bg-black/30 font-extrabold">
-              {followUpStats.overdue.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setFollowUpFilter('upcoming')}
-            className={`py-1 px-2.5 rounded-md text-xs font-bold cursor-pointer transition-all shrink-0 flex items-center gap-1 ${
-              followUpFilter === 'upcoming'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 hover:bg-blue-100'
-            }`}
-          >
-            <span>📅 Upcoming</span>
-            <span className="py-px px-1.5 rounded-full text-[10px] bg-white/40 dark:bg-black/30 font-extrabold">
-              {followUpStats.upcoming.length}
-            </span>
-          </button>
-          {followUpFilter !== 'all' && (
-            <button
-              onClick={() => setFollowUpFilter('all')}
-              className="py-1 px-2 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer flex items-center gap-1 ml-auto shrink-0"
-              title="Clear follow-up filter"
-            >
-              <X size={12} />
-              <span>Reset Follow-Up Filter</span>
-            </button>
-          )}
-        </div>
-
-        {/* Top Control Bar */}
-        <div className="flex items-center justify-between flex-wrap gap-2.5">
-          
-          {/* Left Action Buttons: + Add Lead Contact, Import, Export */}
-          <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
-            {canCreate && (
-              <>
-                <button
-                  onClick={() => setIsAddModalOpen(true)}
-                  className="flex items-center justify-center gap-[5px] px-3 h-[30px] bg-sky-600 hover:bg-sky-700 text-white border-none rounded-md text-xs font-bold cursor-pointer shadow-sm transition-colors flex-1 sm:flex-initial"
-                >
-                  <Plus size={14} strokeWidth={2.5} />
-                  Add Lead
-                </button>
-
-                <button
-                  onClick={() => setIsImportModalOpen(true)}
-                  className="flex items-center justify-center gap-[5px] px-3 h-[30px] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-md text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex-1 sm:flex-initial"
-                >
-                  <Upload size={13} className="text-sky-600" />
-                  Import
-                </button>
-              </>
-            )}
-
-            {canExport && (
-              <button
-                onClick={() => handleExportCSV(false)}
-                className="flex items-center justify-center gap-[5px] px-3 h-[30px] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-md text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex-1 sm:flex-initial"
-              >
-                <Download size={13} className="text-sky-600" />
-                Export CSV
-              </button>
-            )}
-          </div>
-
-          {/* Right Filters Bar: Duration, Type, Search Input, Filter Toggle */}
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-            
-            {/* Duration / Date Range Selector with Presets */}
+      <div className="flex flex-col gap-2.5">
+        {/* Clean Filter Strip */}
+        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
             <ResponsiveDurationFilter
               startDate={startDateFilter}
               endDate={endDateFilter}
@@ -606,13 +506,12 @@ export const LeadsPage = () => {
               }}
             />
 
-            {/* Type Filter dropdown */}
-            <div className="flex items-center gap-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 font-medium">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <span>Type</span>
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[12.5px] text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 outline-none cursor-pointer font-semibold"
+                className="py-1 px-2 rounded-md border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 outline-none cursor-pointer font-medium"
               >
                 <option value="all">All</option>
                 {uniqueTypes.map(t => (
@@ -622,17 +521,17 @@ export const LeadsPage = () => {
             </div>
 
             {/* Live Search Input */}
-            <div className="relative w-full sm:w-[220px] flex-1 sm:flex-initial flex items-center">
+            <div className="relative w-full sm:w-[220px] flex items-center">
               <Search
-                size={14}
+                size={13}
                 className="absolute left-2.5 text-slate-400 pointer-events-none"
               />
               <input
                 type="text"
-                placeholder="Start typing to search..."
+                placeholder="Start typing to search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full py-[7px] pl-8 pr-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[12.5px] text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 outline-none focus:border-sky-600 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-sky-500/20 transition-all"
+                className="w-full py-1 pl-7 pr-6 rounded-md border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800 outline-none focus:border-sky-500 transition-all"
               />
               {searchQuery && (
                 <button
@@ -644,27 +543,81 @@ export const LeadsPage = () => {
               )}
             </div>
 
-            {/* Filters Toggle Button */}
-            <button
-              onClick={() => setShowAdvancedFilters(prev => !prev)}
-              className={`flex items-center gap-[5px] py-[7px] px-3 rounded-lg border text-[12.5px] font-semibold cursor-pointer transition-all ${
-                showAdvancedFilters || hasActiveFilters
-                  ? 'bg-blue-50 dark:bg-blue-900/40 text-sky-600 dark:text-sky-400 border-blue-200 dark:border-blue-800'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-              }`}
-            >
-              <Filter size={13} />
-              Filters
-              {hasActiveFilters && (
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-600" />
-              )}
-            </button>
+            {/* Compact Follow-Up Quick Filter */}
+            <div className="flex items-center gap-1 text-[11px]">
+              {[
+                { key: 'all', label: `All (${scopedLeads.length})` },
+                { key: 'due_today', label: `Today (${followUpStats.dueToday.length})` },
+                { key: 'overdue', label: `Overdue (${followUpStats.overdue.length})` },
+                { key: 'upcoming', label: `Upcoming (${followUpStats.upcoming.length})` }
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  onClick={() => setFollowUpFilter(tab.key)}
+                  className={`py-1 px-2 rounded-md font-semibold cursor-pointer transition-colors ${
+                    followUpFilter === tab.key
+                      ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowAdvancedFilters(prev => !prev)}
+            className={`flex items-center gap-1 py-1 px-2.5 rounded-md border text-xs font-semibold cursor-pointer transition-all shrink-0 ${
+              showAdvancedFilters || hasActiveFilters
+                ? 'bg-blue-50 dark:bg-blue-900/40 text-sky-600 dark:text-sky-400 border-blue-200 dark:border-blue-800'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Filter size={12} />
+            Filters
+            {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-sky-600" />}
+          </button>
+        </div>
+
+        {/* Action Buttons Row */}
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {canCreate && (
+              <>
+                <button
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 h-[32px] bg-blue-600 hover:bg-blue-700 text-white border-none rounded-md text-xs font-bold cursor-pointer shadow-xs transition-colors"
+                >
+                  <Plus size={14} strokeWidth={2.5} />
+                  Add Lead
+                </button>
+
+                <button
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 h-[32px] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
+                  <Upload size={13} className="text-slate-500" />
+                  Import
+                </button>
+              </>
+            )}
+
+            {canExport && (
+              <button
+                onClick={() => handleExportCSV(false)}
+                className="inline-flex items-center gap-1.5 px-3 h-[32px] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
+                <Download size={13} className="text-slate-500" />
+                Export
+              </button>
+            )}
           </div>
         </div>
 
         {/* Expandable Advanced Filters Row */}
         {showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 items-end bg-slate-50/80 dark:bg-slate-800/50 p-3 px-3.5 rounded-[10px]">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 items-end p-3 rounded-lg">
             {/* Status Filter */}
             <div>
               <label className="block text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
