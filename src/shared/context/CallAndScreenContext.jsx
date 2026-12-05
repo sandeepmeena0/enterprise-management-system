@@ -63,6 +63,7 @@ export const CallAndScreenProvider = ({ children }) => {
   const screenShareConvRef = useRef(null);
   const [screenShareSessionData, setScreenShareSessionData] = useState(null);
   const screenShareDataRef = useRef(null);
+  const [activeScreenSharesByConv, setActiveScreenSharesByConv] = useState({});
 
   useEffect(() => {
     screenStreamRef.current = screenStream;
@@ -95,6 +96,12 @@ export const CallAndScreenProvider = ({ children }) => {
     const durationText = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
 
     if (convId) {
+      setActiveScreenSharesByConv(prev => {
+        if (!prev[String(convId)]) return prev;
+        const next = { ...prev };
+        delete next[String(convId)];
+        return next;
+      });
       emitSocketEvent('screen:stop', {
         conversationId: convId,
         targetUserId,
@@ -245,6 +252,7 @@ export const CallAndScreenProvider = ({ children }) => {
       setScreenShareSessionConv(activeConv);
       setScreenShareSessionData(sessionData);
 
+      setActiveScreenSharesByConv(prev => ({ ...prev, [String(activeConv.id)]: sessionData }));
       const sKey = `ems_screenshare_${activeConv.id}`;
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(sKey, JSON.stringify(sessionData));
@@ -288,6 +296,8 @@ export const CallAndScreenProvider = ({ children }) => {
 
   const watchScreenShare = useCallback((conv, sessionData) => {
     setIsScreenShareHost(false);
+    screenShareConvRef.current = conv || null;
+    screenShareDataRef.current = sessionData || null;
     setScreenShareSessionConv(conv || null);
     setScreenShareSessionData(sessionData);
     setIsScreenShareOpen(true);
@@ -296,6 +306,8 @@ export const CallAndScreenProvider = ({ children }) => {
   const closeScreenShareModal = useCallback(() => {
     setIsScreenShareOpen(false);
     if (!isScreenShareHost) {
+      screenShareConvRef.current = null;
+      screenShareDataRef.current = null;
       setScreenShareSessionConv(null);
       setScreenShareSessionData(null);
     }
@@ -305,38 +317,101 @@ export const CallAndScreenProvider = ({ children }) => {
     setIsScreenShareOpen(true);
   }, []);
 
-  const toggleScreenMicMute = useCallback(() => {
-    if (!screenMicStreamRef.current) return;
+  const toggleScreenMicMute = useCallback(async () => {
+    if (!screenMicStreamRef.current) {
+      try {
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+        screenMicStreamRef.current = micStream;
+        micStream.getAudioTracks().forEach(track => {
+          track.enabled = true;
+          if (screenStreamRef.current) {
+            try { screenStreamRef.current.addTrack(track); } catch (_) {}
+          }
+        });
+        setIsScreenMicMuted(false);
+      } catch (_) {
+        addToast?.('Could not access microphone. Please allow mic permission.', 'warning');
+      }
+      return;
+    }
     const nextMuted = !isScreenMicMuted;
     screenMicStreamRef.current.getAudioTracks().forEach(track => {
       track.enabled = !nextMuted;
     });
     setIsScreenMicMuted(nextMuted);
-  }, [isScreenMicMuted]);
+  }, [isScreenMicMuted, addToast]);
 
-  // Global screen:stopped listener so localStorage & viewer state always clear immediately
+  // Global screen:started & screen:stopped listeners so localStorage & viewer state always sync immediately
   useEffect(() => {
+    const handleScreenStarted = (data) => {
+      const payload = data?.detail || data;
+      if (!payload?.conversationId) return;
+      const startedConvId = String(payload.conversationId);
+      const sessionObj = {
+        hostId: payload.host?.id,
+        hostName: payload.host?.name || 'Teammate',
+        hostAvatar: payload.host?.avatar || '',
+        hostRole: payload.host?.role || 'Team Member',
+        convId: payload.conversationId,
+        startedAt: payload.startedAt || Date.now()
+      };
+      setActiveScreenSharesByConv(prev => ({ ...prev, [startedConvId]: sessionObj }));
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const sKey = `ems_screenshare_${startedConvId}`;
+          localStorage.setItem(sKey, JSON.stringify(sessionObj));
+          window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: sKey } }));
+        } catch (_) {}
+      }
+    };
+
     const handleScreenStopped = (data) => {
       const payload = data?.detail || data;
       if (!payload?.conversationId) return;
       const stoppedConvId = String(payload.conversationId);
+      setActiveScreenSharesByConv(prev => {
+        if (!prev[stoppedConvId]) return prev;
+        const next = { ...prev };
+        delete next[stoppedConvId];
+        return next;
+      });
       const sKey = `ems_screenshare_${stoppedConvId}`;
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(sKey);
         window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: sKey } }));
       }
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          const pendingRaw = sessionStorage.getItem('ems_pending_watch_screen');
+          if (pendingRaw) {
+            const pending = JSON.parse(pendingRaw);
+            if (String(pending?.conversationId || pending?.convId || '') === stoppedConvId) {
+              sessionStorage.removeItem('ems_pending_watch_screen');
+            }
+          }
+        } catch (_) {}
+      }
       const activeSessionId = String(screenShareConvRef.current?.id || screenShareDataRef.current?.convId || '');
       if (!isScreenShareHost && activeSessionId && activeSessionId === stoppedConvId) {
+        screenShareConvRef.current = null;
+        screenShareDataRef.current = null;
         setIsScreenShareOpen(false);
         setScreenShareSessionConv(null);
         setScreenShareSessionData(null);
       }
     };
 
+    const unsubStarted = subscribeSocketEvent('screen:started', handleScreenStarted);
     const unsubSocket = subscribeSocketEvent('screen:stopped', handleScreenStopped);
+    window.addEventListener('ems_screen_started', handleScreenStarted);
     window.addEventListener('ems_screen_stopped', handleScreenStopped);
     return () => {
+      unsubStarted();
       unsubSocket();
+      window.removeEventListener('ems_screen_started', handleScreenStarted);
       window.removeEventListener('ems_screen_stopped', handleScreenStopped);
     };
   }, [isScreenShareHost]);
@@ -1879,6 +1954,7 @@ export const CallAndScreenProvider = ({ children }) => {
     isScreenShareHost,
     screenShareSessionConv,
     screenShareSessionData,
+    activeScreenSharesByConv,
     startScreenShare,
     stopScreenShare,
     toggleScreenMicMute,

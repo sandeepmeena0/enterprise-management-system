@@ -262,6 +262,7 @@ export const MessagesPage = () => {
     watchScreenShare,
     openScreenShareModal,
     liveHuddlesByConv,
+    activeScreenSharesByConv,
     isPartnerOnAnotherCall
   } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -621,13 +622,15 @@ export const MessagesPage = () => {
     };
   }, [activeConv, currentUser, employees, attendance]);
 
-  // Synchronize active screen share across users & tabs
+  // Synchronize active screen share across users & tabs (global context + localStorage fallback)
   const screenShareKey = activeConv?.id ? `ems_screenshare_${activeConv.id}` : null;
-  const [activeScreenShare, setActiveScreenShare] = useState(null);
+  const [storedScreenShare, setStoredScreenShare] = useState(null);
+  const globalScreenShare = activeConv?.id ? (activeScreenSharesByConv?.[String(activeConv.id)] || null) : null;
+  const activeScreenShare = globalScreenShare || storedScreenShare;
 
   const syncScreenShare = useCallback(() => {
     if (!screenShareKey || typeof localStorage === 'undefined') {
-      setActiveScreenShare(null);
+      setStoredScreenShare(null);
       return;
     }
     try {
@@ -635,12 +638,12 @@ export const MessagesPage = () => {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && (Date.now() - (parsed.startedAt || 0) < 6 * 3600 * 1000)) {
-          setActiveScreenShare(parsed);
+          setStoredScreenShare(parsed);
           return;
         }
       }
     } catch {}
-    setActiveScreenShare(null);
+    setStoredScreenShare(null);
   }, [screenShareKey]);
 
   useEffect(() => {
@@ -654,21 +657,6 @@ export const MessagesPage = () => {
     window.addEventListener('hrms_storage_change', handleSync);
     window.addEventListener('storage', handleNative);
 
-    // Cross-device / multi-browser live socket sync for screen sharing
-    const unsubScreenStarted = subscribeSocketEvent('screen:started', (data) => {
-      if (!data) return;
-      if (String(data.conversationId) === String(activeConv?.id)) {
-        setActiveScreenShare({
-          hostId: data.host?.id,
-          hostName: data.host?.name || 'Teammate',
-          hostAvatar: data.host?.avatar || '',
-          hostRole: data.host?.role || 'Team Member',
-          convId: data.conversationId,
-          startedAt: data.startedAt || Date.now()
-        });
-      }
-    });
-
     const unsubScreenStopped = subscribeSocketEvent('screen:stopped', (data) => {
       if (!data) return;
       const stoppedConvId = String(data.conversationId);
@@ -676,14 +664,13 @@ export const MessagesPage = () => {
         localStorage.removeItem(`ems_screenshare_${stoppedConvId}`);
       }
       if (stoppedConvId === String(activeConv?.id)) {
-        setActiveScreenShare(null);
+        setStoredScreenShare(null);
       }
     });
 
     return () => {
       window.removeEventListener('hrms_storage_change', handleSync);
       window.removeEventListener('storage', handleNative);
-      unsubScreenStarted();
       unsubScreenStopped();
     };
   }, [screenShareKey, syncScreenShare, activeConv?.id]);

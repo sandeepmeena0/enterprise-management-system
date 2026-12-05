@@ -96,20 +96,7 @@ export const ScreenShareModal = ({
   useEffect(() => {
     if (!isOpen || !isHost || !stream || !effectiveConvId) return;
 
-    // 1. Announce screen share session over socket
-    emitSocketEvent('screen:start', {
-      conversationId: effectiveConvId,
-      host: {
-        id: currentUser?._id || currentUser?.id || currentUser?.employeeCode,
-        name: currentUser?.name || 'Teammate',
-        avatar: currentUser?.avatar || '',
-        role: currentUser?.role || 'Team Member'
-      },
-      targetUserId,
-      isChannel: activeConv?.type === 'channel',
-      channelName: activeConv?.channelName || activeConv?.name || '',
-      startedAt: hostInfo?.startedAt || Date.now()
-    });
+    // Host is already announced by CallAndScreenContext.startScreenShare; avoid duplicate screen:start races
 
     // 2. When a viewer joins the room, host creates RTCPeerConnection and sends SDP offer
     const unsubViewerJoined = subscribeSocketEvent('screen:viewer_joined', async (data) => {
@@ -573,6 +560,25 @@ export const ScreenShareModal = ({
             <span className="text-xs font-bold truncate">🖥️ {convTitle}</span>
           </div>
           <div className="flex items-center gap-1">
+            {isHost ? (
+              <button
+                type="button"
+                onClick={toggleScreenMicMute}
+                className={`p-1 rounded cursor-pointer border-0 ${isScreenMicMuted ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}
+                title={isScreenMicMuted ? 'Unmute Mic' : 'Mute Mic'}
+              >
+                {isScreenMicMuted ? <MicOff size={13} /> : <Mic size={13} />}
+              </button>
+            ) : activeStream && (
+              <button
+                type="button"
+                onClick={toggleViewerMicMute}
+                className={`p-1 rounded cursor-pointer border-0 ${isViewerMicMuted ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}
+                title={isViewerMicMuted ? 'Unmute Mic' : 'Mute Mic'}
+              >
+                {isViewerMicMuted ? <MicOff size={13} /> : <Mic size={13} />}
+              </button>
+            )}
             <button
               onClick={() => setIsMinimized(false)}
               className="p-1 rounded hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
@@ -789,25 +795,53 @@ export const ScreenShareModal = ({
           )}
         </div>
 
-        {/* Footer Bar */}
-        <div className="p-2.5 px-4 bg-slate-850 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        {/* Footer & Dedicated Control Dock (Mic On/Off always visible & accessible) */}
+        <div className="p-3 px-4 bg-slate-850 border-t border-slate-800 flex items-center justify-between flex-wrap gap-2 text-xs text-slate-400">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="font-semibold">
+            <span className="font-semibold text-slate-300">
               {activeConv?.type === 'channel' ? 'Group Channel Broadcast' : 'Private Direct Screen Stream'}
             </span>
+            <span className="hidden md:inline font-mono text-[11px] text-slate-400">• WebRTC P2P</span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] text-slate-400">1080p • WebRTC P2P</span>
+          <div className="flex items-center gap-2 flex-wrap">
             {isHost ? (
-              <span className="text-amber-400 font-bold text-[11px]">
-                Teammates are viewing this stream in real-time
-              </span>
-            ) : (
-              <span className="text-emerald-400 font-bold text-[11px]">
-                Connected to presenter
-              </span>
+              <>
+                <button
+                  type="button"
+                  onClick={toggleScreenMicMute}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                    isScreenMicMuted
+                      ? 'bg-rose-600 text-white border-rose-500'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500'
+                  }`}
+                >
+                  {isScreenMicMuted ? <MicOff size={14} /> : <Mic size={14} />}
+                  <span>{isScreenMicMuted ? 'Mic Off' : 'Mic On'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 border-0 cursor-pointer"
+                >
+                  <MonitorOff size={14} />
+                  <span>Stop Sharing</span>
+                </button>
+              </>
+            ) : activeStream && (
+              <button
+                type="button"
+                onClick={toggleViewerMicMute}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                  isViewerMicMuted
+                    ? 'bg-rose-600 text-white border-rose-500'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-500'
+                }`}
+              >
+                {isViewerMicMuted ? <MicOff size={14} /> : <Mic size={14} />}
+                <span>{isViewerMicMuted ? 'Mic Off' : 'Mic On'}</span>
+              </button>
             )}
           </div>
         </div>
