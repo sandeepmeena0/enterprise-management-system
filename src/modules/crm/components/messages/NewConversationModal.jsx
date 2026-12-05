@@ -253,7 +253,8 @@ export const NewConversationModal = ({ isOpen, onClose }) => {
               </button>
             </div>
           ) : (
-            <form onSubmit={handleCreateChannel} className="p-4 sm:p-5 flex flex-col gap-3 flex-1 overflow-y-auto min-h-0">
+            <form onSubmit={handleCreateChannel} className="flex flex-col flex-1 min-h-0">
+              <div className="p-4 sm:p-5 flex flex-col gap-3 flex-1 overflow-y-auto min-h-0">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Channel Name *
@@ -273,33 +274,35 @@ export const NewConversationModal = ({ isOpen, onClose }) => {
                 <p className="text-[10.5px] text-slate-400 mt-1">Lowercase letters, numbers, and hyphens only.</p>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Channel Purpose & Topic
-                </label>
-                <input
-                  type="text"
-                  placeholder="What is this channel about? (e.g. Daily sprint coordination)"
-                  value={channelDesc}
-                  onChange={e => setChannelDesc(e.target.value)}
-                  className="w-full h-9 sm:h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[12.5px] text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Channel Purpose & Topic
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Daily sprint coordination"
+                    value={channelDesc}
+                    onChange={e => setChannelDesc(e.target.value)}
+                    className="w-full h-9 sm:h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[12.5px] text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Category
-                </label>
-                <select
-                  value={channelCategory}
-                  onChange={e => setChannelCategory(e.target.value)}
-                  className="w-full h-9 sm:h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[12.5px] text-slate-900 dark:text-slate-100 outline-none font-semibold cursor-pointer"
-                >
-                  <option value="general">🏢 General Team</option>
-                  <option value="it_tech">💻 IT & Software Development</option>
-                  <option value="marketing">🚀 Digital Marketing</option>
-                  <option value="project">📁 Specific Project</option>
-                </select>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={channelCategory}
+                    onChange={e => setChannelCategory(e.target.value)}
+                    className="w-full h-9 sm:h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[12.5px] text-slate-900 dark:text-slate-100 outline-none font-semibold cursor-pointer"
+                  >
+                    <option value="general">🏢 General Team</option>
+                    <option value="it_tech">💻 IT & Software Development</option>
+                    <option value="marketing">🚀 Digital Marketing</option>
+                    <option value="project">📁 Specific Project</option>
+                  </select>
+                </div>
               </div>
 
               {/* Member Scope Toggle */}
@@ -338,56 +341,123 @@ export const NewConversationModal = ({ isOpen, onClose }) => {
 
               {/* Multi-Member Selection List if not All */}
               {!isAllEmployees && (
-                <div className="flex flex-col gap-1.5 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 bg-slate-50/60 dark:bg-slate-800/40 max-h-48 overflow-hidden flex-1">
-                  <div className="flex items-center gap-2 px-2 py-1 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
-                    <Search size={13} className="text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search colleagues to add..."
-                      value={memberSearch}
-                      onChange={e => setMemberSearch(e.target.value)}
-                      className="border-0 bg-transparent outline-none text-xs w-full text-slate-900 dark:text-slate-100"
-                    />
+                <div className="flex flex-col gap-2 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 bg-slate-50/60 dark:bg-slate-800/40 shrink-0">
+                  {/* Selected Member Chips */}
+                  {selectedMemberIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto pb-1 border-b border-slate-200/80 dark:border-slate-700/80">
+                      {selectedMemberIds.map(selId => {
+                        const emp = (employees || []).find(e => String(e._id || e.id || e.employeeCode) === selId);
+                        if (!emp) return null;
+                        return (
+                          <span
+                            key={selId}
+                            className="inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-sky-200 text-[11px] font-bold border border-blue-200 dark:border-blue-800"
+                          >
+                            <span className="truncate max-w-[120px]">{emp.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleMemberSelection(selId)}
+                              className="w-4 h-4 rounded-full hover:bg-blue-200 dark:hover:bg-blue-900 flex items-center justify-center cursor-pointer border-0 bg-transparent text-blue-700 dark:text-sky-300"
+                              title={`Remove ${emp.name}`}
+                            >
+                              <X size={10} />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Search + Select All / Clear */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex-1 flex items-center gap-2 px-2.5 py-1.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                      <Search size={13} className="text-slate-400 shrink-0" />
+                      <input
+                        type="text"
+                        placeholder="Search by name, role, dept..."
+                        value={memberSearch}
+                        onChange={e => setMemberSearch(e.target.value)}
+                        className="border-0 bg-transparent outline-none text-xs w-full text-slate-900 dark:text-slate-100"
+                      />
+                      {memberSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setMemberSearch('')}
+                          className="text-slate-400 hover:text-slate-600 cursor-pointer border-0 bg-transparent p-0"
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const visibleIds = memberCandidates.map(e => String(e._id || e.id || e.employeeCode));
+                        const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedMemberIds.includes(id));
+                        if (allVisibleSelected) {
+                          setSelectedMemberIds(prev => prev.filter(id => !visibleIds.includes(id)));
+                        } else {
+                          setSelectedMemberIds(prev => Array.from(new Set([...prev, ...visibleIds])));
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-bold text-blue-600 dark:text-sky-400 cursor-pointer shrink-0"
+                    >
+                      {memberCandidates.length > 0 && memberCandidates.every(e => selectedMemberIds.includes(String(e._id || e.id || e.employeeCode)))
+                        ? 'Unselect All'
+                        : 'Select All'}
+                    </button>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1">
-                    {memberCandidates.map(emp => {
-                      const empId = String(emp._id || emp.id || emp.employeeCode);
-                      const isSelected = selectedMemberIds.includes(empId);
-                      return (
-                        <div
-                          key={empId}
-                          onClick={() => toggleMemberSelection(empId)}
-                          className={`flex items-center justify-between p-1.5 px-2 rounded-lg cursor-pointer transition-colors text-xs ${
-                            isSelected
-                              ? 'bg-blue-100/70 dark:bg-blue-950/70 text-blue-900 dark:text-sky-200 font-bold'
-                              : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <img
-                              src={emp.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-                              alt={emp.name}
-                              className="w-6 h-6 rounded-full object-cover shrink-0"
-                            />
-                            <span className="truncate">{emp.name}</span>
-                            <span className="text-[10px] text-slate-400">({emp.role || 'Member'})</span>
+                  {/* Spacious Scrollable Member List (5-6 rows visible comfortably) */}
+                  <div className="h-52 overflow-y-auto flex flex-col gap-1 pr-1">
+                    {memberCandidates.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-slate-400 py-6">
+                        No colleagues found matching &ldquo;{memberSearch}&rdquo;
+                      </div>
+                    ) : (
+                      memberCandidates.map(emp => {
+                        const empId = String(emp._id || emp.id || emp.employeeCode);
+                        const isSelected = selectedMemberIds.includes(empId);
+                        return (
+                          <div
+                            key={empId}
+                            onClick={() => toggleMemberSelection(empId)}
+                            className={`flex items-center justify-between p-2 px-2.5 rounded-lg cursor-pointer transition-colors text-xs shrink-0 ${
+                              isSelected
+                                ? 'bg-blue-100/80 dark:bg-blue-950/70 text-blue-900 dark:text-sky-200 font-bold border border-blue-200 dark:border-blue-800'
+                                : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-transparent'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={emp.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                                alt={emp.name}
+                                className="w-7 h-7 rounded-full object-cover shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold">{emp.name}</div>
+                                <div className="text-[10.5px] text-slate-400 truncate">
+                                  {emp.employeeCode ? `${emp.employeeCode} • ` : ''}{emp.role || 'Member'}{emp.department ? ` • ${emp.department}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ml-2 ${
+                              isSelected
+                                ? 'bg-blue-600 border-blue-600 text-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                            }`}>
+                              {isSelected && <Check size={11} strokeWidth={3} />}
+                            </div>
                           </div>
-                          <div className={`w-4 h-4 rounded flex items-center justify-center border ${
-                            isSelected
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
-                          }`}>
-                            {isSelected && <Check size={11} strokeWidth={3} />}
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}
+              </div>
 
-              <div className="pt-2 flex justify-end gap-2 shrink-0">
+              <div className="p-3.5 px-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
