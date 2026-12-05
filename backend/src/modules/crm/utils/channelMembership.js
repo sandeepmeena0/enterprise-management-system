@@ -5,6 +5,29 @@
 
 const SPECIAL_TOKENS = new Set(['all', 'all_it', 'all_marketing']);
 
+const getTodayIst = () => {
+  const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+};
+
+const isEmployeeArchivedServer = (emp, todayStr = null) => {
+  if (!emp) return false;
+  const status = String(emp.status || '').toLowerCase().trim();
+  if (['resigned', 'relieved', 'inactive', 'terminated', 'suspended', 'resigned_archived', 'ex_employee'].includes(status)) {
+    return true;
+  }
+  if (emp.isActive === false || emp.isArchived === true) return true;
+  if (emp.resignation?.isRelieved) return true;
+  if (emp.resignation?.status === 'approved') {
+    const lwd = emp.resignation.approvedLastWorkingDay || emp.resignation.requestedLastWorkingDay;
+    if (lwd) {
+      const today = todayStr || getTodayIst();
+      if (String(lwd).slice(0, 10) < today) return true;
+    }
+  }
+  return false;
+};
+
 const isPrivilegedOversight = (emp) => {
   if (!emp) return false;
   const sys = String(emp.systemRole || '').toLowerCase();
@@ -98,6 +121,7 @@ const resolveChannelMembers = (conv, activeEmployees = []) => {
 
   (activeEmployees || []).forEach(emp => {
     if (!emp) return;
+    if (isEmployeeArchivedServer(emp)) return;
     if (matchEmployeeByKeys(emp, excludedSet)) return;
 
     let included = matchEmployeeByKeys(emp, explicitSet);
@@ -163,6 +187,7 @@ const canUserAccessChannel = (conv, user, resolvedMembers = []) => {
 module.exports = {
   isPrivilegedOversight,
   isEmployeeInTrack,
+  isEmployeeArchivedServer,
   resolveChannelMembers,
   canUserAccessChannel
 };

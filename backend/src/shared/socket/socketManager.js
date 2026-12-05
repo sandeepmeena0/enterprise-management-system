@@ -36,9 +36,10 @@ const getConversationMemberIds = async (conversationId, explicitMemberIds = []) 
         .lean();
       if (conv) {
         const activeEmps = await Employee.find({
-          status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+          status: { $nin: ['relieved', 'terminated', 'resigned_archived', 'resigned', 'inactive', 'suspended'] },
+          isActive: { $ne: false }
         })
-          .select('_id employeeCode department role systemRole isAdmin isSuperAdmin isDelegatedAdmin')
+          .select('_id employeeCode department role systemRole status isActive resignation isAdmin isSuperAdmin isDelegatedAdmin')
           .lean();
         const { memberIds } = resolveChannelMembers(conv, activeEmps);
         memberIds.forEach(m => ids.add(String(m).trim()));

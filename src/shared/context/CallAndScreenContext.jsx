@@ -7,14 +7,7 @@ import { useUserShiftStatus } from '../../modules/crm/utils/useUserShiftStatus';
 import { emitSocketEvent, subscribeSocketEvent, isSocketConnected, getSocket } from '../services/socketService';
 import { ringtoneService } from '../../modules/crm/utils/ringtoneService';
 import { canScreenShare } from '../utils/permissionUtils';
-
-const RTC_CONFIG = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' }
-  ]
-};
+import { RTC_CONFIG } from '../config/rtcConfig';
 
 const formatCallDuration = (secs) => {
   const m = Math.floor(secs / 60);
@@ -691,6 +684,7 @@ export const CallAndScreenProvider = ({ children }) => {
         return;
       }
 
+      const audioOnlyRemote = new MediaStream([event.track]);
       let audioEl = audioElementsRef.current.get(targetSocketId);
       if (!audioEl) {
         audioEl = document.createElement('audio');
@@ -702,7 +696,7 @@ export const CallAndScreenProvider = ({ children }) => {
         document.body.appendChild(audioEl);
         audioElementsRef.current.set(targetSocketId, audioEl);
       }
-      audioEl.srcObject = remoteStream;
+      audioEl.srcObject = audioOnlyRemote;
       audioEl.muted = isDeafenedRef.current;
 
       const playAudio = () => {
@@ -710,12 +704,18 @@ export const CallAndScreenProvider = ({ children }) => {
         if (playPromise !== undefined) {
           playPromise.catch(() => {
             try {
+              const prevNodes = remoteAudioNodesRef.current.get(targetSocketId);
+              if (prevNodes) {
+                try { prevNodes.source?.disconnect(); } catch (_) {}
+                try { prevNodes.gainNode?.disconnect(); } catch (_) {}
+                remoteAudioNodesRef.current.delete(targetSocketId);
+              }
               const audioCtx = ringtoneService.getAudioContext();
               if (audioCtx) {
                 if (audioCtx.state === 'suspended') {
                   audioCtx.resume().catch(() => {});
                 }
-                const source = audioCtx.createMediaStreamSource(remoteStream);
+                const source = audioCtx.createMediaStreamSource(audioOnlyRemote);
                 const gainNode = audioCtx.createGain();
                 gainNode.gain.value = isDeafenedRef.current ? 0 : 1.0;
                 source.connect(gainNode);
@@ -758,7 +758,41 @@ export const CallAndScreenProvider = ({ children }) => {
       }
     };
 
-    // Tab-switch resilient connection state handling
+    const triggerIceRestart = () => {
+      try {
+        if (!pc || pc.connectionState === 'closed' || pc.signalingState !== 'stable') return;
+        const mySockId = getSocket()?.id || '';
+        const shouldSendRestart = callRoleRef.current === 'caller' || (mySockId && targetSocketId && mySockId >= targetSocketId);
+        if (!shouldSendRestart) return;
+        if (typeof pc.restartIce === 'function') pc.restartIce();
+        pc.createOffer({ iceRestart: true, offerToReceiveAudio: true, offerToReceiveVideo: true })
+          .then(offer => pc.setLocalDescription(offer))
+          .then(() => {
+            emitSocketEvent('voice:signal', {
+              targetSocketId,
+              signal: { sdp: pc.localDescription },
+              user: {
+                id: myId,
+                employeeCode: currentUser?.employeeCode || '',
+                name: currentUser?.name || 'Teammate',
+                avatar: currentUser?.avatar || '',
+                role: currentUser?.role || 'Team Member'
+              },
+              conversationId: activeCallConvRef.current?.id,
+              callId: activeCallIdRef.current
+            });
+          })
+          .catch(() => {});
+      } catch (_) {}
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+        triggerIceRestart();
+      }
+    };
+
+    // Tab-switch & NAT resilient connection state handling
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') {
         const dt = disconnectTimersRef.current.get(targetSocketId);
@@ -766,10 +800,9 @@ export const CallAndScreenProvider = ({ children }) => {
           clearTimeout(dt);
           disconnectTimersRef.current.delete(targetSocketId);
         }
-        // Start timer as soon as a real peer connects (covers channel huddles when 2nd person joins)
         startDurationTimer();
       } else if (pc.connectionState === 'disconnected') {
-        // Transient disconnect during browser tab switch / network blip: wait 8s before cleanup
+        triggerIceRestart();
         if (!disconnectTimersRef.current.has(targetSocketId)) {
           const timer = setTimeout(() => {
             disconnectTimersRef.current.delete(targetSocketId);
@@ -777,7 +810,7 @@ export const CallAndScreenProvider = ({ children }) => {
             if (currentPc && (currentPc.connectionState === 'disconnected' || currentPc.connectionState === 'failed' || currentPc.connectionState === 'closed')) {
               cleanupPeer(targetSocketId);
             }
-          }, 8000);
+          }, 14000);
           disconnectTimersRef.current.set(targetSocketId, timer);
         }
       } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
@@ -1152,24 +1185,36 @@ export const CallAndScreenProvider = ({ children }) => {
   const renegotiateAllPeers = useCallback(async () => {
     const convId = activeCallConvRef.current?.id;
     const callId = activeCallIdRef.current;
+    const sendOffer = async (targetSocketId, pc) => {
+      if (!pc || pc.connectionState === 'closed') return;
+      if (pc.signalingState !== 'stable') {
+        setTimeout(() => {
+          if (pc.connectionState !== 'closed' && pc.signalingState === 'stable') {
+            sendOffer(targetSocketId, pc).catch(() => {});
+          }
+        }, 300);
+        return;
+      }
+      const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+      await pc.setLocalDescription(offer);
+      emitSocketEvent('voice:signal', {
+        targetSocketId,
+        signal: { sdp: pc.localDescription },
+        user: {
+          id: myId,
+          employeeCode: currentUser?.employeeCode || '',
+          name: currentUser?.name || 'Teammate',
+          avatar: currentUser?.avatar || '',
+          role: currentUser?.role || 'Team Member'
+        },
+        conversationId: convId,
+        callId
+      });
+    };
+
     for (const [targetSocketId, pc] of peersRef.current.entries()) {
       try {
-        if (!pc || pc.connectionState === 'closed') continue;
-        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-        await pc.setLocalDescription(offer);
-        emitSocketEvent('voice:signal', {
-          targetSocketId,
-          signal: { sdp: pc.localDescription },
-          user: {
-            id: myId,
-            employeeCode: currentUser?.employeeCode || '',
-            name: currentUser?.name || 'Teammate',
-            avatar: currentUser?.avatar || '',
-            role: currentUser?.role || 'Team Member'
-          },
-          conversationId: convId,
-          callId
-        });
+        await sendOffer(targetSocketId, pc);
       } catch (err) {
         console.warn('[LiveCall] Renegotiation error:', err);
       }

@@ -38,11 +38,22 @@ export const GroupMembersDrawer = ({
     );
   }, [currentUser, activeConv]);
 
-  // Use server-resolved members if available, otherwise compute cleanly from employees
+  // Use server-resolved members if available, always filtering out archived/ex-employees
   const groupMembers = useMemo(() => {
     if (!activeConv || !isChannel) return [];
+    const empByKey = new Map();
+    (employees || []).forEach(e => {
+      if (e._id) empByKey.set(String(e._id).toLowerCase(), e);
+      if (e.employeeCode) empByKey.set(String(e.employeeCode).toLowerCase(), e);
+    });
+
     if (Array.isArray(activeConv.resolvedMembers) && activeConv.resolvedMembers.length > 0) {
-      return activeConv.resolvedMembers;
+      return activeConv.resolvedMembers.filter(m => {
+        const matched = empByKey.get(String(m._id || '').toLowerCase()) || empByKey.get(String(m.employeeCode || '').toLowerCase());
+        if (matched && isEmployeeArchived(matched)) return false;
+        if (isEmployeeArchived(m)) return false;
+        return true;
+      });
     }
     const rawMembers = (activeConv.members || []).map(m => String(m).toLowerCase());
     const excluded = new Set((activeConv.excludedMembers || []).map(m => String(m).toLowerCase()));

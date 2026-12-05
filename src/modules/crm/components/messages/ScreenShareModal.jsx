@@ -20,15 +20,7 @@ import { useTimer } from '../../../../shared/context/TimerContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { useCallAndScreen } from '../../../../shared/context/CallAndScreenContext';
 import { emitSocketEvent, subscribeSocketEvent } from '../../../../shared/services/socketService';
-
-const RTC_CONFIG = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun.services.mozilla.com' }
-  ]
-};
+import { RTC_CONFIG } from '../../../../shared/config/rtcConfig';
 
 /**
  * @file ScreenShareModal.jsx

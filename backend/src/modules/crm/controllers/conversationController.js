@@ -215,9 +215,10 @@ exports.getConversations = async (req, res) => {
     }
 
     const activeEmployees = await Employee.find({
-      status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+      status: { $nin: ['relieved', 'terminated', 'resigned_archived', 'resigned', 'inactive', 'suspended'] },
+      isActive: { $ne: false }
     })
-      .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+      .select('_id employeeCode name avatar role systemRole department email status isActive resignation isAdmin isSuperAdmin isDelegatedAdmin')
       .lean();
 
     const userId = req.headers['x-user-id'] || req.user?.id || req.user?._id;
@@ -393,9 +394,10 @@ exports.createConversation = async (req, res) => {
     let responseConv = conv.toObject ? conv.toObject() : conv;
     if (isChannel) {
       const activeEmployees = await Employee.find({
-        status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+        status: { $nin: ['relieved', 'terminated', 'resigned_archived', 'resigned', 'inactive', 'suspended'] },
+        isActive: { $ne: false }
       })
-        .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+        .select('_id employeeCode name avatar role systemRole department email status isActive resignation isAdmin isSuperAdmin isDelegatedAdmin')
         .lean();
       const { resolvedMembers, memberIds, isAutoChannel } = resolveChannelMembers(responseConv, activeEmployees);
       responseConv = {
@@ -698,9 +700,10 @@ exports.updateChannelMembers = async (req, res) => {
     await conv.save();
 
     const activeEmployees = await Employee.find({
-      status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+      status: { $nin: ['relieved', 'terminated', 'resigned_archived', 'resigned', 'inactive', 'suspended'] },
+      isActive: { $ne: false }
     })
-      .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+      .select('_id employeeCode name avatar role systemRole department email status isActive resignation isAdmin isSuperAdmin isDelegatedAdmin')
       .lean();
 
     const responseConv = conv.toObject();
