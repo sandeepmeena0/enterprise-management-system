@@ -41,7 +41,7 @@ const getRequiredModuleForPath = (pathname) => {
 export const Layout = () => {
   const { currentUser: authUser, isAuthenticated } = useAuth();
   const { employees = [] } = useHR() || {};
-  const { setActiveConversationId, sendMessage, conversations = [] } = useCRM() || {};
+  const { setActiveConversationId, sendMessage, visibleConversations = [] } = useCRM() || {};
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -488,11 +488,18 @@ export const Layout = () => {
       {callState === 'idle' && !isOnMessagesRoute && shiftStatus.isClockedIn && !shiftStatus.isOnBreak && (() => {
         const activeEntries = Object.entries(liveHuddlesByConv || {}).filter(([, members]) => Array.isArray(members) && members.length > 0);
         if (activeEntries.length === 0) return null;
-        const [convId, members] = activeEntries[0];
-        const matchedConv = (conversations || []).find(c => String(c.id || c._id) === String(convId));
+        const visibleEntry = activeEntries.find(([convId]) =>
+          (visibleConversations || []).some(c => String(c.id || c._id) === String(convId))
+        );
+        if (!visibleEntry) return null;
+        const [convId, members] = visibleEntry;
+        const matchedConv = (visibleConversations || []).find(c => String(c.id || c._id) === String(convId));
         if (!matchedConv) return null;
         const rawName = matchedConv.channelName || matchedConv.name || 'Group';
         const groupLabel = String(rawName).startsWith('#') ? rawName : `#${rawName}`;
+        const visibleCount = activeEntries.filter(([cid]) =>
+          (visibleConversations || []).some(c => String(c.id || c._id) === String(cid))
+        ).length;
         return (
           <button
             type="button"
@@ -500,15 +507,15 @@ export const Layout = () => {
               if (setActiveConversationId) setActiveConversationId(convId);
               navigate('/messages');
             }}
-            className="fixed bottom-5 left-5 z-[1035] bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-xl border border-emerald-500/80 px-3.5 py-2 flex items-center gap-2 text-xs font-bold cursor-pointer transition-all animate-fade-in"
+            className="fixed bottom-5 left-5 z-[1035] bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-xl border border-emerald-500/80 px-3.5 py-2 flex items-center gap-2 text-xs font-bold cursor-pointer transition-colors"
             title={`Click to open ${groupLabel} and join the live group call`}
           >
-            <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
             <span className="truncate max-w-[180px]">
               Live in {groupLabel} ({members.length})
             </span>
             <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10.5px] font-extrabold">
-              Join{activeEntries.length > 1 ? ` (+${activeEntries.length - 1})` : ''}
+              Join{visibleCount > 1 ? ` (+${visibleCount - 1})` : ''}
             </span>
           </button>
         );

@@ -170,7 +170,7 @@ function initSocket(server) {
     socket.join('company');
 
     // Register user-specific room (verifies token authenticity if token provided, otherwise falls back gracefully)
-    socket.on('join:user', (data) => {
+    socket.on('join:user', async (data) => {
       try {
         const { verifyJwt } = require('../utils/authCrypto');
         const token = (data?.token || '').trim();
@@ -192,12 +192,15 @@ function initSocket(server) {
         if (code) socket.join(`user:${code}`);
         if (email) socket.join(`user:${email}`);
         socket.emit('users:busy_state', { busyKeys: getBusyUserKeys() });
-        // Re-sync any currently active group huddles for this user on page refresh / reconnect
+        // Re-sync any currently active group huddles strictly for channels this user belongs to
         const userKeys = new Set(collectNormalizedKeys(uid, code, email));
         for (const [convKey, roomMap] of activeHuddlesMap.entries()) {
           if (!roomMap || roomMap.size === 0) continue;
-          const targets = huddleTargetsMap.get(convKey);
-          const isMember = !targets || targets.size === 0 || Array.from(targets).some(t => userKeys.has(String(t).trim().toLowerCase()));
+          let targets = huddleTargetsMap.get(convKey);
+          if (!targets || targets.size === 0) {
+            targets = await getConversationMemberIds(convKey);
+          }
+          const isMember = targets && targets.size > 0 && Array.from(targets).some(t => userKeys.has(String(t).trim().toLowerCase()));
           if (isMember) {
             const members = Array.from(roomMap.values());
             socket.emit('huddle:state', {
