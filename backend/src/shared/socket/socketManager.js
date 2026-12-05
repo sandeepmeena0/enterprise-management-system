@@ -23,19 +23,25 @@ const huddleTargetsMap = new Map(); // convId -> Set<string> (group member IDs/c
 const getConversationMemberIds = async (conversationId, explicitMemberIds = []) => {
   const ids = new Set(
     (Array.isArray(explicitMemberIds) ? explicitMemberIds : [])
-      .filter(Boolean)
+      .filter(v => v && !['all', 'all_it', 'all_marketing'].includes(String(v).toLowerCase()))
       .map(v => String(v).trim())
   );
-  if (ids.size === 0 && conversationId) {
+  if (conversationId) {
     try {
       const Conversation = require('../../modules/crm/models/Conversation');
+      const Employee = require('../../modules/hr/models/Employee');
+      const { resolveChannelMembers } = require('../../modules/crm/utils/channelMembership');
       const conv = await Conversation.findOne({ id: String(conversationId) })
-        .select('members participants createdBy creatorCode')
+        .select('id type members excludedMembers participants createdBy creatorCode')
         .lean();
       if (conv) {
-        [...(conv.members || []), ...(conv.participants || []), conv.createdBy, conv.creatorCode]
-          .filter(Boolean)
-          .forEach(v => ids.add(String(v).trim()));
+        const activeEmps = await Employee.find({
+          status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+        })
+          .select('_id employeeCode department role systemRole isAdmin isSuperAdmin isDelegatedAdmin')
+          .lean();
+        const { memberIds } = resolveChannelMembers(conv, activeEmps);
+        memberIds.forEach(m => ids.add(String(m).trim()));
       }
     } catch (_) {}
   }

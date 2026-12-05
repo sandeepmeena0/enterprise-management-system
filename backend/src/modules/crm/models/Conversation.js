@@ -29,7 +29,12 @@ const MessageSchema = new mongoose.Schema({
   attachments: [AttachmentSchema],
   timestamp: { type: String },
   createdAt: { type: Number, default: () => Date.now() },
-  readBy: [{ type: String }]
+  readBy: [{ type: String }],
+  replyTo: {
+    id: { type: String },
+    senderName: { type: String },
+    text: { type: String }
+  }
 }, { _id: false });
 
 const ConversationSchema = new mongoose.Schema({
@@ -66,7 +71,13 @@ const ConversationSchema = new mongoose.Schema({
   members: [{
     type: String
   }],
+  excludedMembers: [{
+    type: String
+  }],
   participants: [{
+    type: String
+  }],
+  pinnedMessageIds: [{
     type: String
   }],
   participantId: { type: String },

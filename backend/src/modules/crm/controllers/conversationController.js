@@ -4,7 +4,33 @@
  */
 
 const Conversation = require('../models/Conversation');
+const Employee = require('../../hr/models/Employee');
+const { resolveChannelMembers, canUserAccessChannel } = require('../utils/channelMembership');
 const { getIstTimeString } = require('../../../shared/utils/dateUtils');
+
+const canUserCreateChannels = (u) => Boolean(
+  u && (
+    u.isAdmin ||
+    u.isSuperAdmin ||
+    u.systemRole === 'admin' ||
+    u.systemRole === 'hr' ||
+    u.systemRole === 'team_leader' ||
+    u.isDelegatedAdmin ||
+    u.permissions?.createChannels === true ||
+    u.permissions?.allAccess === true
+  )
+);
+
+const canUserManageChannelMembers = (u, conv) => {
+  if (!u) return false;
+  if (canUserCreateChannels(u)) return true;
+  const uId = String(u._id || u.id || '').trim().toLowerCase();
+  const uCode = String(u.employeeCode || '').trim().toLowerCase();
+  return Boolean(
+    (uId && String(conv?.createdBy || '').trim().toLowerCase() === uId) ||
+    (uCode && String(conv?.creatorCode || '').trim().toLowerCase() === uCode)
+  );
+};
 
 function emitConversationEvent(conv, event, data) {
   try {
@@ -188,6 +214,12 @@ exports.getConversations = async (req, res) => {
       convs = await Conversation.find().sort({ updatedAt: -1 }).lean();
     }
 
+    const activeEmployees = await Employee.find({
+      status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+    })
+      .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+      .lean();
+
     const userId = req.headers['x-user-id'] || req.user?.id || req.user?._id;
     const userCode = req.headers['x-user-code'] || req.user?.employeeCode;
     const userEmail = req.headers['x-user-email'] || req.user?.email;
@@ -196,9 +228,25 @@ exports.getConversations = async (req, res) => {
       .filter(Boolean)
       .map(id => String(id).toLowerCase().trim());
 
-    if (userIdentifiers.length > 0) {
+    convs = convs.map(c => {
+      if (c.type === 'channel') {
+        const { resolvedMembers, memberIds, isAutoChannel } = resolveChannelMembers(c, activeEmployees);
+        return {
+          ...c,
+          resolvedMembers,
+          memberCount: resolvedMembers.length,
+          resolvedMemberIds: memberIds,
+          isAutoChannel
+        };
+      }
+      return c;
+    });
+
+    if (userIdentifiers.length > 0 || req.user) {
       convs = convs.filter(c => {
-        if (c.type === 'channel') return true;
+        if (c.type === 'channel') {
+          return canUserAccessChannel(c, req.user || { _id: userId, employeeCode: userCode, email: userEmail }, c.resolvedMembers);
+        }
         if (Array.isArray(c.participants) && c.participants.length > 0) {
           return c.participants.some(p => {
             const pStr = String(p).toLowerCase().trim();
@@ -308,24 +356,59 @@ exports.getAttachmentMedia = async (req, res) => {
 
 exports.createConversation = async (req, res) => {
   try {
-    const data = req.body;
+    const u = req.user;
+    const data = { ...(req.body || {}) };
     if (!data.id) {
       return res.status(400).json({ success: false, message: 'Conversation id is required' });
     }
 
+    const isChannel = data.type === 'channel' || String(data.id).startsWith('channel_');
     let conv = await Conversation.findOne({ id: data.id });
-    if (conv) {
-      // Update metadata if exists
-      Object.assign(conv, data);
-      await conv.save();
-      emitConversationEvent(conv, 'chat:conversation:updated', { conversation: conv });
-      return res.json({ success: true, data: conv, message: 'Conversation updated' });
+
+    if (isChannel && !conv && u && !canUserCreateChannels(u)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You need "Create Group Channels" permission from Admin to create a new group.'
+      });
     }
 
-    conv = new Conversation(data);
-    await conv.save();
-    emitConversationEvent(conv, 'chat:conversation:updated', { conversation: conv });
-    res.status(201).json({ success: true, data: conv });
+    if (isChannel && u) {
+      const creatorKeys = [u._id ? String(u._id) : '', u.employeeCode ? String(u.employeeCode).toUpperCase() : ''].filter(Boolean);
+      const mergedMembers = Array.from(new Set([...(Array.isArray(data.members) ? data.members : []), ...creatorKeys]));
+      data.members = mergedMembers;
+      data.participants = Array.from(new Set([...(Array.isArray(data.participants) ? data.participants : []), ...mergedMembers]));
+      if (!data.createdBy) data.createdBy = u._id ? String(u._id) : (u.employeeCode || '');
+      if (!data.creatorCode) data.creatorCode = u.employeeCode || '';
+      if (!data.createdByName) data.createdByName = u.name || 'Admin';
+    }
+
+    if (conv) {
+      Object.assign(conv, data);
+      await conv.save();
+    } else {
+      conv = new Conversation(data);
+      await conv.save();
+    }
+
+    let responseConv = conv.toObject ? conv.toObject() : conv;
+    if (isChannel) {
+      const activeEmployees = await Employee.find({
+        status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+      })
+        .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+        .lean();
+      const { resolvedMembers, memberIds, isAutoChannel } = resolveChannelMembers(responseConv, activeEmployees);
+      responseConv = {
+        ...responseConv,
+        resolvedMembers,
+        memberCount: resolvedMembers.length,
+        resolvedMemberIds: memberIds,
+        isAutoChannel
+      };
+    }
+
+    emitConversationEvent(responseConv, 'chat:conversation:updated', { conversation: responseConv });
+    res.status(conv ? 200 : 201).json({ success: true, data: responseConv });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -565,6 +648,96 @@ exports.reactToMessage = async (req, res) => {
     }
 
     res.json({ success: true, conversationId: id, messageId, reactions: updatedReactions });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateChannelMembers = async (req, res) => {
+  try {
+    const u = req.user;
+    const { id } = req.params;
+    const { action = 'add', memberIds = [] } = req.body || {};
+
+    const conv = await Conversation.findOne({ id });
+    if (!conv || conv.type !== 'channel') {
+      return res.status(404).json({ success: false, message: 'Group / Channel not found' });
+    }
+
+    if (u && !canUserManageChannelMembers(u, conv)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: Only Admin, HR, Team Leaders, or the group creator can manage members.'
+      });
+    }
+
+    const cleanIds = (Array.isArray(memberIds) ? memberIds : [memberIds])
+      .filter(Boolean)
+      .map(v => String(v).trim());
+
+    const currentMembers = new Set(Array.isArray(conv.members) ? conv.members : []);
+    const currentExcluded = new Set(Array.isArray(conv.excludedMembers) ? conv.excludedMembers : []);
+
+    if (action === 'remove') {
+      const lowerRemove = new Set(cleanIds.map(v => v.toLowerCase()));
+      conv.members = Array.from(currentMembers).filter(m => !lowerRemove.has(String(m).toLowerCase()));
+      cleanIds.forEach(cid => currentExcluded.add(cid));
+      conv.excludedMembers = Array.from(currentExcluded);
+    } else if (action === 'set') {
+      conv.members = Array.from(new Set(cleanIds));
+      conv.excludedMembers = [];
+    } else {
+      // 'add'
+      const lowerAdd = new Set(cleanIds.map(v => v.toLowerCase()));
+      cleanIds.forEach(cid => currentMembers.add(cid));
+      conv.members = Array.from(currentMembers);
+      conv.excludedMembers = Array.from(currentExcluded).filter(m => !lowerAdd.has(String(m).toLowerCase()));
+    }
+
+    conv.participants = Array.from(new Set([...(conv.members || []), ...(conv.participants || [])]));
+    await conv.save();
+
+    const activeEmployees = await Employee.find({
+      status: { $nin: ['relieved', 'terminated', 'resigned_archived'] }
+    })
+      .select('_id employeeCode name avatar role systemRole department email isAdmin isSuperAdmin isDelegatedAdmin')
+      .lean();
+
+    const responseConv = conv.toObject();
+    const { resolvedMembers, memberIds: resolvedIds, isAutoChannel } = resolveChannelMembers(responseConv, activeEmployees);
+    const enriched = {
+      ...responseConv,
+      resolvedMembers,
+      memberCount: resolvedMembers.length,
+      resolvedMemberIds: resolvedIds,
+      isAutoChannel
+    };
+
+    emitConversationEvent(enriched, 'chat:conversation:updated', { conversation: enriched });
+    res.json({ success: true, data: enriched });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.togglePinMessage = async (req, res) => {
+  try {
+    const { id, messageId } = req.params;
+    const conv = await Conversation.findOne({ id });
+    if (!conv) {
+      return res.status(404).json({ success: false, message: 'Conversation not found' });
+    }
+    const pinned = Array.isArray(conv.pinnedMessageIds) ? [...conv.pinnedMessageIds] : [];
+    const idx = pinned.indexOf(messageId);
+    if (idx !== -1) {
+      pinned.splice(idx, 1);
+    } else {
+      pinned.unshift(messageId);
+    }
+    conv.pinnedMessageIds = pinned.slice(0, 10);
+    await conv.save();
+    emitConversationEvent(conv, 'chat:conversation:updated', { conversation: conv });
+    res.json({ success: true, data: { pinnedMessageIds: conv.pinnedMessageIds } });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

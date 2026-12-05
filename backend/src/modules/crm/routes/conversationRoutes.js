@@ -14,7 +14,9 @@ const {
   deleteMessage,
   reactToMessage,
   markAsRead,
-  syncBatch
+  syncBatch,
+  updateChannelMembers,
+  togglePinMessage
 } = require('../controllers/conversationController');
 
 router.get('/', getConversations);
@@ -22,6 +24,8 @@ router.get('/:id/attachments/:attId', getAttachmentMedia);
 router.get('/:id/messages/:messageId/attachments', getMessageAttachments);
 router.post('/', createConversation);
 router.post('/sync-batch', syncBatch);
+router.patch('/:id/members', updateChannelMembers);
+router.patch('/:id/pin/:messageId', togglePinMessage);
 router.post('/:id/messages', sendMessage);
 router.delete('/:id/messages/:messageId', deleteMessage);
 router.post('/:id/messages/:messageId/react', reactToMessage);
