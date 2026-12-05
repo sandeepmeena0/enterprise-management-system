@@ -3,6 +3,17 @@ const Holiday = require('../models/Holiday');
 const Attendance = require('../models/Attendance');
 const asyncHandler = require('../../../shared/middleware/asyncHandler');
 
+const canUserManageHolidays = (u) => Boolean(
+  u && (
+    u.isAdmin ||
+    u.systemRole === 'admin' ||
+    u.systemRole === 'hr' ||
+    u.isDelegatedAdmin ||
+    u.permissions?.manageCompanyHolidays === true ||
+    u.permissions?.allAccess === true
+  )
+);
+
 // @desc    Get all holidays
 // @route   GET /api/holidays
 const getHolidays = asyncHandler(async (req, res) => {
@@ -52,8 +63,7 @@ const getHolidayById = asyncHandler(async (req, res) => {
 const createHoliday = asyncHandler(async (req, res) => {
   const u = req.user;
   if (u) {
-    const canManage = u.isAdmin || u.systemRole === 'admin' || u.systemRole === 'hr' || u.isDelegatedAdmin || u.permissions?.holidays || u.permissions?.allAccess;
-    if (!canManage) {
+    if (!canUserManageHolidays(u)) {
       return res.status(403).json({ success: false, message: 'Access denied: Only HR & Administrators can declare company holidays.' });
     }
     const actorLabel = u.employeeCode ? `${u.name || 'Admin'} (${u.employeeCode})` : (u.name || 'Admin');
@@ -90,8 +100,7 @@ const createHoliday = asyncHandler(async (req, res) => {
 const updateHoliday = asyncHandler(async (req, res) => {
   const u = req.user;
   if (u) {
-    const canManage = u.isAdmin || u.systemRole === 'admin' || u.systemRole === 'hr' || u.isDelegatedAdmin || u.permissions?.holidays || u.permissions?.allAccess;
-    if (!canManage) {
+    if (!canUserManageHolidays(u)) {
       return res.status(403).json({ success: false, message: 'Access denied: Only HR & Administrators can update company holidays.' });
     }
     const actorLabel = u.employeeCode ? `${u.name || 'Admin'} (${u.employeeCode})` : (u.name || 'Admin');
@@ -122,8 +131,7 @@ const updateHoliday = asyncHandler(async (req, res) => {
 const deleteHoliday = asyncHandler(async (req, res) => {
   const u = req.user;
   if (u) {
-    const canManage = u.isAdmin || u.systemRole === 'admin' || u.systemRole === 'hr' || u.isDelegatedAdmin || u.permissions?.holidays || u.permissions?.allAccess;
-    if (!canManage) {
+    if (!canUserManageHolidays(u)) {
       return res.status(403).json({ success: false, message: 'Access denied: Only HR & Administrators can cancel or delete company holidays.' });
     }
   }

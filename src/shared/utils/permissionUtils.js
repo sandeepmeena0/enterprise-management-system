@@ -463,7 +463,7 @@ export const canManageCompanyHolidays = (user) => {
   const perms = getUserModulePermissions(user);
   if (perms?.allAccess === true) return true;
   if (perms?.manageCompanyHolidays === false) return false;
-  return Boolean(perms?.manageCompanyHolidays === true || perms?.events === true || perms?.holidays === true || isAdmin(user) || isHR(user) || isDelegationActive(user));
+  return Boolean(perms?.manageCompanyHolidays === true || isAdmin(user) || isHR(user) || isDelegationActive(user));
 };
 
 export const canManagePayroll = (user) => {

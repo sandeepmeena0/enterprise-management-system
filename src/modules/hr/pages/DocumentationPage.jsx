@@ -607,6 +607,7 @@ export const DocumentationPage = () => {
               const reuploadedCount = grp.docs.filter(d => d.status === 'pending' && d.isReuploaded).length;
               const pendingCount = grp.docs.filter(d => d.status === 'pending' && !d.isReuploaded).length;
               const rejectedCount = grp.docs.filter(d => d.status === 'rejected').length;
+              const latestVerifier = grp.docs.find(d => d.verifiedBy)?.verifiedBy || '';
 
               return (
                 <div key={grp.key} className="bg-white dark:bg-slate-900">
@@ -665,6 +666,11 @@ export const DocumentationPage = () => {
                         <span className="inline-flex items-center gap-1 py-0.5 px-2 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold">
                           <XCircle size={11} />
                           {rejectedCount} Rejected
+                        </span>
+                      )}
+                      {latestVerifier && (
+                        <span className="text-[10.5px] text-emerald-700 dark:text-emerald-400 font-semibold hidden md:inline">
+                          Checked by {latestVerifier}
                         </span>
                       )}
                       {grp.latestDate && (
@@ -729,18 +735,28 @@ export const DocumentationPage = () => {
                                       Pending
                                     </span>
                                   ) : doc.status === 'rejected' ? (
-                                    <span
-                                      title={doc.rejectionReason || 'Rejected'}
-                                      className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold"
-                                    >
-                                      <XCircle size={11} />
-                                      Rejected
-                                    </span>
+                                    <div className="flex flex-col">
+                                      <span
+                                        title={doc.rejectionReason || 'Rejected'}
+                                        className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10.5px] font-bold w-fit"
+                                      >
+                                        <XCircle size={11} />
+                                        Rejected
+                                      </span>
+                                      {doc.verifiedBy && (
+                                        <span className="text-[10px] text-slate-400 mt-0.5">by {doc.verifiedBy}</span>
+                                      )}
+                                    </div>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold">
-                                      <CheckCircle size={11} />
-                                      Verified
-                                    </span>
+                                    <div className="flex flex-col">
+                                      <span className="inline-flex items-center gap-1 py-0.5 px-[7px] rounded-[10px] bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 text-[10.5px] font-bold w-fit">
+                                        <CheckCircle size={11} />
+                                        Verified
+                                      </span>
+                                      {doc.verifiedBy && (
+                                        <span className="text-[10px] text-slate-400 mt-0.5">by {doc.verifiedBy}</span>
+                                      )}
+                                    </div>
                                   )}
                                 </td>
                                 <td className="py-1.5 px-3 text-right whitespace-nowrap">
@@ -820,6 +836,7 @@ export const DocumentationPage = () => {
                 </div>
                 <p className="m-0 text-[11px] text-slate-500 truncate">
                   {previewDoc.employeeName} {previewDoc.employeeCode ? `(${previewDoc.employeeCode})` : ''} • {previewDoc.fileName}
+                  {previewDoc.verifiedBy ? ` • ${previewDoc.status === 'rejected' ? 'Rejected' : 'Verified'} by ${previewDoc.verifiedBy}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
