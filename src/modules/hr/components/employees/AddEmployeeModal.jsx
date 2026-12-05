@@ -28,7 +28,8 @@ import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
 import {
   GRANULAR_PERMISSIONS_LIST,
   DEFAULT_MODULE_PERMISSIONS,
-  isAdmin as checkIsAdmin
+  isAdmin as checkIsAdmin,
+  canCreateTargetRole
 } from '../../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
 import { useToast } from '../../../../shared/context/ToastContext';
@@ -374,6 +375,11 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
     const isActorAdmin = checkIsAdmin(currentUser);
     if (!isActorAdmin && (formData.systemRole === 'admin' || formData.role.toLowerCase().includes('admin') || formData.permissions?.allAccess)) {
       addToast('Only Administrators can register Admin accounts or grant Full Access.', 'error');
+      setActiveStep(2);
+      return false;
+    }
+    if (!canCreateTargetRole(currentUser, formData.systemRole)) {
+      addToast('You cannot create a role higher than your own unless Admin grants "Create Higher Role" permission.', 'error');
       setActiveStep(2);
       return false;
     }
@@ -825,13 +831,24 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                     onChange={(e) => handleSystemRoleChange(e.target.value)}
                     className="filter-select w-full h-10 font-bold text-blue-600"
                   >
-                    <option value="team_member">👤 Team Member (Own Workspace & Tasks)</option>
-                    <option value="team_leader">🚀 Team Leader (Team Management & Delegation)</option>
-                    <option value="hr">💼 HR Manager (Workforce, Leaves & Attendance)</option>
-                    {checkIsAdmin(currentUser) && (
+                    {canCreateTargetRole(currentUser, 'team_member') && (
+                      <option value="team_member">👤 Team Member (Own Workspace & Tasks)</option>
+                    )}
+                    {canCreateTargetRole(currentUser, 'team_leader') && (
+                      <option value="team_leader">🚀 Team Leader (Team Management & Delegation)</option>
+                    )}
+                    {canCreateTargetRole(currentUser, 'hr') && (
+                      <option value="hr">💼 HR Manager (Workforce, Leaves & Attendance)</option>
+                    )}
+                    {canCreateTargetRole(currentUser, 'admin') && (
                       <option value="admin">👑 Administrator (Full Master Control)</option>
                     )}
                   </select>
+                  {!checkIsAdmin(currentUser) && !currentUser?.permissions?.createHigherRole && (
+                    <div className="text-[10.5px] text-slate-500 mt-1">
+                      Higher roles than yours are locked unless Admin grants &quot;Create Higher Role&quot;.
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -115,7 +115,7 @@ export const ROLE_CONFIGS = {
  */
 export const getUserRole = (user) => {
   if (!user) return ROLES.TEAM_MEMBER;
-  
+
   // 0. Primary Administrator & Active Full-Access / Co-Admin Delegation (100% Admin parity!)
   if (
     user.employeeCode === 'ADM-001' ||
@@ -147,7 +147,7 @@ export const getUserRole = (user) => {
         return ROLES.ADMIN;
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   const roleStr = (user.role || '').toLowerCase().trim();
   const titleStr = (user.title || user.designation || '').toLowerCase().trim();
@@ -464,6 +464,30 @@ export const canManageCompanyHolidays = (user) => {
   if (perms?.allAccess === true) return true;
   if (perms?.manageCompanyHolidays === false) return false;
   return Boolean(perms?.manageCompanyHolidays === true || isAdmin(user) || isHR(user) || isDelegationActive(user));
+};
+
+const ROLE_HIERARCHY_RANK = {
+  team_member: 1,
+  team_leader: 2,
+  hr: 3,
+  admin: 4
+};
+
+export const getRoleRank = (systemRole) => {
+  const key = String(systemRole || 'team_member').toLowerCase().trim();
+  return ROLE_HIERARCHY_RANK[key] || 1;
+};
+
+export const canCreateTargetRole = (actor, targetSystemRole) => {
+  if (!actor) return false;
+  const targetKey = String(targetSystemRole || 'team_member').toLowerCase().trim();
+  if (isAdmin(actor)) return true;
+  if (targetKey === 'admin') return false;
+  const perms = getUserModulePermissions(actor);
+  if (perms?.allAccess === true || perms?.createHigherRole === true) return true;
+  const actorRank = getRoleRank(getUserRole(actor));
+  const targetRank = getRoleRank(targetKey);
+  return targetRank <= actorRank;
 };
 
 export const canManagePayroll = (user) => {
@@ -1034,6 +1058,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     accessCRM: true,
     accessFinance: true,
     manageEmployees: true,
+    createHigherRole: true,
     grantPermissions: true,
     liveOperations: true,
     payroll: true,
@@ -1218,6 +1243,7 @@ export const GRANULAR_PERMISSIONS_LIST = [
 
   // ── 3. Workforce & Leaves ──
   { key: 'manageEmployees', category: 'workforce_hr', label: 'Manage Employees', icon: '👥', desc: 'Add, update employee profiles, documents, and department assignments' },
+  { key: 'createHigherRole', category: 'workforce_hr', label: 'Create Higher Role', icon: '🛡️', desc: 'Allow creating employees with a system role higher than your own (Admin-granted)' },
   { key: 'viewEmployeeDetails', category: 'workforce_hr', label: 'View Sensitive Employee Data', icon: '🔍', desc: 'Access PAN, Aadhaar, bank details, emergency contacts, and private profile info' },
   { key: 'manageCredentials', category: 'workforce_hr', label: 'View & Reset Employee Passwords', icon: '🔑', desc: 'View employee login credentials in Password Vault and reset passwords' },
   { key: 'deleteEmployees', category: 'workforce_hr', label: 'Delete Employees', icon: '🗑️', desc: 'Permanently remove employee records from the organization' },
@@ -1536,7 +1562,7 @@ export const sanitizePermissionDependencies = (permissions = {}) => {
 export const isDelegationActive = (user) => {
   if (!user) return false;
   if (user.isAdmin || user.isSuperAdmin || user.employeeCode === 'ADM-001' || user.email === 'admin@inforag.com') return true;
-  
+
   let expiresAt = user.delegationExpiresAt || user.permissions?.delegationExpiresAt;
   let isDelegated = user.isDelegatedAdmin || user.allAccess || user.permissions?.allAccess || user.permissions?.isDelegatedAdmin;
 
@@ -1551,7 +1577,7 @@ export const isDelegationActive = (user) => {
         if (cached.isDelegatedAdmin || cached.allAccess) isDelegated = true;
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   if (!isDelegated) return false;
   if (!expiresAt) return true; // Permanent delegation
@@ -1704,7 +1730,7 @@ export const canDeleteRecord = (user, module = 'tasks') => {
   const perms = getUserModulePermissions(user);
   if (perms?.allAccess) return true;
   const modKey = String(module).toLowerCase();
-  
+
   if (modKey === 'tasks' || modKey === 'task') {
     if (perms?.createTasks === false || perms?.deleteTasks === false) return false;
     return !!(perms.deleteTasks || perms.canDeleteTasks || isAdmin(user) || isDelegationActive(user));
@@ -1766,7 +1792,7 @@ export const getDataScope = (user, module = 'tasks') => {
   const modKey = String(module).toLowerCase();
   if (perms[`${modKey}Scope`]) return perms[`${modKey}Scope`];
   if (perms.dataScope) return perms.dataScope;
-  
+
   const r = getUserRole(user);
   if (r === ROLES.HR) return 'all';
   if (r === ROLES.TEAM_LEADER) return 'team';

@@ -149,6 +149,18 @@ const createEmployee = asyncHandler(async (req, res) => {
     });
   }
 
+  // Role Hierarchy Guard: Non-admins cannot create a role higher than their own unless Admin granted createHigherRole
+  const ROLE_RANK = { team_member: 1, team_leader: 2, hr: 3, admin: 4 };
+  const actorRoleKey = isActorAdmin ? 'admin' : String(u.systemRole || 'team_member').toLowerCase();
+  const targetRoleKey = String(req.body?.systemRole || 'team_member').toLowerCase();
+  const canCreateHigher = Boolean(isActorAdmin || u.permissions?.createHigherRole === true);
+  if (!canCreateHigher && (ROLE_RANK[targetRoleKey] || 1) > (ROLE_RANK[actorRoleKey] || 1)) {
+    return res.status(403).json({
+      success: false,
+      message: `Security Rule: You cannot create a "${targetRoleKey.replace('_', ' ')}" account (higher than your role) unless Admin enables "Create Higher Role".`
+    });
+  }
+
   const { employeeCode, email } = req.body;
   const cleanCode = employeeCode ? employeeCode.trim().toUpperCase() : undefined;
   const cleanEmail = email ? email.trim().toLowerCase() : undefined;
