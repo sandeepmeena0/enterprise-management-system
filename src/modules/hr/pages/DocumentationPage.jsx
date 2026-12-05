@@ -76,14 +76,19 @@ export const DocumentationPage = () => {
   useEffect(() => {
     if (!canAccessDocs) return;
     fetchDocumentsFromDB();
-    const handleRemoteUpdate = () => fetchDocumentsFromDB();
+    const handleRemoteUpdate = () => {
+      fetchDocumentsFromDB();
+      if (typeof refreshData === 'function') refreshData();
+    };
     window.addEventListener('ems_documents_updated', handleRemoteUpdate);
+    window.addEventListener('ems_employees_updated', handleRemoteUpdate);
     window.addEventListener('ems_socket_reconnected', handleRemoteUpdate);
     return () => {
       window.removeEventListener('ems_documents_updated', handleRemoteUpdate);
+      window.removeEventListener('ems_employees_updated', handleRemoteUpdate);
       window.removeEventListener('ems_socket_reconnected', handleRemoteUpdate);
     };
-  }, [canAccessDocs, fetchDocumentsFromDB]);
+  }, [canAccessDocs, fetchDocumentsFromDB, refreshData]);
 
   const handleDocumentUploaded = async (newDocPayload) => {
     const res = await fetch(`${API_BASE}/documents`, {

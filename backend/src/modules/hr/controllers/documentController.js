@@ -370,8 +370,11 @@ exports.reviewDocument = asyncHandler(async (req, res) => {
       try {
         emitToAll('employee:updated', {
           action: 'onboarding_decision',
+          _id: String(emp._id),
           employeeId: String(emp._id),
-          onboardingStatus: 'rejected'
+          employeeCode: emp.employeeCode,
+          onboardingStatus: 'rejected',
+          onboardingRejectionReason: emp.onboardingRejectionReason || ''
         });
       } catch (_) {}
     }
@@ -411,7 +414,14 @@ exports.submitOnboardingDocuments = asyncHandler(async (req, res) => {
   await emp.save();
 
   try {
-    emitToAll('employee:updated', { action: 'onboarding_submit', employeeId: String(emp._id), onboardingStatus: 'pending_review' });
+    emitToAll('employee:updated', {
+      action: 'onboarding_submit',
+      _id: String(emp._id),
+      employeeId: String(emp._id),
+      employeeCode: emp.employeeCode,
+      onboardingStatus: 'pending_review',
+      onboardingRejectionReason: ''
+    });
   } catch (_) {}
 
   res.json({
@@ -495,7 +505,14 @@ exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
   }
 
   try {
-    emitToAll('employee:updated', { action: 'onboarding_decision', employeeId: String(emp._id), onboardingStatus: emp.onboardingStatus });
+    emitToAll('employee:updated', {
+      action: 'onboarding_decision',
+      _id: String(emp._id),
+      employeeId: String(emp._id),
+      employeeCode: emp.employeeCode,
+      onboardingStatus: emp.onboardingStatus,
+      onboardingRejectionReason: emp.onboardingRejectionReason || ''
+    });
     emitToAll('document:updated', { action: 'onboarding_decision', employeeId: String(emp._id) });
   } catch (_) {}
 

@@ -34,46 +34,53 @@ export const OnboardingVerificationGate = ({ user }) => {
 
   const syncFromServer = useCallback(async () => {
     try {
-      const [docsRes, empRes] = await Promise.all([
-        fetch(`${API_BASE}/documents`, { headers: getAuthHeaders(), cache: 'no-store' }),
-        fetch(`${API_BASE}/employees/${encodeURIComponent(user?.employeeCode || user?._id || '')}`, {
-          headers: getAuthHeaders(),
-          cache: 'no-store'
+      const docsPromise = fetch(`${API_BASE}/documents`, { headers: getAuthHeaders(), cache: 'no-store' })
+        .then(async (docsRes) => {
+          if (docsRes.ok) {
+            const dJson = await docsRes.json();
+            const list = Array.isArray(dJson?.data) ? dJson.data : [];
+            setDocs(list);
+            setLoading(false);
+          }
         })
-      ]);
+        .catch(() => {});
 
-      if (docsRes.ok) {
-        const dJson = await docsRes.json();
-        setDocs(Array.isArray(dJson?.data) ? dJson.data : []);
-      }
-      if (empRes.ok) {
-        const eJson = await empRes.json();
-        const emp = eJson?.data;
-        if (emp) {
-          const nextStatus = emp.onboardingStatus || 'approved';
-          setStatus(nextStatus);
-          setRejectionNote(emp.onboardingRejectionReason || '');
-          // Sync into local session and reload into CRM once approved
-          try {
-            const raw = localStorage.getItem('ems_auth_session');
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (parsed.onboardingStatus !== nextStatus) {
-                localStorage.setItem('ems_auth_session', JSON.stringify({
-                  ...parsed,
-                  onboardingStatus: nextStatus,
-                  onboardingRejectionReason: emp.onboardingRejectionReason || ''
-                }));
+      const empPromise = fetch(`${API_BASE}/employees/${encodeURIComponent(user?.employeeCode || user?._id || '')}`, {
+        headers: getAuthHeaders(),
+        cache: 'no-store'
+      })
+        .then(async (empRes) => {
+          if (empRes.ok) {
+            const eJson = await empRes.json();
+            const emp = eJson?.data;
+            if (emp) {
+              const nextStatus = emp.onboardingStatus || 'approved';
+              setStatus(nextStatus);
+              setRejectionNote(emp.onboardingRejectionReason || '');
+              try {
+                const raw = localStorage.getItem('ems_auth_session');
+                if (raw) {
+                  const parsed = JSON.parse(raw);
+                  if (parsed.onboardingStatus !== nextStatus || parsed.onboardingRejectionReason !== (emp.onboardingRejectionReason || '')) {
+                    localStorage.setItem('ems_auth_session', JSON.stringify({
+                      ...parsed,
+                      onboardingStatus: nextStatus,
+                      onboardingRejectionReason: emp.onboardingRejectionReason || ''
+                    }));
+                  }
+                }
+              } catch (_) {}
+
+              if (nextStatus === 'approved') {
+                addToast('Documents approved! Entering CRM...', 'success');
+                window.location.reload();
               }
             }
-          } catch (_) {}
-
-          if (nextStatus === 'approved') {
-            addToast('Documents approved! Entering CRM...', 'success');
-            window.location.reload();
           }
-        }
-      }
+        })
+        .catch(() => {});
+
+      await Promise.all([docsPromise, empPromise]);
     } catch (_) {
     } finally {
       setLoading(false);
@@ -83,15 +90,24 @@ export const OnboardingVerificationGate = ({ user }) => {
   useEffect(() => {
     syncFromServer();
     const handleUpdate = () => syncFromServer();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncFromServer();
+    };
     window.addEventListener('ems_documents_updated', handleUpdate);
     window.addEventListener('ems_employees_updated', handleUpdate);
+    window.addEventListener('ems_socket_reconnected', handleUpdate);
+    window.addEventListener('focus', handleUpdate);
+    document.addEventListener('visibilitychange', handleVisibility);
     const timer = setInterval(() => {
-      if (status === 'pending_review') syncFromServer();
-    }, 10000);
+      if (status !== 'approved') syncFromServer();
+    }, 3000);
     return () => {
       clearInterval(timer);
       window.removeEventListener('ems_documents_updated', handleUpdate);
       window.removeEventListener('ems_employees_updated', handleUpdate);
+      window.removeEventListener('ems_socket_reconnected', handleUpdate);
+      window.removeEventListener('focus', handleUpdate);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [syncFromServer, status]);
 

@@ -478,7 +478,10 @@ if (typeof window !== 'undefined') {
   subscribeSocketEvent('resignation:updated', (data) => applySingleItemMutation(KEYS.RESIGNATIONS, data, 'id'));
   subscribeSocketEvent('holiday:updated', (data) => applySingleItemMutation(KEYS.HOLIDAYS, data));
   subscribeSocketEvent('appreciation:updated', (data) => applySingleItemMutation(KEYS.APPRECIATIONS, data));
-  subscribeSocketEvent('employee:updated', (data) => applySingleItemMutation(KEYS.EMPLOYEES, data, 'employeeCode'));
+  subscribeSocketEvent('employee:updated', (data) => {
+    applySingleItemMutation(KEYS.EMPLOYEES, data, 'employeeCode');
+    window.dispatchEvent(new CustomEvent('ems_employees_updated', { detail: data || {} }));
+  });
   subscribeSocketEvent('employees:updated', (data) => {
     window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.EMPLOYEES, remote: true } }));
     window.dispatchEvent(new CustomEvent('ems_remote_sync', { detail: { key: KEYS.EMPLOYEES, action: 'update' } }));
