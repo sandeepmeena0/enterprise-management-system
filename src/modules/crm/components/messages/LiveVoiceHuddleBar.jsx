@@ -133,16 +133,13 @@ export const LiveVoiceHuddleBar = ({
       if (e.detail?.conversationId && e.detail.conversationId !== activeConv?.id) return;
       const mode = e.detail?.callMode || 'audio';
       if (callState === 'idle') {
+        if (mode === 'video') setIsStageExpanded(true);
         await startCall({ activeConv, activePartner, partnerShiftState, isChannel, callMode: mode });
-        if (mode === 'video') {
-          setIsStageExpanded(true);
-          setTimeout(() => { toggleCamera?.(); }, 350);
-        }
       }
     };
     window.addEventListener('ems_trigger_voice_call', handleTriggerCall);
     return () => window.removeEventListener('ems_trigger_voice_call', handleTriggerCall);
-  }, [activeConv, activePartner, partnerShiftState, isChannel, callState, startCall, toggleCamera]);
+  }, [activeConv, activePartner, partnerShiftState, isChannel, callState, startCall]);
 
   const partnerIsClockedIn = Boolean(partnerShiftState?.isClockedIn);
   const partnerIsOnBreak = Boolean(partnerShiftState?.isOnBreak);

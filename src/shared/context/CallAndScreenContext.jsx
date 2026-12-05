@@ -645,6 +645,14 @@ export const CallAndScreenProvider = ({ children }) => {
         try {
           const sender = pc.addTrack(vTrack, localVideoStreamRef.current);
           peerVideoSendersRef.current.set(targetSocketId, sender);
+          try {
+            const isGroupCall = Boolean(activeCallConvRef.current?.type === 'channel');
+            const params = sender.getParameters();
+            if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+            params.encodings[0].maxBitrate = isGroupCall ? 320000 : 650000;
+            params.encodings[0].maxFramerate = isGroupCall ? 20 : 24;
+            sender.setParameters(params).catch(() => {});
+          } catch (_) {}
         } catch (_) {}
       }
     }
@@ -810,19 +818,51 @@ export const CallAndScreenProvider = ({ children }) => {
     return pc;
   }, [myId, currentUser, cleanupPeer, startDurationTimer]);
 
-  const setupLocalMic = useCallback(async () => {
-    if (audioStreamRef.current) return audioStreamRef.current;
+  const setupLocalMic = useCallback(async ({ withVideo = false, isGroup = false } = {}) => {
+    if (audioStreamRef.current && (!withVideo || localVideoStreamRef.current)) {
+      return audioStreamRef.current;
+    }
 
     ringtoneService.unlock();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      },
-      video: false
-    });
-    audioStreamRef.current = stream;
+    const videoConstraints = withVideo
+      ? (isGroup
+          ? { width: { ideal: 480, max: 640 }, height: { ideal: 270, max: 360 }, frameRate: { ideal: 18, max: 24 } }
+          : { width: { ideal: 640, max: 960 }, height: { ideal: 360, max: 540 }, frameRate: { ideal: 24, max: 30 } })
+      : false;
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: videoConstraints
+      });
+    } catch (err) {
+      if (withVideo) {
+        // Fallback cleanly to audio-only if camera is unavailable/busy
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    const audioOnly = new MediaStream(stream.getAudioTracks());
+    audioStreamRef.current = audioOnly;
+
+    const vTrack = stream.getVideoTracks()[0];
+    if (vTrack) {
+      const camStream = new MediaStream([vTrack]);
+      localVideoStreamRef.current = camStream;
+      setLocalVideoStream(camStream);
+      setIsCameraOn(true);
+      isCameraOnRef.current = true;
+    }
 
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
@@ -938,7 +978,7 @@ export const CallAndScreenProvider = ({ children }) => {
     addToast?.(wasTimeout ? `No answer from ${partner?.name || 'recipient'}` : 'Call cancelled', 'info');
   }, [sendMessage, stopAllVoice, addToast]);
 
-  const startCall = useCallback(async ({ activeConv, activePartner, partnerShiftState, isChannel }) => {
+  const startCall = useCallback(async ({ activeConv, activePartner, partnerShiftState, isChannel, callMode = 'audio' } = {}) => {
     if (!activeConv?.id) return;
     if (callStateRef.current !== 'idle') {
       addToast?.('A voice call is already active. End it first before starting a new one.', 'warning');
@@ -977,7 +1017,7 @@ export const CallAndScreenProvider = ({ children }) => {
         dummy.play().catch(() => {});
       } catch (_) {}
 
-      await setupLocalMic();
+      await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
 
       const newCallId = `call_${Date.now()}_${myId}`;
       activeCallIdRef.current = newCallId;
@@ -1005,7 +1045,8 @@ export const CallAndScreenProvider = ({ children }) => {
           targetEmail: activePartner?.email,
           conversationId: activeConv.id,
           isChannel: false,
-          channelName: ''
+          channelName: '',
+          callMode: callMode === 'video' ? 'video' : 'audio'
         });
 
         if (ringingTimeoutRef.current) clearTimeout(ringingTimeoutRef.current);
@@ -1047,7 +1088,7 @@ export const CallAndScreenProvider = ({ children }) => {
           isChannel: true,
           channelName: activeConv?.channelName || activeConv?.name || 'Channel',
           memberIds: groupMemberIds,
-          callMode: activeConv?._callMode || 'audio'
+          callMode: callMode === 'video' ? 'video' : (activeConv?._callMode || 'audio')
         });
         addToast?.(existingOthers > 0 ? '🎙️ Joined Channel Voice Huddle' : '🎙️ Voice Huddle started — waiting for teammates to join', 'success');
       }
@@ -1373,7 +1414,7 @@ export const CallAndScreenProvider = ({ children }) => {
       }
 
       try {
-        await setupLocalMic();
+        await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
         connectHuddleRoom(convObj, true);
       } catch (err) {
         console.error('[LiveVoice] Error joining on accepted call:', err);
@@ -1452,7 +1493,7 @@ export const CallAndScreenProvider = ({ children }) => {
 
       if (signal?.sdp?.type === 'offer' && !audioStreamRef.current) {
         try {
-          await setupLocalMic();
+          await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
         } catch (micErr) {
           console.warn('[LiveVoice] Could not acquire mic:', micErr);
         }
