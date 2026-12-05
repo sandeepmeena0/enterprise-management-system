@@ -865,8 +865,14 @@ export const CallAndScreenProvider = ({ children }) => {
     return pc;
   }, [myId, currentUser, cleanupPeer, startDurationTimer]);
 
-  const setupLocalMic = useCallback(async ({ withVideo = false, isGroup = false } = {}) => {
+  const setupLocalMic = useCallback(async ({ withVideo = false, isGroup = false, startMuted = false } = {}) => {
     if (audioStreamRef.current && (!withVideo || localVideoStreamRef.current)) {
+      if (startMuted) {
+        audioStreamRef.current.getAudioTracks().forEach(t => { t.enabled = false; });
+        setIsMuted(true);
+        isMutedRef.current = true;
+        setIsSpeaking(false);
+      }
       return audioStreamRef.current;
     }
 
@@ -900,6 +906,15 @@ export const CallAndScreenProvider = ({ children }) => {
     }
 
     const audioOnly = new MediaStream(stream.getAudioTracks());
+    if (startMuted) {
+      audioOnly.getAudioTracks().forEach(t => { t.enabled = false; });
+      setIsMuted(true);
+      isMutedRef.current = true;
+      setIsSpeaking(false);
+    } else {
+      setIsMuted(false);
+      isMutedRef.current = false;
+    }
     audioStreamRef.current = audioOnly;
 
     const vTrack = stream.getVideoTracks()[0];
@@ -980,7 +995,7 @@ export const CallAndScreenProvider = ({ children }) => {
       name: currentUser?.name || 'Teammate',
       avatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
       role: currentUser?.role || 'Team Member',
-      isMuted: false,
+      isMuted: isMutedRef.current,
       joinedAt: Date.now()
     };
 
@@ -1064,7 +1079,26 @@ export const CallAndScreenProvider = ({ children }) => {
         dummy.play().catch(() => {});
       } catch (_) {}
 
-      await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
+      // Check if a group call is ALREADY active in this channel before acquiring mic
+      let existingOthers = 0;
+      if (isChannel) {
+        const liveMembers = liveHuddlesByConv?.[String(activeConv.id)] || [];
+        existingOthers = liveMembers.filter(m => String(m.id) !== myId).length;
+        if (existingOthers === 0) {
+          try {
+            const raw = localStorage.getItem(`ems_huddle_${activeConv.id}`);
+            const list = raw ? JSON.parse(raw) : [];
+            existingOthers = list.filter(m => String(m.id) !== myId).length;
+          } catch (_) {}
+        }
+      }
+
+      // Joining an already-active group call starts with mic MUTED by default
+      await setupLocalMic({
+        withVideo: callMode === 'video',
+        isGroup: Boolean(isChannel),
+        startMuted: Boolean(isChannel && existingOthers > 0)
+      });
 
       const newCallId = `call_${Date.now()}_${myId}`;
       activeCallIdRef.current = newCallId;
@@ -1105,15 +1139,7 @@ export const CallAndScreenProvider = ({ children }) => {
 
         addToast?.(`Calling ${activePartner?.name || 'Partner'}... 📞`, 'info');
       } else {
-        // Group Channel: join huddle room, but wait to start call timer until someone else joins
-        const huddleKey = `ems_huddle_${activeConv.id}`;
-        let existingOthers = 0;
-        try {
-          const raw = localStorage.getItem(huddleKey);
-          const list = raw ? JSON.parse(raw) : [];
-          existingOthers = list.filter(m => String(m.id) !== myId).length;
-        } catch (_) {}
-
+        // Group Channel: if call already active (existingOthers > 0), silently join without re-ringing everyone
         const groupMemberIds = Array.from(new Set([
           ...(Array.isArray(activeConv.members) ? activeConv.members : []),
           ...(Array.isArray(activeConv.participants) ? activeConv.participants : []),
@@ -1122,29 +1148,33 @@ export const CallAndScreenProvider = ({ children }) => {
         ].filter(Boolean).map(v => String(v))));
 
         connectHuddleRoom(activeConv, existingOthers > 0);
-        emitSocketEvent('call:initiate', {
-          callId: newCallId,
-          caller: {
-            id: myId,
-            employeeCode: currentUser?.employeeCode || '',
-            name: currentUser?.name || 'Teammate',
-            avatar: currentUser?.avatar || '',
-            role: currentUser?.role || 'Team Member'
-          },
-          conversationId: activeConv.id,
-          isChannel: true,
-          channelName: activeConv?.channelName || activeConv?.name || 'Channel',
-          memberIds: groupMemberIds,
-          callMode: callMode === 'video' ? 'video' : (activeConv?._callMode || 'audio')
-        });
-        addToast?.(existingOthers > 0 ? '🎙️ Joined Channel Voice Huddle' : '🎙️ Voice Huddle started — waiting for teammates to join', 'success');
+        if (existingOthers === 0) {
+          emitSocketEvent('call:initiate', {
+            callId: newCallId,
+            caller: {
+              id: myId,
+              employeeCode: currentUser?.employeeCode || '',
+              name: currentUser?.name || 'Teammate',
+              avatar: currentUser?.avatar || '',
+              role: currentUser?.role || 'Team Member'
+            },
+            conversationId: activeConv.id,
+            isChannel: true,
+            channelName: activeConv?.channelName || activeConv?.name || 'Channel',
+            memberIds: groupMemberIds,
+            callMode: callMode === 'video' ? 'video' : (activeConv?._callMode || 'audio')
+          });
+          addToast?.('🎙️ Group Call started — waiting for teammates to join', 'success');
+        } else {
+          addToast?.('🎙️ Joined Group Call (Mic muted — click Mic to unmute)', 'success');
+        }
       }
     } catch (err) {
       console.error('Call initiation error:', err);
       addToast?.('Could not access microphone. Please grant mic permissions.', 'error');
       stopAllVoice();
     }
-  }, [isClockedIn, isOnBreak, myId, currentUser, setupLocalMic, cancelCall, connectHuddleRoom, stopAllVoice, addToast]);
+  }, [isClockedIn, isOnBreak, myId, currentUser, liveHuddlesByConv, setupLocalMic, cancelCall, connectHuddleRoom, stopAllVoice, addToast]);
 
   const endCall = useCallback(() => {
     const conv = activeCallConvRef.current;

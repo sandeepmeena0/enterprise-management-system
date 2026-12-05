@@ -481,9 +481,10 @@ export const LiveVoiceHuddleBar = ({
             <button
               type="button"
               onClick={() => startCall({ activeConv, activePartner, partnerShiftState, isChannel })}
-              disabled={!canICall || (!isChannel && (!partnerIsClockedIn || partnerIsOnBreak))}
+              disabled={!canICall || callState !== 'idle' || (!isChannel && (!partnerIsClockedIn || partnerIsOnBreak))}
+              title={callState !== 'idle' ? 'Finish your current call before joining another' : 'Join active group call (starts muted)'}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold text-[11.5px] transition-all border ${
-                canICall && (isChannel || (partnerIsClockedIn && !partnerIsOnBreak))
+                canICall && callState === 'idle' && (isChannel || (partnerIsClockedIn && !partnerIsOnBreak))
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white cursor-pointer shadow-md shadow-emerald-600/30 border-transparent animate-pulse hover:scale-102'
                   : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400 border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-75'
               }`}

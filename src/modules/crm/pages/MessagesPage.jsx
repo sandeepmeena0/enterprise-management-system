@@ -253,6 +253,7 @@ export const MessagesPage = () => {
 
   // Screen Share & Live Huddle State (globally persisted in CallAndScreenContext)
   const {
+    callState,
     screenStream,
     startScreenShare: startGlobalScreenShare,
     watchScreenShare,
@@ -988,53 +989,71 @@ export const MessagesPage = () => {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {/* 1-Click WhatsApp-Style Voice & Video Call / Huddle Buttons */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
-                          detail: { conversationId: activeConv?.id, callMode: 'audio' }
-                        }));
-                      }}
-                      disabled={!isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                        !isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))
-                          ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                      }`}
-                      title={
-                        !isClockedIn
-                          ? 'Clock into shift to call'
-                          : isOnBreak
-                          ? 'Cannot call while on break'
-                          : !activeIsChannel && !partnerShiftState?.isClockedIn
-                          ? `${activePartner?.name || 'Partner'} is clocked out`
-                          : activeIsChannel
-                          ? 'Start Channel Voice Huddle'
-                          : `Voice call ${activePartner?.name || 'Partner'}`
-                      }
-                    >
-                      <Phone size={13.5} />
-                      <span className="hidden sm:inline">{activeIsChannel ? 'Huddle' : 'Call'}</span>
-                    </button>
+                    {(() => {
+                      const isAnyCallActive = callState !== 'idle';
+                      const isChannelHuddleActive = Boolean(activeIsChannel && (liveHuddlesByConv?.[String(activeConv?.id)]?.length > 0));
+                      const isCallBtnDisabled =
+                        !isClockedIn ||
+                        isOnBreak ||
+                        isAnyCallActive ||
+                        isChannelHuddleActive ||
+                        (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak));
+                      const disabledTitle = !isClockedIn
+                        ? 'Clock into shift to call'
+                        : isOnBreak
+                        ? 'Cannot call while on break'
+                        : isAnyCallActive
+                        ? 'Finish your current call before starting another'
+                        : isChannelHuddleActive
+                        ? 'Group call already active — click Join Group Call below'
+                        : !activeIsChannel && !partnerShiftState?.isClockedIn
+                        ? `${activePartner?.name || 'Partner'} is clocked out`
+                        : !activeIsChannel && partnerShiftState?.isOnBreak
+                        ? `${activePartner?.name || 'Partner'} is on break`
+                        : '';
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
-                          detail: { conversationId: activeConv?.id, callMode: 'video' }
-                        }));
-                      }}
-                      disabled={!isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                        !isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))
-                          ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
-                          : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-xs'
-                      }`}
-                      title={activeIsChannel ? 'Start Group Video Call' : `Video call ${activePartner?.name || 'Partner'}`}
-                    >
-                      <Video size={13.5} />
-                      <span className="hidden md:inline">Video</span>
-                    </button>
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
+                                detail: { conversationId: activeConv?.id, callMode: 'audio' }
+                              }));
+                            }}
+                            disabled={isCallBtnDisabled}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+                              isCallBtnDisabled
+                                ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 shadow-xs cursor-pointer'
+                            }`}
+                            title={disabledTitle || (activeIsChannel ? 'Start Channel Voice Huddle' : `Voice call ${activePartner?.name || 'Partner'}`)}
+                          >
+                            <Phone size={13.5} />
+                            <span className="hidden sm:inline">{activeIsChannel ? 'Huddle' : 'Call'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
+                                detail: { conversationId: activeConv?.id, callMode: 'video' }
+                              }));
+                            }}
+                            disabled={isCallBtnDisabled}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+                              isCallBtnDisabled
+                                ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
+                                : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-xs cursor-pointer'
+                            }`}
+                            title={disabledTitle || (activeIsChannel ? 'Start Group Video Call' : `Video call ${activePartner?.name || 'Partner'}`)}
+                          >
+                            <Video size={13.5} />
+                            <span className="hidden md:inline">Video</span>
+                          </button>
+                        </>
+                      );
+                    })()}
 
                     {/* Group Members Info Toggle (Channels only) */}
                     {activeIsChannel && (
