@@ -1399,6 +1399,12 @@ export const CallAndScreenProvider = ({ children }) => {
         : (activeCallConvRef.current?.id && callData.conversationId && String(callData.conversationId) === String(activeCallConvRef.current.id));
 
       if (matchesCall) {
+        // In a group call, 1 member declining must NOT end the call for everyone else
+        if (activeCallConvRef.current?.type === 'channel') {
+          const declinerName = callData.decliner?.name || 'A teammate';
+          addToast?.(`${declinerName} declined the group call.`, 'info');
+          return;
+        }
         ringtoneService.playCallEndTone();
         if (ringingTimeoutRef.current) clearTimeout(ringingTimeoutRef.current);
         const convId = activeCallConvRef.current?.id;
@@ -1459,7 +1465,7 @@ export const CallAndScreenProvider = ({ children }) => {
       }
 
       try {
-        await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
+        await setupLocalMic({ withVideo: callData.callMode === 'video', isGroup: Boolean(callData.isChannel) });
         connectHuddleRoom(convObj, true);
       } catch (err) {
         console.error('[LiveVoice] Error joining on accepted call:', err);
@@ -1517,8 +1523,8 @@ export const CallAndScreenProvider = ({ children }) => {
       if (data.socketId && (callStateRef.current === 'connected' || callStateRef.current === 'outgoing_ringing')) {
         // In channel huddle, start duration timer when another peer joins
         if (isChannel) startDurationTimer();
-        const isGroupHuddle = Boolean(isChannel && !activeCallPartnerRef.current && callRoleRef.current !== 'callee');
-        const shouldInitiate = isGroupHuddle ? true : (callRoleRef.current === 'caller');
+        // In a group call, every existing peer initiates WebRTC to the newly joined peer to form a full mesh
+        const shouldInitiate = isChannel ? true : (callRoleRef.current === 'caller');
         createPeerConnection(data.socketId, shouldInitiate, data.user);
       }
     });
@@ -1538,7 +1544,7 @@ export const CallAndScreenProvider = ({ children }) => {
 
       if (signal?.sdp?.type === 'offer' && !audioStreamRef.current) {
         try {
-          await setupLocalMic({ withVideo: callMode === 'video', isGroup: Boolean(isChannel) });
+          await setupLocalMic({ withVideo: false, isGroup: Boolean(isChannel) });
         } catch (micErr) {
           console.warn('[LiveVoice] Could not acquire mic:', micErr);
         }
