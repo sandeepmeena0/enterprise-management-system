@@ -52,6 +52,7 @@ import { ChatMediaViewerModal } from '../components/messages/ChatMediaViewerModa
 import { VoiceMemoPlayer } from '../components/messages/VoiceMemoPlayer';
 import { LiveVoiceHuddleBar } from '../components/messages/LiveVoiceHuddleBar';
 import { CallAndScreenHistoryModal } from '../components/messages/CallAndScreenHistoryModal';
+import { GroupMembersDrawer } from '../components/messages/GroupMembersDrawer';
 import { useCallAndScreen } from '../../../shared/context/CallAndScreenContext';
 import { processFileForChat, downloadChatAttachment, fetchChatAttachmentMedia } from '../utils/chatMediaUtils';
 import { getDmPartner, getUnreadCountForUser } from '../utils/chatPrivacyUtils';
@@ -238,6 +239,7 @@ export const MessagesPage = () => {
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
   const [isNewConvOpen, setIsNewConvOpen] = useState(false);
+  const [isGroupDrawerOpen, setIsGroupDrawerOpen] = useState(false);
   const [viewerAttachment, setViewerAttachment] = useState(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [mobileShowChat, setMobileShowChat] = useState(false);
@@ -254,7 +256,8 @@ export const MessagesPage = () => {
     screenStream,
     startScreenShare: startGlobalScreenShare,
     watchScreenShare,
-    openScreenShareModal
+    openScreenShareModal,
+    liveHuddlesByConv
   } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
@@ -778,7 +781,11 @@ export const MessagesPage = () => {
       </div>
 
       {/* Main Chat Layout Container */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[290px_1fr] bg-white dark:bg-[#101b33] rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
+      <div className={`flex-1 min-h-0 grid grid-cols-1 ${
+        isGroupDrawerOpen && activeConv?.type === 'channel'
+          ? 'md:grid-cols-[280px_1fr_280px]'
+          : 'md:grid-cols-[290px_1fr]'
+      } bg-white dark:bg-[#101b33] rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs`}>
 
         {/* ── Left Sidebar: Conversations & Channels ── */}
         <div className={`border-r border-slate-200/80 dark:border-slate-800 flex flex-col bg-slate-50/80 dark:bg-[#0c1427] h-full min-h-0 overflow-hidden ${mobileShowChat ? 'hidden md:flex' : 'flex'}`}>
@@ -872,12 +879,18 @@ export const MessagesPage = () => {
                     {/* Meta & Last Message */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <span className={`text-[12.5px] truncate ${
+                        <span className={`text-[12.5px] truncate flex items-center gap-1.5 ${
                           isSelected
                             ? 'font-extrabold text-blue-900 dark:text-sky-200'
                             : 'font-semibold text-slate-800 dark:text-slate-200'
                         }`}>
-                          {displayName}
+                          <span className="truncate">{displayName}</span>
+                          {isChannel && (liveHuddlesByConv?.[String(conv.id)]?.length > 0) && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold shrink-0">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              Call
+                            </span>
+                          )}
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium shrink-0 ml-1">
                           {formatSidebarConvTime(conv)}
@@ -956,9 +969,15 @@ export const MessagesPage = () => {
                       <div className="text-[13.5px] font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2 truncate">
                         <span>{headerTitle}</span>
                         {activeIsChannel && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60">
-                            Channel
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setIsGroupDrawerOpen(p => !p)}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/80 hover:bg-blue-100 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60 cursor-pointer inline-flex items-center gap-1"
+                            title="View & manage group members"
+                          >
+                            <Users size={10} />
+                            <span>{activeConv.memberCount || activeConv.resolvedMembers?.length || 'Members'}</span>
+                          </button>
                         )}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -1016,6 +1035,23 @@ export const MessagesPage = () => {
                       <Video size={13.5} />
                       <span className="hidden md:inline">Video</span>
                     </button>
+
+                    {/* Group Members Info Toggle (Channels only) */}
+                    {activeIsChannel && (
+                      <button
+                        type="button"
+                        onClick={() => setIsGroupDrawerOpen(prev => !prev)}
+                        className={`p-1.5 px-2.5 rounded-lg border text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 ${
+                          isGroupDrawerOpen
+                            ? 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800'
+                            : 'bg-slate-100 dark:bg-[#192644] hover:bg-slate-200 dark:hover:bg-[#203157] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                        }`}
+                        title="See who is in this group & manage members"
+                      >
+                        <Users size={13.5} />
+                        <span className="hidden lg:inline">Members</span>
+                      </button>
+                    )}
 
                     {/* In-Chat Message Search Toggle */}
                     <button
@@ -1485,6 +1521,30 @@ export const MessagesPage = () => {
             );
           })()}
         </div>
+
+        {/* ── Right Panel: Group Members & Add/Remove Drawer ── */}
+        {isGroupDrawerOpen && activeConv?.type === 'channel' && (
+          <GroupMembersDrawer
+            isOpen={isGroupDrawerOpen}
+            onClose={() => setIsGroupDrawerOpen(false)}
+            activeConv={activeConv}
+            employees={employees}
+            currentUser={currentUser}
+            onConversationUpdated={(updatedConv) => {
+              if (updatedConv?.id) {
+                try {
+                  const raw = localStorage.getItem('ems_conversations');
+                  const list = raw ? JSON.parse(raw) : [];
+                  if (Array.isArray(list)) {
+                    const next = list.map(c => c.id === updatedConv.id ? { ...c, ...updatedConv } : c);
+                    localStorage.setItem('ems_conversations', JSON.stringify(next));
+                  }
+                } catch (_) {}
+                window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: 'ems_conversations' } }));
+              }
+            }}
+          />
+        )}
       </div>
 
       {/* ── Modals ── */}
