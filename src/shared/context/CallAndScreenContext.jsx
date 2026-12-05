@@ -1419,7 +1419,29 @@ export const CallAndScreenProvider = ({ children }) => {
 
     const handleRemoteEnded = (data) => {
       const callData = data?.detail || data;
-      if (!callData || callStateRef.current === 'idle') return;
+      if (!callData) return;
+
+      // Always clear stale channel huddle cache when the call ends, even if local user already left (idle)
+      if (callData.conversationId) {
+        const endedConvId = String(callData.conversationId);
+        setLiveHuddlesByConv(prev => {
+          if (!prev[endedConvId]) return prev;
+          const next = { ...prev };
+          delete next[endedConvId];
+          return next;
+        });
+        if (typeof localStorage !== 'undefined') {
+          try {
+            const huddleKey = `ems_huddle_${endedConvId}`;
+            if (localStorage.getItem(huddleKey)) {
+              localStorage.removeItem(huddleKey);
+              window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: huddleKey } }));
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (callStateRef.current === 'idle') return;
       const matchesCall = activeCallIdRef.current && callData.callId
         ? String(callData.callId) === String(activeCallIdRef.current)
         : (activeCallConvRef.current?.id && callData.conversationId && String(callData.conversationId) === String(activeCallConvRef.current.id));
@@ -1672,6 +1694,17 @@ export const CallAndScreenProvider = ({ children }) => {
         }
         return { ...prev, [convId]: members };
       });
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const huddleKey = `ems_huddle_${convId}`;
+          if (members.length === 0) {
+            localStorage.removeItem(huddleKey);
+          } else {
+            localStorage.setItem(huddleKey, JSON.stringify(members));
+          }
+          window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: huddleKey } }));
+        } catch (_) {}
+      }
       if (activeCallConvRef.current?.id && String(activeCallConvRef.current.id) === convId && callStateRef.current !== 'idle') {
         setHuddleMembers(members);
       }

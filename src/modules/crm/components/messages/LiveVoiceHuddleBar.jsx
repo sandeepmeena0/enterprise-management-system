@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useUserShiftStatus } from '../../utils/useUserShiftStatus';
 import { useCallAndScreen } from '../../../../shared/context/CallAndScreenContext';
+import { isSocketConnected } from '../../../../shared/services/socketService';
 
 const StreamVideo = ({ stream, muted = false, className = '' }) => {
   const videoRef = useRef(null);
@@ -147,7 +148,8 @@ export const LiveVoiceHuddleBar = ({
 
   const isCallForThisConv = Boolean(activeCallConv?.id && activeConv?.id && String(activeCallConv.id) === String(activeConv.id));
   const socketConvMembers = activeConv?.id ? (liveHuddlesByConv?.[String(activeConv.id)] || []) : [];
-  const effectiveIdleMembers = socketConvMembers.length > 0 ? socketConvMembers : storedHuddleMembers;
+  // When connected to real-time socket, server huddle state is authoritative (never fall back to stale localStorage)
+  const effectiveIdleMembers = isSocketConnected() ? socketConvMembers : (socketConvMembers.length > 0 ? socketConvMembers : storedHuddleMembers);
   const displayMembers = callState !== 'idle' && isCallForThisConv ? activeCallMembers : effectiveIdleMembers;
 
   const hasRemoteVideo = Object.keys(remoteVideoStreams || {}).length > 0;
