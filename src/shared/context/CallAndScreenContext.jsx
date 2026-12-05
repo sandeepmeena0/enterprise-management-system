@@ -661,25 +661,39 @@ export const CallAndScreenProvider = ({ children }) => {
     }
 
     pc.ontrack = (event) => {
-      const remoteStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
-
       if (event.track?.kind === 'video') {
-        setRemoteVideoStreams(prev => {
-          const existing = prev[targetSocketId] || [];
-          if (existing.some(s => s.id === remoteStream.id)) return prev;
-          return { ...prev, [targetSocketId]: [...existing, remoteStream] };
-        });
-        event.track.onended = () => {
+        // Isolate each video track in its own MediaStream so camera vs screen tracks never collide or linger
+        const videoStream = new MediaStream([event.track]);
+        const removeVideoStream = () => {
           setRemoteVideoStreams(prev => {
             const existing = prev[targetSocketId] || [];
-            const filtered = existing.filter(s => s.id !== remoteStream.id && s.getVideoTracks().some(t => t.readyState === 'live'));
+            const filtered = existing.filter(s => s.id !== videoStream.id && s.getVideoTracks().some(t => t.readyState === 'live' && !t.muted));
             if (filtered.length === 0) {
+              if (!prev[targetSocketId]) return prev;
               const next = { ...prev };
               delete next[targetSocketId];
               return next;
             }
             return { ...prev, [targetSocketId]: filtered };
           });
+        };
+
+        setRemoteVideoStreams(prev => {
+          const existing = (prev[targetSocketId] || []).filter(s => s.getVideoTracks().some(t => t.readyState === 'live' && !t.muted));
+          if (existing.some(s => s.getVideoTracks().some(t => t.id === event.track.id))) return prev;
+          return { ...prev, [targetSocketId]: [...existing, videoStream] };
+        });
+
+        event.track.onended = removeVideoStream;
+        event.track.onmute = removeVideoStream;
+        event.track.onunmute = () => {
+          if (event.track.readyState === 'live') {
+            setRemoteVideoStreams(prev => {
+              const existing = prev[targetSocketId] || [];
+              if (existing.some(s => s.id === videoStream.id)) return prev;
+              return { ...prev, [targetSocketId]: [...existing, videoStream] };
+            });
+          }
         };
         return;
       }
@@ -1442,6 +1456,10 @@ export const CallAndScreenProvider = ({ children }) => {
       }
 
       if (callStateRef.current === 'idle') return;
+      // In a group call, a transient peer_disconnected event must not kill the local user's active session
+      if (activeCallConvRef.current?.type === 'channel' && callData.reason === 'peer_disconnected') {
+        return;
+      }
       const matchesCall = activeCallIdRef.current && callData.callId
         ? String(callData.callId) === String(activeCallIdRef.current)
         : (activeCallConvRef.current?.id && callData.conversationId && String(callData.conversationId) === String(activeCallConvRef.current.id));
@@ -1710,12 +1728,36 @@ export const CallAndScreenProvider = ({ children }) => {
       }
     });
 
+    const unsubSocketConnect = subscribeSocketEvent('connect', () => {
+      const conv = activeCallConvRef.current;
+      if (callStateRef.current === 'connected' && conv?.id) {
+        const isChannel = Boolean(conv?.type === 'channel');
+        emitSocketEvent('voice:join', {
+          conversationId: conv.id,
+          callId: isChannel ? null : activeCallIdRef.current,
+          mediaState: {
+            isMuted: isMutedRef.current,
+            isCameraOn: isCameraOnRef.current,
+            isScreenSharing: isCallScreenSharingRef.current
+          },
+          user: {
+            id: myId,
+            employeeCode: currentUser?.employeeCode || '',
+            name: currentUser?.name || 'Teammate',
+            avatar: currentUser?.avatar || '',
+            role: currentUser?.role || 'Team Member'
+          }
+        });
+      }
+    });
+
     return () => {
       unsubJoined();
       unsubSignal();
       unsubLeft();
       unsubMediaState();
       unsubHuddleState();
+      unsubSocketConnect();
     };
   }, [createPeerConnection, cleanupPeer, setupLocalMic, startDurationTimer, myId, currentUser]);
 

@@ -342,56 +342,97 @@ export const LiveVoiceHuddleBar = ({
           </div>
 
           {/* Expandable Meeting Stage: Screen Share Spotlight + Dynamic Participant Grid */}
-          {isStageExpanded && (
-            <div className="p-3 bg-slate-900 text-white border-t border-slate-800 flex flex-col gap-3 max-h-[420px] overflow-y-auto">
-              {/* Screen Share Spotlight (Local or Remote) */}
-              {(isCallScreenSharing && callScreenStream) && (
-                <div className="rounded-lg overflow-hidden border border-blue-500/60 bg-black relative">
-                  <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1">
-                    <Monitor size={11} /> You are sharing your screen
+          {isStageExpanded && (() => {
+            const remoteScreenShares = displayMembers
+              .filter(member => {
+                const isSelf = String(member.id) === String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || 'me');
+                if (isSelf || !member.isScreenSharing || !member.socketId) return false;
+                const peerStreams = remoteVideoStreams?.[member.socketId] || [];
+                return peerStreams.length > 0;
+              })
+              .map(member => {
+                const peerStreams = remoteVideoStreams?.[member.socketId] || [];
+                // When both camera and screen are active, the newest stream is screen (or only stream if camera is off)
+                const screenStream = member.isCameraOn && peerStreams.length > 1
+                  ? peerStreams[peerStreams.length - 1]
+                  : peerStreams[0];
+                return { member, screenStream };
+              })
+              .filter(item => Boolean(item.screenStream));
+
+            const gridColsClass =
+              displayMembers.length <= 1
+                ? 'grid-cols-1 max-w-md mx-auto w-full'
+                : displayMembers.length === 2
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : displayMembers.length <= 4
+                    ? 'grid-cols-2'
+                    : displayMembers.length <= 6
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+
+            return (
+              <div className="p-3 bg-slate-900 text-white border-t border-slate-800 flex flex-col gap-3 max-h-[520px] overflow-y-auto">
+                {/* Screen Share Spotlight (Local or Active Remote Screen Share — always above participant grid) */}
+                {(isCallScreenSharing && callScreenStream) && (
+                  <div className="rounded-xl overflow-hidden border border-blue-500/60 bg-black relative shrink-0">
+                    <div className="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-md bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1 shadow">
+                      <Monitor size={11} /> You are sharing your screen
+                    </div>
+                    <StreamVideo stream={callScreenStream} muted className="w-full max-h-[260px] object-contain mx-auto" />
                   </div>
-                  <StreamVideo stream={callScreenStream} muted className="w-full max-h-[240px] object-contain mx-auto" />
-                </div>
-              )}
+                )}
 
-              {/* Participant Grid (works for any group size: 2, 5, 8, 12+ members) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                {displayMembers.map((member) => {
-                  const isSelf = String(member.id) === String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || 'me');
-                  const peerStreams = !isSelf && member.socketId ? (remoteVideoStreams?.[member.socketId] || []) : [];
-                  const primaryStream = isSelf ? localVideoStream : (peerStreams[0] || null);
-                  const secondaryScreenStream = !isSelf && peerStreams.length > 1 ? peerStreams[1] : null;
-                  const memberMuted = isSelf ? isMuted : Boolean(member.isMuted);
-                  const memberCam = isSelf ? isCameraOn : Boolean(member.isCameraOn || primaryStream);
-                  const memberScreen = isSelf ? isCallScreenSharing : Boolean(member.isScreenSharing || secondaryScreenStream);
+                {remoteScreenShares.map(({ member, screenStream }) => (
+                  <div key={`screen_${member.socketId || member.id}`} className="rounded-xl overflow-hidden border border-blue-500/60 bg-black relative shrink-0">
+                    <div className="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-md bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1 shadow">
+                      <Monitor size={11} /> {member.name}&apos;s Screen
+                    </div>
+                    <StreamVideo stream={screenStream} className="w-full max-h-[260px] object-contain mx-auto" />
+                  </div>
+                ))}
 
-                  return (
-                    <React.Fragment key={member.socketId || member.id}>
+                {/* Dynamic Participant Grid (auto-arranges for 1, 2, 4, 6, 8+ members) */}
+                <div className={`grid ${gridColsClass} gap-2.5`}>
+                  {displayMembers.map((member) => {
+                    const isSelf = String(member.id) === String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || 'me');
+                    const peerStreams = !isSelf && member.socketId ? (remoteVideoStreams?.[member.socketId] || []) : [];
+                    const primaryStream = isSelf
+                      ? localVideoStream
+                      : (member.isCameraOn ? (peerStreams[0] || null) : null);
+                    const memberMuted = isSelf ? isMuted : Boolean(member.isMuted);
+                    const memberCam = isSelf ? isCameraOn : Boolean(member.isCameraOn && primaryStream);
+                    const memberScreen = isSelf ? isCallScreenSharing : Boolean(member.isScreenSharing);
+
+                    return (
                       <div
-                        className={`relative rounded-xl overflow-hidden bg-slate-800 border min-h-[120px] flex flex-col items-center justify-center p-2 ${
+                        key={member.socketId || member.id}
+                        className={`relative rounded-xl overflow-hidden bg-slate-800 border min-h-[155px] flex flex-col items-center justify-between p-2 ${
                           isSelf && isSpeaking && !memberMuted
                             ? 'border-emerald-400 ring-2 ring-emerald-500/40'
                             : 'border-slate-700'
                         }`}
                       >
-                        {memberCam && primaryStream ? (
-                          <StreamVideo
-                            stream={primaryStream}
-                            muted={isSelf}
-                            className="w-full h-[130px] object-cover rounded-lg"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center py-3 gap-1.5">
-                            <img
-                              src={member.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-                              alt={member.name}
-                              className="w-12 h-12 rounded-full object-cover border-2 border-slate-600"
+                        <div className="w-full flex-1 flex items-center justify-center overflow-hidden rounded-lg bg-slate-900/60">
+                          {memberCam && primaryStream ? (
+                            <StreamVideo
+                              stream={primaryStream}
+                              muted={isSelf}
+                              className="w-full h-[145px] object-cover rounded-lg"
                             />
-                          </div>
-                        )}
+                          ) : (
+                            <div className="flex flex-col items-center justify-center py-4 gap-1.5">
+                              <img
+                                src={member.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                                alt={member.name}
+                                className="w-14 h-14 rounded-full object-cover border-2 border-slate-600"
+                              />
+                            </div>
+                          )}
+                        </div>
 
                         {/* Name & Live Mic/Cam/Screen Status Overlay */}
-                        <div className="mt-1.5 w-full flex items-center justify-between gap-1 px-1 text-[10.5px]">
+                        <div className="mt-1.5 w-full flex items-center justify-between gap-1 px-1 text-[11px]">
                           <span className="font-bold truncate text-slate-100">
                             {member.name}{isSelf ? ' (You)' : ''}
                           </span>
@@ -410,21 +451,12 @@ export const LiveVoiceHuddleBar = ({
                           </div>
                         </div>
                       </div>
-
-                      {secondaryScreenStream && (
-                        <div className="col-span-2 sm:col-span-3 lg:col-span-4 rounded-xl overflow-hidden bg-black border border-blue-500/60 relative">
-                          <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1">
-                            <Monitor size={11} /> {member.name}&apos;s Screen
-                          </div>
-                          <StreamVideo stream={secondaryScreenStream} className="w-full max-h-[240px] object-contain mx-auto" />
-                        </div>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       ) : (
         /* ── 3. Channel Huddle Active Banner (Idle user can join) ── */
