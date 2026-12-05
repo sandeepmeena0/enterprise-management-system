@@ -17,6 +17,61 @@ try {
 let io = null;
 const activeCallsMap = new Map();
 const activeScreenHostsMap = new Map(); // convId -> { hostSocketId, hostId, startedAt }
+const activeHuddlesMap = new Map(); // convId -> Map<socketId, memberState>
+const huddleTargetsMap = new Map(); // convId -> Set<string> (group member IDs/codes)
+
+const getConversationMemberIds = async (conversationId, explicitMemberIds = []) => {
+  const ids = new Set(
+    (Array.isArray(explicitMemberIds) ? explicitMemberIds : [])
+      .filter(Boolean)
+      .map(v => String(v).trim())
+  );
+  if (ids.size === 0 && conversationId) {
+    try {
+      const Conversation = require('../../modules/crm/models/Conversation');
+      const conv = await Conversation.findOne({ id: String(conversationId) })
+        .select('members participants createdBy creatorCode')
+        .lean();
+      if (conv) {
+        [...(conv.members || []), ...(conv.participants || []), conv.createdBy, conv.creatorCode]
+          .filter(Boolean)
+          .forEach(v => ids.add(String(v).trim()));
+      }
+    } catch (_) {}
+  }
+  if (conversationId) {
+    huddleTargetsMap.set(String(conversationId), ids);
+  }
+  return ids;
+};
+
+const broadcastHuddleState = (conversationId) => {
+  if (!io || !conversationId) return;
+  const convKey = String(conversationId);
+  const roomMap = activeHuddlesMap.get(convKey);
+  const members = roomMap ? Array.from(roomMap.values()) : [];
+  const payload = {
+    conversationId: convKey,
+    members,
+    activeCount: members.length
+  };
+  io.to(`voice:${convKey}`).emit('huddle:state', payload);
+  io.to(`chat:${convKey}`).emit('huddle:state', payload);
+  const targetIds = huddleTargetsMap.get(convKey);
+  if (targetIds && targetIds.size > 0) {
+    const emittedRooms = new Set();
+    targetIds.forEach(rawId => {
+      const idStr = String(rawId).trim();
+      if (!idStr) return;
+      [idStr, idStr.toUpperCase()].forEach(r => {
+        if (!emittedRooms.has(r)) {
+          emittedRooms.add(r);
+          io.to(`user:${r}`).emit('huddle:state', payload);
+        }
+      });
+    });
+  }
+};
 
 function initSocket(server) {
   if (io) return io;
@@ -81,24 +136,81 @@ function initSocket(server) {
       }
     });
 
-    // 🎙️ WebRTC Real-Time Voice Signaling Relay (Person-to-Person & Group Huddle)
+    // 🎙️ WebRTC Real-Time Voice/Video/Screen Signaling Relay (1-on-1 & Dynamic Group Huddle)
     socket.on('voice:join', (data) => {
       try {
-        const { conversationId, user, callId } = data || {};
+        const { conversationId, user, callId, mediaState } = data || {};
         if (!conversationId && !callId) return;
         // Strict Privacy Isolation: 1-on-1 calls lock strictly to call:${callId}
         const roomName = callId ? `call:${callId}` : `voice:${conversationId}`;
         socket.join(roomName);
 
+        if (!callId && conversationId) {
+          const convKey = String(conversationId);
+          if (!activeHuddlesMap.has(convKey)) {
+            activeHuddlesMap.set(convKey, new Map());
+          }
+          activeHuddlesMap.get(convKey).set(socket.id, {
+            socketId: socket.id,
+            id: user?.id ? String(user.id) : socket.id,
+            employeeCode: user?.employeeCode || '',
+            name: user?.name || 'Teammate',
+            avatar: user?.avatar || '',
+            role: user?.role || 'Team Member',
+            isMuted: Boolean(mediaState?.isMuted),
+            isCameraOn: Boolean(mediaState?.isCameraOn),
+            isScreenSharing: Boolean(mediaState?.isScreenSharing),
+            joinedAt: Date.now()
+          });
+          broadcastHuddleState(convKey);
+        }
+
         // Tell existing participants in this room that a new peer joined
         socket.to(roomName).emit('voice:peer_joined', {
           socketId: socket.id,
           user,
+          mediaState: mediaState || { isMuted: false, isCameraOn: false, isScreenSharing: false },
           conversationId,
           callId
         });
       } catch (err) {
         console.warn('[SocketManager] voice:join error:', err.message);
+      }
+    });
+
+    socket.on('voice:media_state', (data) => {
+      try {
+        const { conversationId, callId, isMuted, isCameraOn, isScreenSharing } = data || {};
+        const roomName = callId ? `call:${callId}` : (conversationId ? `voice:${conversationId}` : null);
+        if (!roomName) return;
+
+        const mediaPayload = {
+          socketId: socket.id,
+          conversationId,
+          callId,
+          isMuted: Boolean(isMuted),
+          isCameraOn: Boolean(isCameraOn),
+          isScreenSharing: Boolean(isScreenSharing)
+        };
+
+        if (!callId && conversationId) {
+          const convKey = String(conversationId);
+          const roomMap = activeHuddlesMap.get(convKey);
+          if (roomMap && roomMap.has(socket.id)) {
+            const prev = roomMap.get(socket.id);
+            roomMap.set(socket.id, {
+              ...prev,
+              isMuted: Boolean(isMuted),
+              isCameraOn: Boolean(isCameraOn),
+              isScreenSharing: Boolean(isScreenSharing)
+            });
+            broadcastHuddleState(convKey);
+          }
+        }
+
+        socket.to(roomName).emit('voice:media_state', mediaPayload);
+      } catch (err) {
+        console.warn('[SocketManager] voice:media_state error:', err.message);
       }
     });
 
@@ -132,13 +244,22 @@ function initSocket(server) {
             callId
           });
         }
+        if (!callId && conversationId) {
+          const convKey = String(conversationId);
+          const roomMap = activeHuddlesMap.get(convKey);
+          if (roomMap) {
+            roomMap.delete(socket.id);
+            if (roomMap.size === 0) activeHuddlesMap.delete(convKey);
+          }
+          broadcastHuddleState(convKey);
+        }
       } catch (err) {
         console.warn('[SocketManager] voice:leave error:', err.message);
       }
     });
 
-    // 📞 WhatsApp-Style Live Voice Calling Engine (Targeted Ringing & Cross-Device Ringtone)
-    socket.on('call:initiate', (data) => {
+    // 📞 WhatsApp-Style Live Voice/Video Calling Engine (Targeted 1-on-1 & Group Member Ringing)
+    socket.on('call:initiate', async (data) => {
       try {
         const {
           callId,
@@ -148,7 +269,9 @@ function initSocket(server) {
           targetEmail,
           conversationId,
           isChannel,
-          channelName
+          channelName,
+          memberIds,
+          callMode = 'audio'
         } = data || {};
 
         const callPayload = {
@@ -157,6 +280,7 @@ function initSocket(server) {
           conversationId,
           isChannel: Boolean(isChannel),
           channelName: channelName || '',
+          callMode: callMode === 'video' ? 'video' : 'audio',
           callerSocketId: socket.id,
           startedAt: Date.now()
         };
@@ -187,9 +311,27 @@ function initSocket(server) {
         }
 
         if (isChannel) {
-          // Channel Broadcast: Ring clocked-in members of this channel
+          // Group/Channel Targeted Broadcast: Ring ONLY members of this specific group (any size)
+          const groupMembers = await getConversationMemberIds(conversationId, memberIds);
+          const callerKeys = new Set(
+            [caller?.id, caller?.employeeCode, caller?.email]
+              .filter(Boolean)
+              .map(v => String(v).trim().toLowerCase())
+          );
+          const emittedRooms = new Set();
+          groupMembers.forEach(rawId => {
+            const idStr = String(rawId).trim();
+            if (!idStr || callerKeys.has(idStr.toLowerCase())) return;
+            [idStr, idStr.toUpperCase()].forEach(r => {
+              if (!emittedRooms.has(r)) {
+                emittedRooms.add(r);
+                socket.to(`user:${r}`).emit('call:incoming', callPayload);
+              }
+            });
+          });
           socket.to(`voice:${conversationId}`).emit('call:incoming', callPayload);
           socket.to(`chat:${conversationId}`).emit('call:incoming', callPayload);
+          broadcastHuddleState(conversationId);
         } else {
           // 1-on-1 Direct Call: Strictly TARGETED delivery to recipient only
           let targeted = false;
@@ -360,7 +502,7 @@ function initSocket(server) {
 
     socket.on('call:end', (data) => {
       try {
-        const { callId, conversationId, durationSeconds, durationText, endedBy, targetUserId, targetEmployeeCode } = data || {};
+        const { callId, conversationId, durationSeconds, durationText, endedBy, targetUserId, targetEmployeeCode, isChannel } = data || {};
         if (callId) activeCallsMap.delete(callId);
         const endPayload = {
           callId,
@@ -369,6 +511,41 @@ function initSocket(server) {
           durationText: durationText || '0s',
           endedBy
         };
+
+        const convKey = conversationId ? String(conversationId) : '';
+        const huddleMap = convKey ? activeHuddlesMap.get(convKey) : null;
+        if (isChannel || (huddleMap && huddleMap.size > 0)) {
+          if (convKey) {
+            socket.leave(`voice:${convKey}`);
+            if (huddleMap) {
+              huddleMap.delete(socket.id);
+              if (huddleMap.size === 0) activeHuddlesMap.delete(convKey);
+            }
+            socket.to(`voice:${convKey}`).emit('voice:peer_left', {
+              socketId: socket.id,
+              user: endedBy,
+              conversationId: convKey,
+              callId
+            });
+            broadcastHuddleState(convKey);
+          }
+          if (!huddleMap || huddleMap.size === 0) {
+            if (convKey) {
+              socket.to(`chat:${convKey}`).emit('call:ended', endPayload);
+            }
+            if (dbHelpers?.saveCallEnd) {
+              dbHelpers.saveCallEnd({
+                callId,
+                conversationId,
+                durationSeconds: endPayload.durationSeconds,
+                durationText: endPayload.durationText,
+                status: (endPayload.durationSeconds > 0 ? 'completed' : 'missed'),
+                endedBy
+              });
+            }
+          }
+          return;
+        }
 
         if (callId) {
           socket.to(`call:${callId}`).emit('call:ended', endPayload);
@@ -593,14 +770,23 @@ function initSocket(server) {
           }
           if (typeof room === 'string' && room.startsWith('voice:')) {
             const convId = room.replace('voice:', '');
+            const roomMap = activeHuddlesMap.get(convId);
+            if (roomMap) {
+              roomMap.delete(socket.id);
+              if (roomMap.size === 0) activeHuddlesMap.delete(convId);
+            }
             socket.to(room).emit('voice:peer_left', {
               socketId: socket.id,
               conversationId: convId
             });
-            socket.to(room).emit('call:ended', {
-              conversationId: convId,
-              reason: 'peer_disconnected'
-            });
+            broadcastHuddleState(convId);
+            // Only end the group call when the LAST member leaves
+            if (!roomMap || roomMap.size === 0) {
+              socket.to(`chat:${convId}`).emit('call:ended', {
+                conversationId: convId,
+                reason: 'peer_disconnected'
+              });
+            }
           }
           if (typeof room === 'string' && room.startsWith('screen:')) {
             const convId = room.replace('screen:', '');

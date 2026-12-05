@@ -4,7 +4,7 @@ import { useCRM } from './CRMContext';
 import { useHR } from '../../modules/hr/context/HRContext';
 import { useToast } from './ToastContext';
 import { useUserShiftStatus } from '../../modules/crm/utils/useUserShiftStatus';
-import { emitSocketEvent, subscribeSocketEvent, isSocketConnected } from '../services/socketService';
+import { emitSocketEvent, subscribeSocketEvent, isSocketConnected, getSocket } from '../services/socketService';
 import { ringtoneService } from '../../modules/crm/utils/ringtoneService';
 import { canScreenShare } from '../utils/permissionUtils';
 
@@ -348,8 +348,21 @@ export const CallAndScreenProvider = ({ children }) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
   const [huddleMembers, setHuddleMembers] = useState([]);
+  const [liveHuddlesByConv, setLiveHuddlesByConv] = useState({});
   const [activeCallConv, setActiveCallConv] = useState(null);
   const [activeCallPartner, setActiveCallPartner] = useState(null);
+
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  const isCameraOnRef = useRef(false);
+  const [localVideoStream, setLocalVideoStream] = useState(null);
+  const localVideoStreamRef = useRef(null);
+
+  const [isCallScreenSharing, setIsCallScreenSharing] = useState(false);
+  const isCallScreenSharingRef = useRef(false);
+  const [callScreenStream, setCallScreenStream] = useState(null);
+  const callScreenStreamRef = useRef(null);
+
+  const [remoteVideoStreams, setRemoteVideoStreams] = useState({}); // { [socketId]: MediaStream[] }
 
   const activeCallConvRef = useRef(null);
   const activeCallPartnerRef = useRef(null);
@@ -366,10 +379,13 @@ export const CallAndScreenProvider = ({ children }) => {
   const animFrameRef = useRef(null);
 
   const peersRef = useRef(new Map());
+  const peerVideoSendersRef = useRef(new Map());
+  const peerScreenSendersRef = useRef(new Map());
   const audioElementsRef = useRef(new Map());
   const remoteAudioNodesRef = useRef(new Map());
   const peerUsersRef = useRef(new Map());
   const iceCandidatesQueueRef = useRef(new Map());
+  const isMutedRef = useRef(false);
 
   useEffect(() => {
     callStateRef.current = callState;
@@ -378,6 +394,26 @@ export const CallAndScreenProvider = ({ children }) => {
   useEffect(() => {
     isDeafenedRef.current = isDeafened;
   }, [isDeafened]);
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  useEffect(() => {
+    isCameraOnRef.current = isCameraOn;
+  }, [isCameraOn]);
+
+  useEffect(() => {
+    localVideoStreamRef.current = localVideoStream;
+  }, [localVideoStream]);
+
+  useEffect(() => {
+    isCallScreenSharingRef.current = isCallScreenSharing;
+  }, [isCallScreenSharing]);
+
+  useEffect(() => {
+    callScreenStreamRef.current = callScreenStream;
+  }, [callScreenStream]);
 
   useEffect(() => {
     activeCallConvRef.current = activeCallConv;
@@ -405,6 +441,25 @@ export const CallAndScreenProvider = ({ children }) => {
       try { pc.close(); } catch (_) {}
     });
     peersRef.current.clear();
+    peerVideoSendersRef.current.clear();
+    peerScreenSendersRef.current.clear();
+    setRemoteVideoStreams({});
+
+    if (localVideoStreamRef.current) {
+      localVideoStreamRef.current.getTracks().forEach(t => t.stop());
+      localVideoStreamRef.current = null;
+    }
+    setLocalVideoStream(null);
+    setIsCameraOn(false);
+    isCameraOnRef.current = false;
+
+    if (callScreenStreamRef.current) {
+      callScreenStreamRef.current.getTracks().forEach(t => t.stop());
+      callScreenStreamRef.current = null;
+    }
+    setCallScreenStream(null);
+    setIsCallScreenSharing(false);
+    isCallScreenSharingRef.current = false;
 
     audioElementsRef.current.forEach(el => {
       try {
@@ -521,6 +576,14 @@ export const CallAndScreenProvider = ({ children }) => {
     }
     peerUsersRef.current.delete(socketId);
     iceCandidatesQueueRef.current.delete(socketId);
+    peerVideoSendersRef.current.delete(socketId);
+    peerScreenSendersRef.current.delete(socketId);
+    setRemoteVideoStreams(prev => {
+      if (!prev[socketId]) return prev;
+      const next = { ...prev };
+      delete next[socketId];
+      return next;
+    });
     setHuddleMembers(prev => prev.filter(m => m.socketId !== socketId));
 
     const isChannel = Boolean(activeCallConvRef.current?.type === 'channel');
@@ -576,8 +639,49 @@ export const CallAndScreenProvider = ({ children }) => {
       });
     }
 
+    if (localVideoStreamRef.current) {
+      const vTrack = localVideoStreamRef.current.getVideoTracks()[0];
+      if (vTrack) {
+        try {
+          const sender = pc.addTrack(vTrack, localVideoStreamRef.current);
+          peerVideoSendersRef.current.set(targetSocketId, sender);
+        } catch (_) {}
+      }
+    }
+
+    if (callScreenStreamRef.current) {
+      const sTrack = callScreenStreamRef.current.getVideoTracks()[0];
+      if (sTrack) {
+        try {
+          const sender = pc.addTrack(sTrack, callScreenStreamRef.current);
+          peerScreenSendersRef.current.set(targetSocketId, sender);
+        } catch (_) {}
+      }
+    }
+
     pc.ontrack = (event) => {
       const remoteStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+
+      if (event.track?.kind === 'video') {
+        setRemoteVideoStreams(prev => {
+          const existing = prev[targetSocketId] || [];
+          if (existing.some(s => s.id === remoteStream.id)) return prev;
+          return { ...prev, [targetSocketId]: [...existing, remoteStream] };
+        });
+        event.track.onended = () => {
+          setRemoteVideoStreams(prev => {
+            const existing = prev[targetSocketId] || [];
+            const filtered = existing.filter(s => s.id !== remoteStream.id && s.getVideoTracks().some(t => t.readyState === 'live'));
+            if (filtered.length === 0) {
+              const next = { ...prev };
+              delete next[targetSocketId];
+              return next;
+            }
+            return { ...prev, [targetSocketId]: filtered };
+          });
+        };
+        return;
+      }
 
       let audioEl = audioElementsRef.current.get(targetSocketId);
       if (!audioEl) {
@@ -683,7 +787,7 @@ export const CallAndScreenProvider = ({ children }) => {
     }
 
     if (isInitiator) {
-      pc.createOffer({ offerToReceiveAudio: true })
+      pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true })
         .then(offer => pc.setLocalDescription(offer))
         .then(() => {
           emitSocketEvent('voice:signal', {
@@ -770,8 +874,14 @@ export const CallAndScreenProvider = ({ children }) => {
     emitSocketEvent('voice:join', {
       conversationId: conv.id,
       callId: isChannel ? null : activeCallIdRef.current,
+      mediaState: {
+        isMuted: isMutedRef.current,
+        isCameraOn: isCameraOnRef.current,
+        isScreenSharing: isCallScreenSharingRef.current
+      },
       user: {
         id: myId,
+        employeeCode: currentUser?.employeeCode || '',
         name: currentUser?.name || 'Teammate',
         avatar: currentUser?.avatar || '',
         role: currentUser?.role || 'Team Member'
@@ -916,18 +1026,28 @@ export const CallAndScreenProvider = ({ children }) => {
           existingOthers = list.filter(m => String(m.id) !== myId).length;
         } catch (_) {}
 
+        const groupMemberIds = Array.from(new Set([
+          ...(Array.isArray(activeConv.members) ? activeConv.members : []),
+          ...(Array.isArray(activeConv.participants) ? activeConv.participants : []),
+          activeConv.createdBy,
+          activeConv.creatorCode
+        ].filter(Boolean).map(v => String(v))));
+
         connectHuddleRoom(activeConv, existingOthers > 0);
         emitSocketEvent('call:initiate', {
           callId: newCallId,
           caller: {
             id: myId,
+            employeeCode: currentUser?.employeeCode || '',
             name: currentUser?.name || 'Teammate',
             avatar: currentUser?.avatar || '',
             role: currentUser?.role || 'Team Member'
           },
           conversationId: activeConv.id,
           isChannel: true,
-          channelName: activeConv?.channelName || activeConv?.name || 'Channel'
+          channelName: activeConv?.channelName || activeConv?.name || 'Channel',
+          memberIds: groupMemberIds,
+          callMode: activeConv?._callMode || 'audio'
         });
         addToast?.(existingOthers > 0 ? '🎙️ Joined Channel Voice Huddle' : '🎙️ Voice Huddle started — waiting for teammates to join', 'success');
       }
@@ -951,6 +1071,7 @@ export const CallAndScreenProvider = ({ children }) => {
     emitSocketEvent('call:end', {
       callId: activeCallIdRef.current,
       conversationId: conv?.id,
+      isChannel: Boolean(conv?.type === 'channel'),
       durationSeconds: elapsedSeconds,
       durationText,
       endedBy: { id: myId, name: currentUser?.name || 'Teammate' },
@@ -966,6 +1087,54 @@ export const CallAndScreenProvider = ({ children }) => {
     addToast?.(callStartEpochRef.current ? `Call ended (${durationText})` : 'Huddle ended', 'info');
   }, [callDuration, myId, currentUser, sendMessage, stopAllVoice, addToast]);
 
+  const broadcastMediaState = useCallback((overrides = {}) => {
+    const conv = activeCallConvRef.current;
+    const isChannel = Boolean(conv?.type === 'channel');
+    const nextMuted = overrides.isMuted !== undefined ? overrides.isMuted : isMutedRef.current;
+    const nextCam = overrides.isCameraOn !== undefined ? overrides.isCameraOn : isCameraOnRef.current;
+    const nextScreen = overrides.isScreenSharing !== undefined ? overrides.isScreenSharing : isCallScreenSharingRef.current;
+
+    setHuddleMembers(prev => prev.map(m => (
+      String(m.id) === myId ? { ...m, isMuted: nextMuted, isCameraOn: nextCam, isScreenSharing: nextScreen } : m
+    )));
+
+    if (!conv?.id && !activeCallIdRef.current) return;
+    emitSocketEvent('voice:media_state', {
+      conversationId: conv?.id,
+      callId: isChannel ? null : activeCallIdRef.current,
+      isMuted: nextMuted,
+      isCameraOn: nextCam,
+      isScreenSharing: nextScreen
+    });
+  }, [myId]);
+
+  const renegotiateAllPeers = useCallback(async () => {
+    const convId = activeCallConvRef.current?.id;
+    const callId = activeCallIdRef.current;
+    for (const [targetSocketId, pc] of peersRef.current.entries()) {
+      try {
+        if (!pc || pc.connectionState === 'closed') continue;
+        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+        await pc.setLocalDescription(offer);
+        emitSocketEvent('voice:signal', {
+          targetSocketId,
+          signal: { sdp: pc.localDescription },
+          user: {
+            id: myId,
+            employeeCode: currentUser?.employeeCode || '',
+            name: currentUser?.name || 'Teammate',
+            avatar: currentUser?.avatar || '',
+            role: currentUser?.role || 'Team Member'
+          },
+          conversationId: convId,
+          callId
+        });
+      } catch (err) {
+        console.warn('[LiveCall] Renegotiation error:', err);
+      }
+    }
+  }, [myId, currentUser]);
+
   const toggleMute = useCallback(() => {
     if (!audioStreamRef.current) return;
     const track = audioStreamRef.current.getAudioTracks()[0];
@@ -973,9 +1142,130 @@ export const CallAndScreenProvider = ({ children }) => {
       const next = !isMuted;
       track.enabled = !next;
       setIsMuted(next);
+      isMutedRef.current = next;
       if (next) setIsSpeaking(false);
+      broadcastMediaState({ isMuted: next });
     }
-  }, [isMuted]);
+  }, [isMuted, broadcastMediaState]);
+
+  const toggleCamera = useCallback(async () => {
+    if (callStateRef.current === 'idle') return;
+    if (isCameraOnRef.current) {
+      // Turn camera OFF
+      if (localVideoStreamRef.current) {
+        localVideoStreamRef.current.getTracks().forEach(t => t.stop());
+        localVideoStreamRef.current = null;
+      }
+      setLocalVideoStream(null);
+      setIsCameraOn(false);
+      isCameraOnRef.current = false;
+
+      for (const [sockId, sender] of peerVideoSendersRef.current.entries()) {
+        const pc = peersRef.current.get(sockId);
+        if (pc && sender) {
+          try { pc.removeTrack(sender); } catch (_) {}
+        }
+      }
+      peerVideoSendersRef.current.clear();
+      broadcastMediaState({ isCameraOn: false });
+      await renegotiateAllPeers();
+    } else {
+      // Turn camera ON
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640, max: 1280 },
+            height: { ideal: 360, max: 720 },
+            frameRate: { ideal: 24, max: 30 }
+          },
+          audio: false
+        });
+        const vTrack = camStream.getVideoTracks()[0];
+        if (!vTrack) return;
+
+        localVideoStreamRef.current = camStream;
+        setLocalVideoStream(camStream);
+        setIsCameraOn(true);
+        isCameraOnRef.current = true;
+
+        vTrack.onended = () => {
+          if (isCameraOnRef.current) {
+            toggleCamera();
+          }
+        };
+
+        for (const [sockId, pc] of peersRef.current.entries()) {
+          if (!pc || pc.connectionState === 'closed') continue;
+          try {
+            const sender = pc.addTrack(vTrack, camStream);
+            peerVideoSendersRef.current.set(sockId, sender);
+          } catch (_) {}
+        }
+        broadcastMediaState({ isCameraOn: true });
+        await renegotiateAllPeers();
+      } catch (err) {
+        console.warn('[LiveCall] Camera error:', err);
+        addToast?.('Could not access camera. Please check browser permissions.', 'error');
+      }
+    }
+  }, [addToast, broadcastMediaState, renegotiateAllPeers]);
+
+  const toggleCallScreenShare = useCallback(async () => {
+    if (callStateRef.current === 'idle') return;
+    if (isCallScreenSharingRef.current) {
+      if (callScreenStreamRef.current) {
+        callScreenStreamRef.current.getTracks().forEach(t => t.stop());
+        callScreenStreamRef.current = null;
+      }
+      setCallScreenStream(null);
+      setIsCallScreenSharing(false);
+      isCallScreenSharingRef.current = false;
+
+      for (const [sockId, sender] of peerScreenSendersRef.current.entries()) {
+        const pc = peersRef.current.get(sockId);
+        if (pc && sender) {
+          try { pc.removeTrack(sender); } catch (_) {}
+        }
+      }
+      peerScreenSendersRef.current.clear();
+      broadcastMediaState({ isScreenSharing: false });
+      await renegotiateAllPeers();
+    } else {
+      try {
+        const scrStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 24, max: 30 } },
+          audio: false
+        });
+        const sTrack = scrStream.getVideoTracks()[0];
+        if (!sTrack) return;
+
+        callScreenStreamRef.current = scrStream;
+        setCallScreenStream(scrStream);
+        setIsCallScreenSharing(true);
+        isCallScreenSharingRef.current = true;
+
+        sTrack.onended = () => {
+          if (isCallScreenSharingRef.current) {
+            toggleCallScreenShare();
+          }
+        };
+
+        for (const [sockId, pc] of peersRef.current.entries()) {
+          if (!pc || pc.connectionState === 'closed') continue;
+          try {
+            const sender = pc.addTrack(sTrack, scrStream);
+            peerScreenSendersRef.current.set(sockId, sender);
+          } catch (_) {}
+        }
+        broadcastMediaState({ isScreenSharing: true });
+        await renegotiateAllPeers();
+      } catch (err) {
+        if (err?.name !== 'AbortError' && err?.name !== 'NotAllowedError') {
+          addToast?.('Could not start screen share inside call.', 'error');
+        }
+      }
+    }
+  }, [addToast, broadcastMediaState, renegotiateAllPeers]);
 
   const toggleDeafen = useCallback(() => {
     const next = !isDeafened;
@@ -1179,7 +1469,8 @@ export const CallAndScreenProvider = ({ children }) => {
           if (signal.sdp.type === 'answer' && pc.signalingState !== 'have-local-offer') return;
 
           if (signal.sdp.type === 'offer' && pc.signalingState !== 'stable') {
-            const isPolite = callRoleRef.current === 'callee';
+            const mySockId = getSocket()?.id || '';
+            const isPolite = callRoleRef.current === 'callee' || (mySockId && senderSocketId && mySockId < senderSocketId);
             if (!isPolite) return;
             if (pc.signalingState === 'have-local-offer') {
               try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
@@ -1202,6 +1493,26 @@ export const CallAndScreenProvider = ({ children }) => {
                   try { pc.addTrack(track, audioStreamRef.current); } catch (_) {}
                 }
               });
+            }
+            if (localVideoStreamRef.current) {
+              const vTrack = localVideoStreamRef.current.getVideoTracks()[0];
+              const existingTrackIds = new Set(pc.getSenders().map(s => s.track?.id).filter(Boolean));
+              if (vTrack && !existingTrackIds.has(vTrack.id)) {
+                try {
+                  const sender = pc.addTrack(vTrack, localVideoStreamRef.current);
+                  peerVideoSendersRef.current.set(senderSocketId, sender);
+                } catch (_) {}
+              }
+            }
+            if (callScreenStreamRef.current) {
+              const sTrack = callScreenStreamRef.current.getVideoTracks()[0];
+              const existingTrackIds = new Set(pc.getSenders().map(s => s.track?.id).filter(Boolean));
+              if (sTrack && !existingTrackIds.has(sTrack.id)) {
+                try {
+                  const sender = pc.addTrack(sTrack, callScreenStreamRef.current);
+                  peerScreenSendersRef.current.set(senderSocketId, sender);
+                } catch (_) {}
+              }
             }
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
@@ -1242,10 +1553,44 @@ export const CallAndScreenProvider = ({ children }) => {
       }
     });
 
+    const unsubMediaState = subscribeSocketEvent('voice:media_state', (data) => {
+      if (!data || !data.socketId) return;
+      setHuddleMembers(prev => prev.map(m => (
+        m.socketId === data.socketId
+          ? {
+              ...m,
+              isMuted: Boolean(data.isMuted),
+              isCameraOn: Boolean(data.isCameraOn),
+              isScreenSharing: Boolean(data.isScreenSharing)
+            }
+          : m
+      )));
+    });
+
+    const unsubHuddleState = subscribeSocketEvent('huddle:state', (data) => {
+      if (!data?.conversationId) return;
+      const convId = String(data.conversationId);
+      const members = Array.isArray(data.members) ? data.members : [];
+      setLiveHuddlesByConv(prev => {
+        if (members.length === 0) {
+          if (!prev[convId]) return prev;
+          const next = { ...prev };
+          delete next[convId];
+          return next;
+        }
+        return { ...prev, [convId]: members };
+      });
+      if (activeCallConvRef.current?.id && String(activeCallConvRef.current.id) === convId && callStateRef.current !== 'idle') {
+        setHuddleMembers(members);
+      }
+    });
+
     return () => {
       unsubJoined();
       unsubSignal();
       unsubLeft();
+      unsubMediaState();
+      unsubHuddleState();
     };
   }, [createPeerConnection, cleanupPeer, setupLocalMic, startDurationTimer, myId, currentUser]);
 
@@ -1271,22 +1616,30 @@ export const CallAndScreenProvider = ({ children }) => {
     watchScreenShare,
     openScreenShareModal,
     closeScreenShareModal,
-    // Voice Call / Huddle
+    // Voice / Video / Screen-Share Call & Group Huddle
     callState,
     isMuted,
     isDeafened,
+    isCameraOn,
+    isCallScreenSharing,
+    localVideoStream,
+    callScreenStream,
+    remoteVideoStreams,
     isSpeaking,
     audioLevel,
     callDuration,
     isCallTimerRunning: Boolean(callStartEpochRef.current),
     huddleMembers,
+    liveHuddlesByConv,
     activeCallConv,
     activeCallPartner,
     startCall,
     cancelCall,
     endCall,
     toggleMute,
-    toggleDeafen
+    toggleDeafen,
+    toggleCamera,
+    toggleCallScreenShare
   };
 
   return (
