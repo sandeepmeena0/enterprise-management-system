@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Mic,
   MicOff,
+  Video,
+  VideoOff,
+  Monitor,
+  MonitorOff,
   Volume2,
   VolumeX,
   Phone,
@@ -9,10 +13,35 @@ import {
   Users,
   Radio,
   Lock,
-  Coffee
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { useUserShiftStatus } from '../../utils/useUserShiftStatus';
 import { useCallAndScreen } from '../../../../shared/context/CallAndScreenContext';
+
+const StreamVideo = ({ stream, muted = false, className = '' }) => {
+  const videoRef = useRef(null);
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream || null;
+    }
+    if (stream) {
+      el.play().catch(() => {});
+    }
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted={muted}
+      className={className}
+    />
+  );
+};
 
 const formatDigitalTimer = (secs) => {
   const m = Math.floor(secs / 60);
@@ -37,18 +66,28 @@ export const LiveVoiceHuddleBar = ({
     callState,
     isMuted,
     isDeafened,
+    isCameraOn,
+    isCallScreenSharing,
+    localVideoStream,
+    callScreenStream,
+    remoteVideoStreams,
     isSpeaking,
     callDuration,
     isCallTimerRunning,
     huddleMembers: activeCallMembers,
+    liveHuddlesByConv,
     activeCallConv,
     activeCallPartner,
     startCall,
     cancelCall,
     endCall,
     toggleMute,
-    toggleDeafen
+    toggleDeafen,
+    toggleCamera,
+    toggleCallScreenShare
   } = useCallAndScreen();
+
+  const [isStageExpanded, setIsStageExpanded] = useState(false);
 
   const huddleKey = activeConv?.id ? `ems_huddle_${activeConv.id}` : null;
   const [storedHuddleMembers, setStoredHuddleMembers] = useState([]);
@@ -88,27 +127,44 @@ export const LiveVoiceHuddleBar = ({
     };
   }, [huddleKey]);
 
-  // Listen for Header Call/Huddle trigger button
+  // Listen for Header Call/Huddle/Video trigger button
   useEffect(() => {
-    const handleTriggerCall = (e) => {
+    const handleTriggerCall = async (e) => {
       if (e.detail?.conversationId && e.detail.conversationId !== activeConv?.id) return;
+      const mode = e.detail?.callMode || 'audio';
       if (callState === 'idle') {
-        startCall({ activeConv, activePartner, partnerShiftState, isChannel });
+        await startCall({ activeConv, activePartner, partnerShiftState, isChannel, callMode: mode });
+        if (mode === 'video') {
+          setIsStageExpanded(true);
+          setTimeout(() => { toggleCamera?.(); }, 350);
+        }
       }
     };
     window.addEventListener('ems_trigger_voice_call', handleTriggerCall);
     return () => window.removeEventListener('ems_trigger_voice_call', handleTriggerCall);
-  }, [activeConv, activePartner, partnerShiftState, isChannel, callState, startCall]);
+  }, [activeConv, activePartner, partnerShiftState, isChannel, callState, startCall, toggleCamera]);
 
   const partnerIsClockedIn = Boolean(partnerShiftState?.isClockedIn);
   const partnerIsOnBreak = Boolean(partnerShiftState?.isOnBreak);
   const canICall = isClockedIn && !isOnBreak;
 
   const isCallForThisConv = Boolean(activeCallConv?.id && activeConv?.id && String(activeCallConv.id) === String(activeConv.id));
-  const displayMembers = callState !== 'idle' && isCallForThisConv ? activeCallMembers : storedHuddleMembers;
+  const socketConvMembers = activeConv?.id ? (liveHuddlesByConv?.[String(activeConv.id)] || []) : [];
+  const effectiveIdleMembers = socketConvMembers.length > 0 ? socketConvMembers : storedHuddleMembers;
+  const displayMembers = callState !== 'idle' && isCallForThisConv ? activeCallMembers : effectiveIdleMembers;
+
+  const hasRemoteVideo = Object.keys(remoteVideoStreams || {}).length > 0;
+  useEffect(() => {
+    if (callState === 'connected' && (isCameraOn || isCallScreenSharing || hasRemoteVideo)) {
+      setIsStageExpanded(true);
+    }
+    if (callState === 'idle') {
+      setIsStageExpanded(false);
+    }
+  }, [callState, isCameraOn, isCallScreenSharing, hasRemoteVideo]);
 
   // Hide idle bar when no call or channel huddle is active (header Huddle/Call button handles starting)
-  if (callState === 'idle' && !(isChannel && storedHuddleMembers.length > 0)) {
+  if (callState === 'idle' && !(isChannel && effectiveIdleMembers.length > 0)) {
     return null;
   }
 
@@ -155,97 +211,221 @@ export const LiveVoiceHuddleBar = ({
           </button>
         </div>
       ) : callState === 'connected' ? (
-        /* ── 2. Call Connected & Live WebRTC Stream Active ── */
-        <div className="p-2 sm:p-2.5 px-3 sm:px-5 flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border-l-4 border-l-emerald-500 animate-fadeIn">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="flex items-center -space-x-2 shrink-0">
-              <img
-                src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-                alt={currentUser?.name}
-                className={`w-8 h-8 rounded-full object-cover ring-2 ${
-                  isSpeaking ? 'ring-emerald-500 scale-105' : 'ring-slate-300 dark:ring-slate-700'
-                }`}
-              />
-              {!displayIsChannel && displayPartner && (
+        /* ── 2. Call Connected & Unified Audio/Video/Screen Share Stage ── */
+        <div className="flex flex-col border-l-4 border-l-emerald-500 animate-fadeIn">
+          <div className="p-2 sm:p-2.5 px-3 sm:px-5 flex items-center justify-between flex-wrap gap-2 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="flex items-center -space-x-2 shrink-0">
                 <img
-                  src={displayPartner?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-                  alt={displayPartner?.name}
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-500"
+                  src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                  alt={currentUser?.name}
+                  className={`w-8 h-8 rounded-full object-cover ring-2 ${
+                    isSpeaking ? 'ring-emerald-500 scale-105' : 'ring-slate-300 dark:ring-slate-700'
+                  }`}
                 />
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-[12.5px] text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <Radio size={14} className="text-emerald-500 animate-pulse shrink-0" />
-                  <span>
-                    {displayIsChannel
-                      ? `Group Voice Huddle (${displayMembers.length})`
-                      : `Live Voice Call${displayPartner?.name ? ` • ${displayPartner.name}` : ''}`}
-                  </span>
-                </span>
-                {isCallTimerRunning ? (
-                  <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-md bg-emerald-500 text-white shadow-xs">
-                    {formatDigitalTimer(callDuration)}
-                  </span>
-                ) : (
-                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30 animate-pulse">
-                    Waiting for teammates...
-                  </span>
+                {!displayIsChannel && displayPartner && (
+                  <img
+                    src={displayPartner?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                    alt={displayPartner?.name}
+                    className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-500"
+                  />
                 )}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {!isCallTimerRunning
-                  ? 'No one else has joined yet — call timer starts when someone joins'
-                  : isMuted
-                    ? 'Microphone Muted'
-                    : isSpeaking
-                      ? 'You are speaking...'
-                      : 'Live 2-Way Audio Stream Active'}
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-[12.5px] text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Radio size={14} className="text-emerald-500 animate-pulse shrink-0" />
+                    <span>
+                      {displayIsChannel
+                        ? `Group Call (${displayMembers.length} joined)`
+                        : `Live Call${displayPartner?.name ? ` • ${displayPartner.name}` : ''}`}
+                    </span>
+                  </span>
+                  {isCallTimerRunning ? (
+                    <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-md bg-emerald-500 text-white shadow-xs">
+                      {formatDigitalTimer(callDuration)}
+                    </span>
+                  ) : (
+                    <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30 animate-pulse">
+                      Waiting for teammates...
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {!isCallTimerRunning
+                    ? 'Members of this group can join anytime'
+                    : isMuted
+                      ? 'Mic Off • You can hear others'
+                      : isSpeaking
+                        ? 'You are speaking...'
+                        : 'Live Audio & Video Ready'}
+                </div>
               </div>
+            </div>
+
+            {/* Individual Call Controls (Mic, Camera, Screen Share, Deafen, Stage Toggle, End) */}
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={toggleMute}
+                className={`p-1.5 px-2.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition-colors border ${
+                  isMuted
+                    ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+                }`}
+                title={isMuted ? 'Turn Mic On' : 'Mute Mic'}
+              >
+                {isMuted ? <MicOff size={14} /> : <Mic size={14} className="text-emerald-600" />}
+                <span className="hidden sm:inline text-[11px]">{isMuted ? 'Mic Off' : 'Mic On'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCamera}
+                className={`p-1.5 px-2.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition-colors border ${
+                  isCameraOn
+                    ? 'bg-indigo-600 text-white border-indigo-700'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+                }`}
+                title={isCameraOn ? 'Turn Camera Off' : 'Turn Camera On'}
+              >
+                {isCameraOn ? <Video size={14} /> : <VideoOff size={14} />}
+                <span className="hidden sm:inline text-[11px]">{isCameraOn ? 'Cam On' : 'Cam Off'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCallScreenShare}
+                className={`p-1.5 px-2.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition-colors border ${
+                  isCallScreenSharing
+                    ? 'bg-blue-600 text-white border-blue-700'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+                }`}
+                title={isCallScreenSharing ? 'Stop Screen Share' : 'Share Screen in Call'}
+              >
+                {isCallScreenSharing ? <MonitorOff size={14} /> : <Monitor size={14} />}
+                <span className="hidden md:inline text-[11px]">{isCallScreenSharing ? 'Stop Share' : 'Share'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleDeafen}
+                className={`p-1.5 px-2 rounded-lg cursor-pointer transition-colors border ${
+                  isDeafened
+                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
+                }`}
+                title={isDeafened ? 'Undeafen speakers' : 'Deafen (mute incoming audio)'}
+              >
+                {isDeafened ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsStageExpanded(prev => !prev)}
+                className="p-1.5 px-2 rounded-lg cursor-pointer transition-colors border bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100"
+                title={isStageExpanded ? 'Collapse Meeting Stage' : 'Expand Participant Grid'}
+              >
+                {isStageExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={endCall}
+                className="p-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 cursor-pointer border-0 shadow-md shadow-rose-600/30 transition-transform active:scale-95"
+                title={displayIsChannel ? 'Leave Group Call' : 'End Call'}
+              >
+                <PhoneOff size={13} />
+                <span className="text-[11px]">{displayIsChannel ? 'Leave' : 'End'}</span>
+              </button>
             </div>
           </div>
 
-          {/* Call Controls */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={toggleMute}
-              className={`p-1.5 px-2.5 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition-colors border ${
-                isMuted
-                  ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
-              }`}
-              title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-            >
-              {isMuted ? <MicOff size={14} /> : <Mic size={14} className="text-emerald-600" />}
-              <span className="hidden sm:inline text-[11px]">{isMuted ? 'Unmute' : 'Mute'}</span>
-            </button>
+          {/* Expandable Meeting Stage: Screen Share Spotlight + Dynamic Participant Grid */}
+          {isStageExpanded && (
+            <div className="p-3 bg-slate-900 text-white border-t border-slate-800 flex flex-col gap-3 max-h-[420px] overflow-y-auto">
+              {/* Screen Share Spotlight (Local or Remote) */}
+              {(isCallScreenSharing && callScreenStream) && (
+                <div className="rounded-lg overflow-hidden border border-blue-500/60 bg-black relative">
+                  <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1">
+                    <Monitor size={11} /> You are sharing your screen
+                  </div>
+                  <StreamVideo stream={callScreenStream} muted className="w-full max-h-[240px] object-contain mx-auto" />
+                </div>
+              )}
 
-            <button
-              type="button"
-              onClick={toggleDeafen}
-              className={`p-1.5 px-2 rounded-lg cursor-pointer transition-colors border ${
-                isDeafened
-                  ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100'
-              }`}
-              title={isDeafened ? 'Undeafen speakers' : 'Deafen (mute incoming audio)'}
-            >
-              {isDeafened ? <VolumeX size={14} /> : <Volume2 size={14} />}
-            </button>
+              {/* Participant Grid (works for any group size: 2, 5, 8, 12+ members) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                {displayMembers.map((member) => {
+                  const isSelf = String(member.id) === String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || 'me');
+                  const peerStreams = !isSelf && member.socketId ? (remoteVideoStreams?.[member.socketId] || []) : [];
+                  const primaryStream = isSelf ? localVideoStream : (peerStreams[0] || null);
+                  const secondaryScreenStream = !isSelf && peerStreams.length > 1 ? peerStreams[1] : null;
+                  const memberMuted = isSelf ? isMuted : Boolean(member.isMuted);
+                  const memberCam = isSelf ? isCameraOn : Boolean(member.isCameraOn || primaryStream);
+                  const memberScreen = isSelf ? isCallScreenSharing : Boolean(member.isScreenSharing || secondaryScreenStream);
 
-            <button
-              type="button"
-              onClick={endCall}
-              className="p-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 cursor-pointer border-0 shadow-md shadow-rose-600/30 transition-transform active:scale-95"
-              title="End Voice Call"
-            >
-              <PhoneOff size={13} />
-              <span className="text-[11px]">End Call</span>
-            </button>
-          </div>
+                  return (
+                    <React.Fragment key={member.socketId || member.id}>
+                      <div
+                        className={`relative rounded-xl overflow-hidden bg-slate-800 border min-h-[120px] flex flex-col items-center justify-center p-2 ${
+                          isSelf && isSpeaking && !memberMuted
+                            ? 'border-emerald-400 ring-2 ring-emerald-500/40'
+                            : 'border-slate-700'
+                        }`}
+                      >
+                        {memberCam && primaryStream ? (
+                          <StreamVideo
+                            stream={primaryStream}
+                            muted={isSelf}
+                            className="w-full h-[130px] object-cover rounded-lg"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-3 gap-1.5">
+                            <img
+                              src={member.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
+                              alt={member.name}
+                              className="w-12 h-12 rounded-full object-cover border-2 border-slate-600"
+                            />
+                          </div>
+                        )}
+
+                        {/* Name & Live Mic/Cam/Screen Status Overlay */}
+                        <div className="mt-1.5 w-full flex items-center justify-between gap-1 px-1 text-[10.5px]">
+                          <span className="font-bold truncate text-slate-100">
+                            {member.name}{isSelf ? ' (You)' : ''}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {memberScreen && (
+                              <span className="p-0.5 rounded bg-blue-600 text-white" title="Sharing Screen">
+                                <Monitor size={10} />
+                              </span>
+                            )}
+                            <span
+                              className={`p-0.5 rounded ${memberMuted ? 'bg-rose-600/80 text-white' : 'bg-emerald-600/80 text-white'}`}
+                              title={memberMuted ? 'Mic Off' : 'Mic On'}
+                            >
+                              {memberMuted ? <MicOff size={10} /> : <Mic size={10} />}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {secondaryScreenStream && (
+                        <div className="col-span-2 sm:col-span-3 lg:col-span-4 rounded-xl overflow-hidden bg-black border border-blue-500/60 relative">
+                          <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-blue-600/90 text-[10.5px] font-bold flex items-center gap-1">
+                            <Monitor size={11} /> {member.name}&apos;s Screen
+                          </div>
+                          <StreamVideo stream={secondaryScreenStream} className="w-full max-h-[240px] object-contain mx-auto" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* ── 3. Channel Huddle Active Banner (Idle user can join) ── */
@@ -255,13 +435,13 @@ export const LiveVoiceHuddleBar = ({
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-600 dark:text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <span>
-                  Channel Huddle Active ({storedHuddleMembers.length} member{storedHuddleMembers.length > 1 ? 's' : ''} in call) • {storedHuddleMembers.map(m => m.name || 'Member').join(', ')}
+                  Group Call Active ({effectiveIdleMembers.length} member{effectiveIdleMembers.length > 1 ? 's' : ''} in call) • {effectiveIdleMembers.map(m => m.name || 'Member').join(', ')}
                 </span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-amber-600 dark:text-amber-400">
                 <Lock size={13} className="shrink-0" />
-                <span>Clock into your shift to join Voice Huddle</span>
+                <span>Clock into your shift to join Group Call</span>
               </span>
             )}
           </div>
@@ -278,7 +458,7 @@ export const LiveVoiceHuddleBar = ({
               }`}
             >
               <Phone size={13} />
-              <span>Join Voice Huddle</span>
+              <span>Join Group Call</span>
             </button>
           </div>
         </div>

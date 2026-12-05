@@ -968,12 +968,12 @@ export const MessagesPage = () => {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* 1-Click WhatsApp-Style Call / Huddle Button */}
+                    {/* 1-Click WhatsApp-Style Voice & Video Call / Huddle Buttons */}
                     <button
                       type="button"
                       onClick={() => {
                         window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
-                          detail: { conversationId: activeConv?.id }
+                          detail: { conversationId: activeConv?.id, callMode: 'audio' }
                         }));
                       }}
                       disabled={!isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))}
@@ -996,6 +996,25 @@ export const MessagesPage = () => {
                     >
                       <Phone size={13.5} />
                       <span className="hidden sm:inline">{activeIsChannel ? 'Huddle' : 'Call'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('ems_trigger_voice_call', {
+                          detail: { conversationId: activeConv?.id, callMode: 'video' }
+                        }));
+                      }}
+                      disabled={!isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
+                        !isClockedIn || isOnBreak || (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak))
+                          ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
+                          : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-xs'
+                      }`}
+                      title={activeIsChannel ? 'Start Group Video Call' : `Video call ${activePartner?.name || 'Partner'}`}
+                    >
+                      <Video size={13.5} />
+                      <span className="hidden md:inline">Video</span>
                     </button>
 
                     {/* In-Chat Message Search Toggle */}
