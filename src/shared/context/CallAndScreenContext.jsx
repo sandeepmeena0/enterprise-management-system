@@ -1687,6 +1687,14 @@ export const CallAndScreenProvider = ({ children }) => {
 
     const unsubMediaState = subscribeSocketEvent('voice:media_state', (data) => {
       if (!data || !data.socketId) return;
+      if (!data.isCameraOn && !data.isScreenSharing) {
+        setRemoteVideoStreams(prev => {
+          if (!prev[data.socketId]) return prev;
+          const next = { ...prev };
+          delete next[data.socketId];
+          return next;
+        });
+      }
       setHuddleMembers(prev => prev.map(m => (
         m.socketId === data.socketId
           ? {
