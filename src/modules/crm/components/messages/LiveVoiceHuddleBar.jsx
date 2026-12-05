@@ -150,7 +150,8 @@ export const LiveVoiceHuddleBar = ({
   const socketConvMembers = activeConv?.id ? (liveHuddlesByConv?.[String(activeConv.id)] || []) : [];
   // When connected to real-time socket, server huddle state is authoritative (never fall back to stale localStorage)
   const effectiveIdleMembers = isSocketConnected() ? socketConvMembers : (socketConvMembers.length > 0 ? socketConvMembers : storedHuddleMembers);
-  const displayMembers = callState !== 'idle' && isCallForThisConv ? activeCallMembers : effectiveIdleMembers;
+  // Always show activeCallMembers while in a call (even when user switches to another DM or group chat!)
+  const displayMembers = callState !== 'idle' ? activeCallMembers : effectiveIdleMembers;
 
   const hasRemoteVideo = Object.keys(remoteVideoStreams || {}).length > 0;
   useEffect(() => {
@@ -169,6 +170,10 @@ export const LiveVoiceHuddleBar = ({
 
   const displayPartner = activeCallPartner || activePartner;
   const displayIsChannel = callState !== 'idle' ? Boolean(activeCallConv?.type === 'channel') : isChannel;
+  const rawGroupName = callState !== 'idle'
+    ? (activeCallConv?.channelName || activeCallConv?.name || 'Group')
+    : (activeConv?.channelName || activeConv?.name || 'Group');
+  const displayGroupName = String(rawGroupName).startsWith('#') ? rawGroupName : `#${rawGroupName}`;
 
   return (
     <div className="shrink-0 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-[#0c1427]/90 text-xs transition-all">
@@ -237,7 +242,7 @@ export const LiveVoiceHuddleBar = ({
                     <Radio size={14} className="text-emerald-500 animate-pulse shrink-0" />
                     <span>
                       {displayIsChannel
-                        ? `Group Call (${displayMembers.length} joined)`
+                        ? `${displayGroupName} (${displayMembers.length} joined)`
                         : `Live Call${displayPartner?.name ? ` • ${displayPartner.name}` : ''}`}
                     </span>
                   </span>
@@ -466,7 +471,7 @@ export const LiveVoiceHuddleBar = ({
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-600 dark:text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <span>
-                  Group Call Active ({effectiveIdleMembers.length} member{effectiveIdleMembers.length > 1 ? 's' : ''} in call) • {effectiveIdleMembers.map(m => m.name || 'Member').join(', ')}
+                  {displayGroupName} — Live Call ({effectiveIdleMembers.length} in call) • {effectiveIdleMembers.map(m => m.name || 'Member').join(', ')}
                 </span>
               </span>
             ) : (

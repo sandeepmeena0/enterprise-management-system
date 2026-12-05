@@ -41,7 +41,7 @@ const getRequiredModuleForPath = (pathname) => {
 export const Layout = () => {
   const { currentUser: authUser, isAuthenticated } = useAuth();
   const { employees = [] } = useHR() || {};
-  const { setActiveConversationId, sendMessage } = useCRM() || {};
+  const { setActiveConversationId, sendMessage, conversations = [] } = useCRM() || {};
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -117,6 +117,7 @@ export const Layout = () => {
     isCallTimerRunning,
     activeCallConv,
     activeCallPartner,
+    liveHuddlesByConv,
     cancelCall,
     endCall,
     toggleMute
@@ -172,6 +173,10 @@ export const Layout = () => {
         (callData.conversationId && incomingCall.conversationId && String(callData.conversationId) === String(incomingCall.conversationId));
 
       if (matches) {
+        if (e.type === 'ems_call_cancelled' && incomingCall) {
+          const missedFrom = callData?.caller?.name || incomingCall.caller?.name || 'Teammate';
+          addToast(`📞 Missed call from ${missedFrom}`, 'info');
+        }
         ringtoneService.stop();
         setIncomingCall(null);
       }
@@ -429,7 +434,11 @@ export const Layout = () => {
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${callState === 'outgoing_ringing' ? 'bg-blue-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
             <div className="min-w-0">
               <div className="text-xs font-extrabold truncate max-w-[160px]">
-                {activeCallPartner?.name || activeCallConv?.channelName || activeCallConv?.name || 'Voice Call'}
+                {activeCallPartner?.name || (activeCallConv?.type === 'channel'
+                  ? (String(activeCallConv?.channelName || activeCallConv?.name || 'Group').startsWith('#')
+                      ? (activeCallConv?.channelName || activeCallConv?.name)
+                      : `#${activeCallConv?.channelName || activeCallConv?.name || 'Group'}`)
+                  : (activeCallConv?.channelName || activeCallConv?.name || 'Voice Call'))}
               </div>
               <div className="text-[10.5px] text-slate-300 font-semibold flex items-center gap-1.5">
                 {callState === 'outgoing_ringing' ? (
@@ -474,6 +483,36 @@ export const Layout = () => {
           </div>
         </div>
       )}
+
+      {/* 🟢 Global Live Group Call Pill (so users anywhere in CRM know a group call is active and can join later) */}
+      {callState === 'idle' && !isOnMessagesRoute && shiftStatus.isClockedIn && !shiftStatus.isOnBreak && (() => {
+        const activeEntries = Object.entries(liveHuddlesByConv || {}).filter(([, members]) => Array.isArray(members) && members.length > 0);
+        if (activeEntries.length === 0) return null;
+        const [convId, members] = activeEntries[0];
+        const matchedConv = (conversations || []).find(c => String(c.id || c._id) === String(convId));
+        if (!matchedConv) return null;
+        const rawName = matchedConv.channelName || matchedConv.name || 'Group';
+        const groupLabel = String(rawName).startsWith('#') ? rawName : `#${rawName}`;
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (setActiveConversationId) setActiveConversationId(convId);
+              navigate('/messages');
+            }}
+            className="fixed bottom-5 left-5 z-[1035] bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-xl border border-emerald-500/80 px-3.5 py-2 flex items-center gap-2 text-xs font-bold cursor-pointer transition-all animate-fade-in"
+            title={`Click to open ${groupLabel} and join the live group call`}
+          >
+            <span className="w-2 h-2 rounded-full bg-white animate-ping shrink-0" />
+            <span className="truncate max-w-[180px]">
+              Live in {groupLabel} ({members.length})
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10.5px] font-extrabold">
+              Join{activeEntries.length > 1 ? ` (+${activeEntries.length - 1})` : ''}
+            </span>
+          </button>
+        );
+      })()}
     </div>
   );
 };

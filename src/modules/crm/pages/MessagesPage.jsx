@@ -890,7 +890,7 @@ export const MessagesPage = () => {
                           {isChannel && (liveHuddlesByConv?.[String(conv.id)]?.length > 0) && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold shrink-0">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                              Call
+                              Live • {liveHuddlesByConv[String(conv.id)].length}
                             </span>
                           )}
                         </span>

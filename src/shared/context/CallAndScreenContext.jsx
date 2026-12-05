@@ -1030,6 +1030,7 @@ export const CallAndScreenProvider = ({ children }) => {
       conversationId: conv?.id,
       targetUserId: partner?._id || partner?.id,
       targetEmployeeCode: partner?.employeeCode,
+      caller: { id: myId, name: currentUser?.name || 'Teammate' },
       isChannel
     });
 
@@ -1518,7 +1519,9 @@ export const CallAndScreenProvider = ({ children }) => {
       if (matchesCall) {
         ringtoneService.playCallEndTone();
         stopAllVoice();
-        addToast?.(callData.durationText ? `Call ended (${callData.durationText})` : 'Call ended', 'info');
+        const endedByName = callData.endedBy?.name;
+        const durPart = callData.durationText ? ` (${callData.durationText})` : '';
+        addToast?.(endedByName ? `📞 ${endedByName} ended the call${durPart}` : `Call ended${durPart}`, 'info');
       }
     };
 

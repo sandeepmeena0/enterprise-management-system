@@ -192,6 +192,21 @@ function initSocket(server) {
         if (code) socket.join(`user:${code}`);
         if (email) socket.join(`user:${email}`);
         socket.emit('users:busy_state', { busyKeys: getBusyUserKeys() });
+        // Re-sync any currently active group huddles for this user on page refresh / reconnect
+        const userKeys = new Set(collectNormalizedKeys(uid, code, email));
+        for (const [convKey, roomMap] of activeHuddlesMap.entries()) {
+          if (!roomMap || roomMap.size === 0) continue;
+          const targets = huddleTargetsMap.get(convKey);
+          const isMember = !targets || targets.size === 0 || Array.from(targets).some(t => userKeys.has(String(t).trim().toLowerCase()));
+          if (isMember) {
+            const members = Array.from(roomMap.values());
+            socket.emit('huddle:state', {
+              conversationId: convKey,
+              members,
+              activeCount: members.length
+            });
+          }
+        }
       } catch (err) {
         console.warn('[SocketManager] Error in join:user:', err.message);
       }
@@ -566,10 +581,10 @@ function initSocket(server) {
 
     socket.on('call:cancel', (data) => {
       try {
-        const { callId, conversationId, targetUserId, targetEmployeeCode, isChannel } = data || {};
+        const { callId, conversationId, targetUserId, targetEmployeeCode, caller, isChannel } = data || {};
         clearSocketBusy(socket.id);
         if (callId) activeCallsMap.delete(callId);
-        const cancelPayload = { callId, conversationId };
+        const cancelPayload = { callId, conversationId, caller };
 
         if (callId) {
           socket.to(`call:${callId}`).emit('call:cancelled', cancelPayload);
