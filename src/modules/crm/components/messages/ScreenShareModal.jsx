@@ -46,7 +46,9 @@ export const ScreenShareModal = ({
   const [isMinimized, setIsMinimized] = useState(false);
   const [shareDuration, setShareDuration] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isTheater, setIsTheater] = useState(false);
   const [viewerStream, setViewerStream] = useState(null);
+  const myUserId = String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || '');
   const viewerStreamRef = useRef(null);
   const [viewerStatus, setViewerStatus] = useState('connecting');
   const [isAudioMuted, setIsAudioMuted] = useState(false);
@@ -260,7 +262,7 @@ export const ScreenShareModal = ({
       hostViewerAudioRef.current.clear();
       hostCandidatesQueue.current.clear();
     };
-  }, [isOpen, isHost, stream, effectiveConvId, currentUser, hostInfo?.startedAt]);
+  }, [isOpen, isHost, stream, effectiveConvId, myUserId, hostInfo?.startedAt]);
 
   // ── Viewer-side WebRTC Receiving ──
   useEffect(() => {
@@ -283,13 +285,13 @@ export const ScreenShareModal = ({
     };
     sendViewerJoin();
 
-    // Auto-retry join in case host socket reconnected or was still initializing
+    // Auto-retry join ONLY if no peer connection exists yet or it actually failed/closed (never interrupt an active connecting handshake)
     const retryTimer = setInterval(() => {
       const pcState = viewerPcRef.current?.connectionState;
-      if (!viewerStreamRef.current || pcState === 'failed' || pcState === 'disconnected') {
+      if (!viewerPcRef.current || pcState === 'failed' || pcState === 'closed') {
         sendViewerJoin();
       }
-    }, 2500);
+    }, 4500);
 
     // Instant re-check when returning to this browser tab
     const handleTabResume = () => {
@@ -371,17 +373,20 @@ export const ScreenShareModal = ({
 
           await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
 
-          // Capture & attach viewer's microphone track before createAnswer so 2-way voice works
+          // Capture & attach viewer's microphone track (1.5s timeout so mic prompt never blocks video answer!)
           try {
             if (!viewerMicStreamRef.current && navigator.mediaDevices?.getUserMedia) {
-              const micStream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                  echoCancellation: true,
-                  noiseSuppression: true,
-                  autoGainControl: true
-                },
-                video: false
-              });
+              const micStream = await Promise.race([
+                navigator.mediaDevices.getUserMedia({
+                  audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                  },
+                  video: false
+                }),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Mic timeout')), 1500))
+              ]);
               viewerMicStreamRef.current = micStream;
               setIsViewerMicMuted(false);
             }
@@ -457,7 +462,7 @@ export const ScreenShareModal = ({
       setViewerStream(null);
       viewerCandidatesQueue.current = [];
     };
-  }, [isOpen, isHost, effectiveConvId, currentUser, onClose, addToast]);
+  }, [isOpen, isHost, effectiveConvId, myUserId, onClose, addToast]);
 
   // Set stream to video element
   useEffect(() => {
@@ -604,10 +609,12 @@ export const ScreenShareModal = ({
 
   // Full Screen Share Modal
   return (
-    <div className="fixed inset-0 z-[1050] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
+    <div className="fixed inset-0 z-[1050] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 animate-fadeIn">
       <div
         ref={containerRef}
-        className="bg-slate-900 border border-slate-800 text-slate-100 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+        className={`bg-slate-900 border border-slate-700/80 text-slate-100 rounded-2xl flex flex-col shadow-2xl overflow-hidden transition-all duration-200 ${
+          isTheater ? 'w-[96vw] h-[94vh] max-w-none' : 'w-full max-w-6xl max-h-[92vh]'
+        }`}
       >
         {/* Header Bar */}
         <div className="p-3 sm:p-4 px-4 sm:px-6 bg-slate-850 border-b border-slate-800 flex items-center justify-between">
@@ -643,15 +650,30 @@ export const ScreenShareModal = ({
               <span className="hidden sm:inline">Minimize</span>
             </button>
 
+            {/* Theater / Large View */}
+            <button
+              type="button"
+              onClick={() => setIsTheater(prev => !prev)}
+              className={`p-1.5 px-2.5 rounded-lg cursor-pointer border text-xs font-bold flex items-center gap-1 transition-colors ${
+                isTheater
+                  ? 'bg-blue-600 text-white border-blue-500'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700'
+              }`}
+              title={isTheater ? 'Standard size' : 'Expand to Theater view'}
+            >
+              <Maximize2 size={13} />
+              <span className="hidden sm:inline">{isTheater ? 'Compact' : 'Large View'}</span>
+            </button>
+
             {/* Fullscreen */}
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="p-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer border border-slate-700 text-xs font-bold flex items-center gap-1 transition-colors"
-              title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              className="p-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer border border-slate-700 text-xs font-bold flex items-center gap-1 transition-colors"
+              title={isFullscreen ? 'Exit fullscreen' : 'Enter browser fullscreen'}
             >
               <Maximize2 size={14} />
-              <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
+              <span className="hidden sm:inline">{isFullscreen ? 'Exit FS' : 'Fullscreen'}</span>
             </button>
 
             {/* Host Mic Mute Toggle */}

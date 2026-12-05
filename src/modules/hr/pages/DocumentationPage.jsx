@@ -52,6 +52,9 @@ export const DocumentationPage = () => {
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewRotation, setPreviewRotation] = useState(0);
   const [expandedEmpKeys, setExpandedEmpKeys] = useState({});
+  const [rejectModal, setRejectModal] = useState(null); // { type: 'doc' | 'onboarding', docId?, emp?, title, subtitle }
+  const [rejectReasonText, setRejectReasonText] = useState('');
+  const [submittingReject, setSubmittingReject] = useState(false);
 
   const [documents, setDocuments] = useState(() => getCollection(KEYS.DOCUMENTS) || []);
 
@@ -238,12 +241,7 @@ export const DocumentationPage = () => {
     }
   };
 
-  const handleDocReview = async (docId, action) => {
-    let rejectionReason = '';
-    if (action === 'reject') {
-      rejectionReason = window.prompt('Reason for rejecting this document:') || '';
-      if (!rejectionReason.trim()) return;
-    }
+  const submitDocReview = async (docId, action, rejectionReason = '') => {
     try {
       const res = await fetch(`${API_BASE}/documents/${docId}/review`, {
         method: 'PATCH',
@@ -262,6 +260,20 @@ export const DocumentationPage = () => {
     } catch (err) {
       addToast(err?.message || 'Review failed', 'error');
     }
+  };
+
+  const handleDocReview = async (docId, action) => {
+    if (action === 'reject') {
+      setRejectReasonText('');
+      setRejectModal({
+        type: 'doc',
+        docId,
+        title: 'Reject Document',
+        subtitle: 'Provide a clear reason so the employee knows what to re-upload.'
+      });
+      return;
+    }
+    await submitDocReview(docId, action, '');
   };
 
   if (!canAccessDocs) {
@@ -331,12 +343,7 @@ export const DocumentationPage = () => {
         });
         if (onboardingEmps.length === 0) return null;
 
-        const handleOnboardingDecision = async (emp, action) => {
-          let rejectionReason = '';
-          if (action === 'reject') {
-            rejectionReason = window.prompt(`Reason for rejecting ${emp.name}'s onboarding documents:`) || '';
-            if (!rejectionReason.trim()) return;
-          }
+        const submitOnboardingDecision = async (emp, action, rejectionReason = '') => {
           try {
             const res = await fetch(`${API_BASE}/documents/onboarding-decision`, {
               method: 'POST',
@@ -356,6 +363,20 @@ export const DocumentationPage = () => {
           } catch (err) {
             addToast(err?.message || 'Failed to update onboarding', 'error');
           }
+        };
+
+        const handleOnboardingDecision = async (emp, action) => {
+          if (action === 'reject') {
+            setRejectReasonText('');
+            setRejectModal({
+              type: 'onboarding',
+              emp,
+              title: `Reject ${emp.name}'s Onboarding`,
+              subtitle: 'Explain what needs to be corrected or re-uploaded.'
+            });
+            return;
+          }
+          await submitOnboardingDecision(emp, action, '');
         };
 
         return (
@@ -961,6 +982,109 @@ export const DocumentationPage = () => {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clean In-App Rejection Reason Modal (replaces browser window.prompt) */}
+      {rejectModal && (
+        <div className="fixed inset-0 z-[1070] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="p-4 px-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-rose-50/60 dark:bg-rose-950/20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <XCircle size={17} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 m-0">{rejectModal.title}</h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">{rejectModal.subtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !submittingReject && setRejectModal(null)}
+                className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!rejectReasonText.trim() || submittingReject) return;
+                setSubmittingReject(true);
+                try {
+                  if (rejectModal.type === 'doc') {
+                    await submitDocReview(rejectModal.docId, 'reject', rejectReasonText.trim());
+                  } else if (rejectModal.type === 'onboarding' && rejectModal.emp) {
+                    const res = await fetch(`${API_BASE}/documents/onboarding-decision`, {
+                      method: 'POST',
+                      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+                      body: JSON.stringify({
+                        employeeId: rejectModal.emp._id,
+                        employeeCode: rejectModal.emp.employeeCode,
+                        action: 'reject',
+                        rejectionReason: rejectReasonText.trim()
+                      })
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok) throw new Error(json?.message || 'Action failed');
+                    addToast(json?.message || 'Updated onboarding status', 'success');
+                    if (typeof refreshData === 'function') refreshData();
+                    await fetchDocumentsFromDB();
+                  }
+                  setRejectModal(null);
+                  setRejectReasonText('');
+                } catch (err) {
+                  addToast(err?.message || 'Failed to reject', 'error');
+                } finally {
+                  setSubmittingReject(false);
+                }
+              }}
+              className="p-4 px-5 flex flex-col gap-3"
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {['Blurry / unreadable image', 'Wrong document uploaded', 'Expired or incomplete document', 'Name / details mismatch'].map(preset => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setRejectReasonText(preset)}
+                    className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={3}
+                value={rejectReasonText}
+                onChange={(e) => setRejectReasonText(e.target.value)}
+                placeholder="Enter rejection reason..."
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-rose-500 resize-none"
+                required
+                autoFocus
+              />
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRejectModal(null)}
+                  disabled={submittingReject}
+                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!rejectReasonText.trim() || submittingReject}
+                  className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer border-0 disabled:opacity-50"
+                >
+                  {submittingReject ? 'Rejecting...' : 'Confirm Reject'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
