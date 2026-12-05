@@ -164,6 +164,17 @@ export const CallAndScreenProvider = ({ children }) => {
       addToast?.('📡 Real-time signaling server is currently reconnecting. Screen share will resume once connected.', 'warning');
       return;
     }
+    if (callStateRef.current !== 'idle') {
+      addToast?.('🖥️ You are on an active call — use the Share button inside your call bar.', 'warning');
+      return;
+    }
+    if (activeConv?.type !== 'channel') {
+      const dmPartner = getDmPartner(activeConv, currentUser, employees);
+      if (dmPartner && isPartnerOnAnotherCall(dmPartner)) {
+        addToast?.(`📞 ${dmPartner?.name || 'Teammate'} is currently on another call.`, 'warning');
+        return;
+      }
+    }
 
     // Stop any previous share before starting a new one
     if (screenStreamRef.current) {

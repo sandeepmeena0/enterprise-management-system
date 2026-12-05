@@ -221,8 +221,8 @@ export const Layout = () => {
       // Don't alert the host
       if (hostId && hostId === myId) return;
 
-      // Must be clocked in
-      if (!shiftStatus.isClockedIn) return;
+      // Must be clocked in and not currently in another active call
+      if (!shiftStatus.isClockedIn || callState !== 'idle') return;
 
       setIncomingScreenShare(screenData);
     };
@@ -241,7 +241,7 @@ export const Layout = () => {
       window.removeEventListener('ems_screen_started', handleScreenStarted);
       window.removeEventListener('ems_screen_stopped', handleScreenStopped);
     };
-  }, [effectiveUser, shiftStatus, incomingScreenShare]);
+  }, [effectiveUser, shiftStatus, incomingScreenShare, callState]);
 
   const handleWatchIncomingScreen = () => {
     if (!incomingScreenShare) return;

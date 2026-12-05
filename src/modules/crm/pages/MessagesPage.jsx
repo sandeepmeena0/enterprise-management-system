@@ -254,6 +254,9 @@ export const MessagesPage = () => {
   // Screen Share & Live Huddle State (globally persisted in CallAndScreenContext)
   const {
     callState,
+    activeCallConv,
+    isCallScreenSharing,
+    toggleCallScreenShare,
     screenStream,
     startScreenShare: startGlobalScreenShare,
     watchScreenShare,
@@ -1096,19 +1099,48 @@ export const MessagesPage = () => {
                     </button>
 
                     {/* Screen Share Button */}
-                    <button
-                      type="button"
-                      onClick={screenStream ? openScreenShareModal : startScreenShare}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                        screenStream
-                          ? 'bg-rose-500 text-white border-rose-600 shadow-md animate-pulse'
-                          : 'bg-slate-100 dark:bg-[#192644] hover:bg-slate-200 dark:hover:bg-[#203157] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
-                      }`}
-                      title={screenStream ? 'View active screen share' : 'Share your screen with team'}
-                    >
-                      <Monitor size={14} className={screenStream ? 'text-white' : 'text-blue-500'} />
-                      <span className="hidden sm:inline">{screenStream ? 'Screen LIVE' : 'Share Screen'}</span>
-                    </button>
+                    {(() => {
+                      const isInCall = callState !== 'idle';
+                      const isSameCallConv = isInCall && activeCallConv?.id && activeConv?.id && String(activeCallConv.id) === String(activeConv.id);
+                      const isPartnerBusyForShare = !isInCall && !activeIsChannel && isPartnerOnAnotherCall(activePartner);
+                      const isShareDisabled = (isInCall && !isSameCallConv) || isPartnerBusyForShare;
+                      const shareActive = isSameCallConv ? isCallScreenSharing : Boolean(screenStream);
+                      const shareTitle = isInCall && !isSameCallConv
+                        ? 'Finish your current call before sharing screen in another chat'
+                        : isPartnerBusyForShare
+                        ? `${activePartner?.name || 'Partner'} is currently on another call`
+                        : isSameCallConv
+                        ? (isCallScreenSharing ? 'Stop sharing screen in this call' : 'Share your screen inside this active call')
+                        : (screenStream ? 'View active screen share' : 'Share your screen with team');
+
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isShareDisabled) return;
+                            if (isSameCallConv) {
+                              toggleCallScreenShare();
+                            } else if (screenStream) {
+                              openScreenShareModal();
+                            } else {
+                              startScreenShare();
+                            }
+                          }}
+                          disabled={isShareDisabled}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+                            isShareDisabled
+                              ? 'bg-slate-100 dark:bg-[#192644] opacity-50 cursor-not-allowed text-slate-400 border-slate-200 dark:border-slate-800'
+                              : shareActive
+                              ? 'bg-rose-500 text-white border-rose-600 shadow-md animate-pulse cursor-pointer'
+                              : 'bg-slate-100 dark:bg-[#192644] hover:bg-slate-200 dark:hover:bg-[#203157] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 cursor-pointer'
+                          }`}
+                          title={shareTitle}
+                        >
+                          <Monitor size={14} className={shareActive ? 'text-white' : (isShareDisabled ? 'text-slate-400' : 'text-blue-500')} />
+                          <span className="hidden sm:inline">{shareActive ? 'Screen LIVE' : 'Share Screen'}</span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
 
