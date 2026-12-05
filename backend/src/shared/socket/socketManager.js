@@ -19,6 +19,73 @@ const activeCallsMap = new Map();
 const activeScreenHostsMap = new Map(); // convId -> { hostSocketId, hostId, startedAt }
 const activeHuddlesMap = new Map(); // convId -> Map<socketId, memberState>
 const huddleTargetsMap = new Map(); // convId -> Set<string> (group member IDs/codes)
+const busyUsersBySocketMap = new Map(); // socketId -> { keys: Set<string>, callId, conversationId }
+
+const collectNormalizedKeys = (...vals) => {
+  const keys = [];
+  vals.flat().forEach(v => {
+    if (!v) return;
+    const s = String(v).trim().toLowerCase();
+    if (s) keys.push(s);
+  });
+  return keys;
+};
+
+const getBusyUserKeys = () => {
+  const set = new Set();
+  for (const entry of busyUsersBySocketMap.values()) {
+    entry.keys.forEach(k => set.add(k));
+  }
+  for (const roomMap of activeHuddlesMap.values()) {
+    for (const member of roomMap.values()) {
+      collectNormalizedKeys(member.id, member.employeeCode, member.email).forEach(k => set.add(k));
+    }
+  }
+  return Array.from(set);
+};
+
+const isTargetBusy = (targetKeys = [], excludeSocketId = null) => {
+  const normalized = collectNormalizedKeys(targetKeys);
+  if (normalized.length === 0) return false;
+  for (const [sockId, entry] of busyUsersBySocketMap.entries()) {
+    if (excludeSocketId && sockId === excludeSocketId) continue;
+    if (normalized.some(k => entry.keys.has(k))) return true;
+  }
+  for (const roomMap of activeHuddlesMap.values()) {
+    for (const [sockId, member] of roomMap.entries()) {
+      if (excludeSocketId && sockId === excludeSocketId) continue;
+      const mKeys = new Set(collectNormalizedKeys(member.id, member.employeeCode, member.email));
+      if (normalized.some(k => mKeys.has(k))) return true;
+    }
+  }
+  return false;
+};
+
+const broadcastBusyState = () => {
+  if (!io) return;
+  io.to('company').emit('users:busy_state', { busyKeys: getBusyUserKeys() });
+};
+
+const markSocketBusy = (socketId, keys, meta = {}) => {
+  if (!socketId) return;
+  const norm = collectNormalizedKeys(keys);
+  if (norm.length === 0) return;
+  const prev = busyUsersBySocketMap.get(socketId);
+  const merged = new Set(prev ? prev.keys : []);
+  norm.forEach(k => merged.add(k));
+  busyUsersBySocketMap.set(socketId, {
+    keys: merged,
+    callId: meta.callId || prev?.callId || null,
+    conversationId: meta.conversationId || prev?.conversationId || null
+  });
+  broadcastBusyState();
+};
+
+const clearSocketBusy = (socketId) => {
+  if (!socketId || !busyUsersBySocketMap.has(socketId)) return;
+  busyUsersBySocketMap.delete(socketId);
+  broadcastBusyState();
+};
 
 const getConversationMemberIds = async (conversationId, explicitMemberIds = []) => {
   const ids = new Set(
@@ -124,6 +191,7 @@ function initSocket(server) {
         if (uid) socket.join(`user:${uid}`);
         if (code) socket.join(`user:${code}`);
         if (email) socket.join(`user:${email}`);
+        socket.emit('users:busy_state', { busyKeys: getBusyUserKeys() });
       } catch (err) {
         console.warn('[SocketManager] Error in join:user:', err.message);
       }
@@ -151,6 +219,7 @@ function initSocket(server) {
         // Strict Privacy Isolation: 1-on-1 calls lock strictly to call:${callId}
         const roomName = callId ? `call:${callId}` : `voice:${conversationId}`;
         socket.join(roomName);
+        markSocketBusy(socket.id, [user?.id, user?.employeeCode, user?.email], { callId, conversationId });
 
         if (!callId && conversationId) {
           const convKey = String(conversationId);
@@ -260,6 +329,7 @@ function initSocket(server) {
           }
           broadcastHuddleState(convKey);
         }
+        clearSocketBusy(socket.id);
       } catch (err) {
         console.warn('[SocketManager] voice:leave error:', err.message);
       }
@@ -292,8 +362,24 @@ function initSocket(server) {
           startedAt: Date.now()
         };
 
+        // Check if 1-on-1 recipient is already on another call before ringing them
+        if (!isChannel && isTargetBusy([targetUserId, targetEmployeeCode, targetEmail], socket.id)) {
+          socket.emit('call:busy', {
+            callId: callPayload.callId,
+            conversationId,
+            targetUserId,
+            targetEmployeeCode,
+            reason: 'on_another_call'
+          });
+          return;
+        }
+
         // Caller joins their own isolated session room
         socket.join(`call:${callPayload.callId}`);
+        markSocketBusy(socket.id, [caller?.id, caller?.employeeCode, caller?.email], {
+          callId: callPayload.callId,
+          conversationId
+        });
 
         activeCallsMap.set(callPayload.callId, {
           callId: callPayload.callId,
@@ -329,6 +415,8 @@ function initSocket(server) {
           groupMembers.forEach(rawId => {
             const idStr = String(rawId).trim();
             if (!idStr || callerKeys.has(idStr.toLowerCase())) return;
+            // Do not interrupt members who are already in another active call
+            if (isTargetBusy([idStr], socket.id)) return;
             [idStr, idStr.toUpperCase()].forEach(r => {
               if (!emittedRooms.has(r)) {
                 emittedRooms.add(r);
@@ -378,6 +466,7 @@ function initSocket(server) {
         if (callId) {
           socket.join(`call:${callId}`);
         }
+        markSocketBusy(socket.id, [acceptor?.id, acceptor?.employeeCode, acceptor?.email], { callId, conversationId });
 
         // Persist call acceptance to MongoDB
         if (dbHelpers?.saveCallAccept) {
@@ -478,6 +567,7 @@ function initSocket(server) {
     socket.on('call:cancel', (data) => {
       try {
         const { callId, conversationId, targetUserId, targetEmployeeCode, isChannel } = data || {};
+        clearSocketBusy(socket.id);
         if (callId) activeCallsMap.delete(callId);
         const cancelPayload = { callId, conversationId };
 
@@ -510,6 +600,7 @@ function initSocket(server) {
     socket.on('call:end', (data) => {
       try {
         const { callId, conversationId, durationSeconds, durationText, endedBy, targetUserId, targetEmployeeCode, isChannel } = data || {};
+        clearSocketBusy(socket.id);
         if (callId) activeCallsMap.delete(callId);
         const endPayload = {
           callId,
@@ -760,6 +851,7 @@ function initSocket(server) {
 
     socket.on('disconnecting', () => {
       try {
+        clearSocketBusy(socket.id);
         for (const room of socket.rooms) {
           if (typeof room === 'string' && room.startsWith('call:')) {
             const callId = room.replace('call:', '');

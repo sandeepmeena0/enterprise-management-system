@@ -452,6 +452,18 @@ if (typeof window !== 'undefined') {
     } catch (_) {}
   });
 
+  subscribeSocketEvent('call:busy', (data) => {
+    try {
+      window.dispatchEvent(new CustomEvent('ems_call_busy', { detail: data }));
+    } catch (_) {}
+  });
+
+  subscribeSocketEvent('users:busy_state', (data) => {
+    try {
+      window.dispatchEvent(new CustomEvent('ems_users_busy_state', { detail: data }));
+    } catch (_) {}
+  });
+
   subscribeSocketEvent('call:ended', (data) => {
     try {
       window.dispatchEvent(new CustomEvent('ems_call_ended', { detail: data }));

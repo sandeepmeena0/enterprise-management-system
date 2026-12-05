@@ -258,7 +258,8 @@ export const MessagesPage = () => {
     startScreenShare: startGlobalScreenShare,
     watchScreenShare,
     openScreenShareModal,
-    liveHuddlesByConv
+    liveHuddlesByConv,
+    isPartnerOnAnotherCall
   } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
@@ -992,11 +993,13 @@ export const MessagesPage = () => {
                     {(() => {
                       const isAnyCallActive = callState !== 'idle';
                       const isChannelHuddleActive = Boolean(activeIsChannel && (liveHuddlesByConv?.[String(activeConv?.id)]?.length > 0));
+                      const isPartnerBusy = !activeIsChannel && isPartnerOnAnotherCall(activePartner);
                       const isCallBtnDisabled =
                         !isClockedIn ||
                         isOnBreak ||
                         isAnyCallActive ||
                         isChannelHuddleActive ||
+                        isPartnerBusy ||
                         (!activeIsChannel && (!partnerShiftState?.isClockedIn || partnerShiftState?.isOnBreak));
                       const disabledTitle = !isClockedIn
                         ? 'Clock into shift to call'
@@ -1006,6 +1009,8 @@ export const MessagesPage = () => {
                         ? 'Finish your current call before starting another'
                         : isChannelHuddleActive
                         ? 'Group call already active — click Join Group Call below'
+                        : isPartnerBusy
+                        ? `${activePartner?.name || 'Partner'} is currently on another call`
                         : !activeIsChannel && !partnerShiftState?.isClockedIn
                         ? `${activePartner?.name || 'Partner'} is clocked out`
                         : !activeIsChannel && partnerShiftState?.isOnBreak

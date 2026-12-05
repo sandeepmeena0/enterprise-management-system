@@ -342,6 +342,7 @@ export const CallAndScreenProvider = ({ children }) => {
   const [callDuration, setCallDuration] = useState(0);
   const [huddleMembers, setHuddleMembers] = useState([]);
   const [liveHuddlesByConv, setLiveHuddlesByConv] = useState({});
+  const [busyUserKeys, setBusyUserKeys] = useState([]);
   const [activeCallConv, setActiveCallConv] = useState(null);
   const [activeCallPartner, setActiveCallPartner] = useState(null);
 
@@ -1040,6 +1041,21 @@ export const CallAndScreenProvider = ({ children }) => {
     addToast?.(wasTimeout ? `No answer from ${partner?.name || 'recipient'}` : 'Call cancelled', 'info');
   }, [sendMessage, stopAllVoice, addToast]);
 
+  const isPartnerOnAnotherCall = useCallback((partner) => {
+    if (!partner) return false;
+    const pKeys = [partner._id, partner.id, partner.employeeCode, partner.email]
+      .filter(Boolean)
+      .map(v => String(v).trim().toLowerCase());
+    if (pKeys.length === 0) return false;
+    const busySet = new Set((busyUserKeys || []).map(k => String(k).trim().toLowerCase()));
+    Object.values(liveHuddlesByConv || {}).forEach(members => {
+      (members || []).forEach(m => {
+        [m.id, m.employeeCode, m.email].filter(Boolean).forEach(k => busySet.add(String(k).trim().toLowerCase()));
+      });
+    });
+    return pKeys.some(k => busySet.has(k));
+  }, [busyUserKeys, liveHuddlesByConv]);
+
   const startCall = useCallback(async ({ activeConv, activePartner, partnerShiftState, isChannel, callMode = 'audio' } = {}) => {
     if (!activeConv?.id) return;
     if (callStateRef.current !== 'idle') {
@@ -1063,6 +1079,10 @@ export const CallAndScreenProvider = ({ children }) => {
       }
       if (partnerShiftState?.isOnBreak) {
         addToast?.(`☕ ${activePartner?.name || 'Partner'} is currently on ${partnerShiftState?.breakType || 'Break'}. Call unavailable.`, 'warning');
+        return;
+      }
+      if (isPartnerOnAnotherCall(activePartner)) {
+        addToast?.(`📞 ${activePartner?.name || 'Partner'} is currently on another call.`, 'warning');
         return;
       }
     }
@@ -1093,11 +1113,11 @@ export const CallAndScreenProvider = ({ children }) => {
         }
       }
 
-      // Joining an already-active group call starts with mic MUTED by default
+      // Group calls ALWAYS start with mic MUTED (even for the first caller); 1-on-1 calls start with mic ON
       await setupLocalMic({
         withVideo: callMode === 'video',
         isGroup: Boolean(isChannel),
-        startMuted: Boolean(isChannel && existingOthers > 0)
+        startMuted: Boolean(isChannel)
       });
 
       const newCallId = `call_${Date.now()}_${myId}`;
@@ -1453,11 +1473,12 @@ export const CallAndScreenProvider = ({ children }) => {
         if (ringingTimeoutRef.current) clearTimeout(ringingTimeoutRef.current);
         const convId = activeCallConvRef.current?.id;
         const partnerName = activeCallPartnerRef.current?.name || 'Partner';
+        const isBusy = callData.reason === 'on_another_call';
         stopAllVoice();
         if (sendMessage && convId) {
-          sendMessage(convId, '📞 Call Declined');
+          sendMessage(convId, isBusy ? '📞 Call Busy (On Another Call)' : '📞 Call Declined');
         }
-        addToast?.(`${partnerName} declined the call.`, 'warning');
+        addToast?.(isBusy ? `📞 ${partnerName} is currently on another call.` : `${partnerName} declined the call.`, 'warning');
       }
     };
 
@@ -1535,7 +1556,11 @@ export const CallAndScreenProvider = ({ children }) => {
       }
 
       try {
-        await setupLocalMic({ withVideo: callData.callMode === 'video', isGroup: Boolean(callData.isChannel) });
+        await setupLocalMic({
+          withVideo: callData.callMode === 'video',
+          isGroup: Boolean(callData.isChannel),
+          startMuted: Boolean(callData.isChannel)
+        });
         connectHuddleRoom(convObj, true);
       } catch (err) {
         console.error('[LiveVoice] Error joining on accepted call:', err);
@@ -1551,14 +1576,30 @@ export const CallAndScreenProvider = ({ children }) => {
       }
     };
 
+    const handleBusy = (data) => {
+      const callData = data?.detail || data;
+      if (!callData || callStateRef.current === 'idle') return;
+      const matchesCall = activeCallIdRef.current && callData.callId
+        ? String(callData.callId) === String(activeCallIdRef.current)
+        : (activeCallConvRef.current?.id && callData.conversationId && String(callData.conversationId) === String(activeCallConvRef.current.id));
+      if (matchesCall) {
+        ringtoneService.playCallEndTone();
+        const partnerName = activeCallPartnerRef.current?.name || 'Teammate';
+        stopAllVoice();
+        addToast?.(`📞 ${partnerName} is currently on another call.`, 'warning');
+      }
+    };
+
     const unsubAccepted = subscribeSocketEvent('call:accepted', handleAccepted);
     const unsubDeclined = subscribeSocketEvent('call:declined', handleDeclined);
+    const unsubBusy = subscribeSocketEvent('call:busy', handleBusy);
     const unsubEnded = subscribeSocketEvent('call:ended', handleRemoteEnded);
     const unsubCancelled = subscribeSocketEvent('call:cancelled', handleCancelled);
     const unsubAnsweredElsewhere = subscribeSocketEvent('call:answered_elsewhere', handleAnsweredElsewhere);
 
     window.addEventListener('ems_call_accepted', handleAccepted);
     window.addEventListener('ems_call_declined', handleDeclined);
+    window.addEventListener('ems_call_busy', handleBusy);
     window.addEventListener('ems_call_ended', handleRemoteEnded);
     window.addEventListener('ems_call_cancelled', handleCancelled);
     window.addEventListener('ems_call_answered_elsewhere', handleAnsweredElsewhere);
@@ -1567,11 +1608,13 @@ export const CallAndScreenProvider = ({ children }) => {
     return () => {
       unsubAccepted();
       unsubDeclined();
+      unsubBusy();
       unsubEnded();
       unsubCancelled();
       unsubAnsweredElsewhere();
       window.removeEventListener('ems_call_accepted', handleAccepted);
       window.removeEventListener('ems_call_declined', handleDeclined);
+      window.removeEventListener('ems_call_busy', handleBusy);
       window.removeEventListener('ems_call_ended', handleRemoteEnded);
       window.removeEventListener('ems_call_cancelled', handleCancelled);
       window.removeEventListener('ems_call_answered_elsewhere', handleAnsweredElsewhere);
@@ -1789,12 +1832,19 @@ export const CallAndScreenProvider = ({ children }) => {
       }
     });
 
+    const unsubBusyState = subscribeSocketEvent('users:busy_state', (data) => {
+      if (Array.isArray(data?.busyKeys)) {
+        setBusyUserKeys(data.busyKeys);
+      }
+    });
+
     return () => {
       unsubJoined();
       unsubSignal();
       unsubLeft();
       unsubMediaState();
       unsubHuddleState();
+      unsubBusyState();
       unsubSocketConnect();
     };
   }, [createPeerConnection, cleanupPeer, setupLocalMic, startDurationTimer, myId, currentUser]);
@@ -1836,6 +1886,8 @@ export const CallAndScreenProvider = ({ children }) => {
     isCallTimerRunning: Boolean(callStartEpochRef.current),
     huddleMembers,
     liveHuddlesByConv,
+    busyUserKeys,
+    isPartnerOnAnotherCall,
     activeCallConv,
     activeCallPartner,
     startCall,

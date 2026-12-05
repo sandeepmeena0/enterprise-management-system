@@ -103,6 +103,24 @@ export const Layout = () => {
   }, [authUser, employees, permTick]);
 
   const shiftStatus = useUserShiftStatus(effectiveUser);
+  const {
+    screenStream,
+    isScreenShareOpen,
+    isScreenShareHost,
+    screenShareSessionConv,
+    screenShareSessionData,
+    stopScreenShare,
+    closeScreenShareModal,
+    callState,
+    isMuted,
+    callDuration,
+    isCallTimerRunning,
+    activeCallConv,
+    activeCallPartner,
+    cancelCall,
+    endCall,
+    toggleMute
+  } = useCallAndScreen();
 
   // 📞 WhatsApp-Style Incoming Voice Call Listener (App-Wide Ringing & Chime)
   useEffect(() => {
@@ -114,6 +132,19 @@ export const Layout = () => {
 
       // Never ring oneself
       if (callerId && callerId === myId) return;
+
+      // Real-life busy gate: if already in a call, silently return "on_another_call" without interrupting
+      if (callState !== 'idle') {
+        emitSocketEvent('call:decline', {
+          callId: callData.callId,
+          conversationId: callData.conversationId,
+          callerSocketId: callData.callerSocketId,
+          callerId: callData.caller?.id,
+          decliner: { id: myId, name: effectiveUser?.name || 'Teammate' },
+          reason: 'on_another_call'
+        });
+        return;
+      }
 
       // Shift gate check: must be clocked in and not on break
       if (!shiftStatus.isClockedIn || shiftStatus.isOnBreak) {
@@ -172,7 +203,7 @@ export const Layout = () => {
       window.removeEventListener('ems_call_ended', handleCancelledOrEnded);
       window.removeEventListener('ems_call_answered_elsewhere', handleAnsweredElsewhere);
     };
-  }, [effectiveUser, shiftStatus, incomingCall]);
+  }, [effectiveUser, shiftStatus, incomingCall, callState]);
 
   // 🖥️ Live Incoming Screen Share Alert Listener
   useEffect(() => {
@@ -306,25 +337,6 @@ export const Layout = () => {
 
   const requiredModule = getRequiredModuleForPath(location.pathname);
   const hasRouteAccess = !requiredModule || canAccessModule(effectiveUser, requiredModule);
-  const {
-    screenStream,
-    isScreenShareOpen,
-    isScreenShareHost,
-    screenShareSessionConv,
-    screenShareSessionData,
-    stopScreenShare,
-    closeScreenShareModal,
-    callState,
-    isMuted,
-    callDuration,
-    isCallTimerRunning,
-    activeCallConv,
-    activeCallPartner,
-    cancelCall,
-    endCall,
-    toggleMute
-  } = useCallAndScreen();
-
   const isOnMessagesRoute = location.pathname.startsWith('/messages') || location.pathname.startsWith('/chat');
   const formatFloatingTimer = (secs) => {
     const m = Math.floor(secs / 60);
