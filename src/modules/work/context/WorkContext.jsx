@@ -3454,26 +3454,54 @@ export const WorkProvider = ({ children }) => {
     }
 
     const isUserAdminOrHR = currentUser?.isAdmin || currentUser?.systemRole === 'admin' || currentUser?.systemRole === 'hr' || currentUser?.role === 'Administrator' || currentUser?.role === 'HR Manager' || isHRorAdmin(currentUser);
+    const isMultiPause = (Array.isArray(targetTask.assignedToIds) && targetTask.assignedToIds.length > 1) ||
+      (Array.isArray(targetTask.assignees) && targetTask.assignees.length > 1);
     const isAssignedSelf = isTaskAssignedToMe(targetTask);
-    const activeWorkerId = isAssignedSelf
-      ? String(currentUser?._id || userKey)
-      : (targetTask.activeWorkerId || targetTask.activeUserId || userKey);
-    const workerObj = isAssignedSelf
-      ? currentUser
-      : ((employees || []).find(e =>
+    const selfTimer = getWorkerTaskTimer(targetTask, currentUser);
+    const selfActiveSnapMatches = Boolean(
+      activeTimer &&
+      (String(activeTimer.taskId) === String(taskId) || String(activeTimer._id) === String(taskId)) &&
+      activeTimer.timerRunning
+    );
+    const selfIsRunning = Boolean(selfTimer?.timerRunning || (isAssignedSelf && selfActiveSnapMatches));
+
+    // On multi-assignee tasks: if currentUser's own timer is NOT running and Admin/TL clicks pause while a teammate is running,
+    // pause THAT running teammate's session (under THEIR ID), never attributing their elapsed time to currentUser!
+    const runningTeammateEntry = isMultiPause && !selfIsRunning && targetTask.assigneeTimers
+      ? Object.entries(targetTask.assigneeTimers).find(([, v]) => v?.timerRunning)
+      : null;
+    const pausingRunningTeammate = Boolean(
+      runningTeammateEntry && (isUserAdminOrHR || targetTask.assignedById === currentUser?._id)
+    );
+
+    const activeWorkerId = pausingRunningTeammate
+      ? String(runningTeammateEntry[1]?.workerId || runningTeammateEntry[0])
+      : isAssignedSelf
+        ? String(currentUser?._id || userKey)
+        : (targetTask.activeWorkerId || targetTask.activeUserId || userKey);
+    const workerObj = pausingRunningTeammate
+      ? ((employees || []).find(e =>
           String(e._id) === String(activeWorkerId) ||
-          String(e.employeeCode) === String(activeWorkerId)
-        ) || currentUser);
+          String(e.employeeCode).toUpperCase() === String(activeWorkerId).toUpperCase()
+        ) || { _id: activeWorkerId, employeeCode: runningTeammateEntry[0], name: runningTeammateEntry[1]?.workerName || 'Teammate' })
+      : isAssignedSelf
+        ? currentUser
+        : ((employees || []).find(e =>
+            String(e._id) === String(activeWorkerId) ||
+            String(e.employeeCode) === String(activeWorkerId)
+          ) || currentUser);
     const workerKey = String(workerObj?.employeeCode || workerObj?._id || userKey);
     const workerIdStr = String(workerObj?._id || userKey);
     const workerNameStr = String(workerObj?.name || currentUser?.name || 'Team Member');
 
     const assignedEmpId = activeWorkerId;
-    const isForOtherEmployee = (isUserAdminOrHR || targetTask.assignedById === currentUser?._id) &&
+    const isForOtherEmployee = pausingRunningTeammate || (
+      (isUserAdminOrHR || targetTask.assignedById === currentUser?._id) &&
       !isAssignedSelf &&
       assignedEmpId &&
       String(assignedEmpId) !== String(userKey) &&
-      String(assignedEmpId) !== String(currentUser?._id);
+      String(assignedEmpId) !== String(currentUser?._id)
+    );
     const targetUserKey = isForOtherEmployee ? String(assignedEmpId) : String(userKey);
     lastTaskActionRef.current = { taskId: String(taskId), action: 'pause', at: now };
 
@@ -3487,24 +3515,25 @@ export const WorkProvider = ({ children }) => {
     const todayMidnight = new Date(now);
     todayMidnight.setHours(0, 0, 0, 0);
     const todayMidnightMs = todayMidnight.getTime();
-    const isWorkerRunning = Boolean(
-      workerSpecificTimer?.timerRunning ||
-      (matchesActiveSnap && activeTimer?.timerRunning) ||
-      (!workerSpecificTimer && targetTask.timerRunning)
-    );
+    // CRITICAL FOR MULTI-ASSIGNEE: NEVER fall back to teammate's top-level targetTask.timerRunning / targetTask.startedAt!
+    const isWorkerRunning = isMultiPause
+      ? Boolean(workerSpecificTimer?.timerRunning || (matchesActiveSnap && activeTimer?.timerRunning))
+      : Boolean(
+          workerSpecificTimer?.timerRunning ||
+          (matchesActiveSnap && activeTimer?.timerRunning) ||
+          (!workerSpecificTimer && targetTask.timerRunning)
+        );
     const startTs = (workerSpecificTimer?.timerRunning && workerSpecificTimer?.startedAt)
       ? Number(workerSpecificTimer.startedAt)
       : ((matchesActiveSnap && activeTimer?.startedAt)
           ? Number(activeTimer.startedAt)
-          : (targetTask.timerRunning && targetTask.startedAt ? Number(targetTask.startedAt) : now));
+          : (!isMultiPause && targetTask.timerRunning && targetTask.startedAt ? Number(targetTask.startedAt) : now));
     // CRITICAL: If startTs was before today's midnight (e.g. stale timer from yesterday), NEVER count midnight-to-now ghost hours!
     const sessionElapsed = (isWorkerRunning && startTs >= todayMidnightMs && startTs <= now)
       ? Math.max(0, Math.floor((now - startTs) / 1000))
       : 0;
 
     // Update worker's specific sessions and total hours (persist under both workerKey and workerIdStr)
-    const isMultiPause = (Array.isArray(targetTask.assignedToIds) && targetTask.assignedToIds.length > 1) ||
-      (Array.isArray(targetTask.assignees) && targetTask.assignees.length > 1);
     const updatedAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
     const prevWorkerToday = getWorkerDailySessionSeconds(targetTask, workerObj, today);
     const workerTodayTotal = prevWorkerToday + sessionElapsed;
@@ -3854,9 +3883,25 @@ export const WorkProvider = ({ children }) => {
     const todayMidnightMs = todayMidnight.getTime();
     lastTaskActionRef.current = { taskId: String(taskId), action: 'stop', at: Date.now() };
 
-    // Calculate live session elapsed (strictly today-only; never count stale pre-midnight timers as today's hours)
+    const isMultiAssignee = (Array.isArray(targetTask?.assignedToIds) && targetTask.assignedToIds.length > 1) ||
+      (Array.isArray(targetTask?.assignees) && targetTask.assignees.length > 1);
+    const myRunningTimer = isMultiAssignee ? getWorkerTaskTimer(targetTask, currentUser) : null;
+
+    // Calculate live session elapsed (strictly today-only; on multi-assignee NEVER read teammate's top-level startedAt!)
     let sessionElapsed = 0;
-    if (targetTask?.timerRunning && targetTask?.startedAt) {
+    if (isMultiAssignee) {
+      if (myRunningTimer?.timerRunning && myRunningTimer?.startedAt) {
+        const stopStartTs = Number(myRunningTimer.startedAt);
+        if (stopStartTs >= todayMidnightMs && stopStartTs <= Date.now()) {
+          sessionElapsed = Math.max(0, Math.floor((Date.now() - stopStartTs) / 1000));
+        }
+      } else if (activeTimer && String(activeTimer.taskId) === String(taskId) && activeTimer.timerRunning && activeTimer.startedAt) {
+        const stopStartTs = Number(activeTimer.startedAt);
+        if (stopStartTs >= todayMidnightMs && stopStartTs <= Date.now()) {
+          sessionElapsed = Math.max(0, Math.floor((Date.now() - stopStartTs) / 1000));
+        }
+      }
+    } else if (targetTask?.timerRunning && targetTask?.startedAt) {
       const stopStartTs = Number(targetTask.startedAt);
       if (stopStartTs >= todayMidnightMs && stopStartTs <= Date.now()) {
         sessionElapsed = Math.max(0, Math.floor((Date.now() - stopStartTs) / 1000));
@@ -3866,11 +3911,7 @@ export const WorkProvider = ({ children }) => {
       sessionElapsed = Math.max(0, getElapsedSeconds(activeTimer) - base);
     }
 
-    const isMultiAssignee = (Array.isArray(targetTask?.assignedToIds) && targetTask.assignedToIds.length > 1) ||
-      (Array.isArray(targetTask?.assignees) && targetTask.assignees.length > 1);
-
     // Identify the active worker who actually worked on this session (multi-assignee: prefer currentUser when stopping own timer)
-    const myRunningTimer = isMultiAssignee ? getWorkerTaskTimer(targetTask, currentUser) : null;
     const activeWorkerId = (isMultiAssignee && myRunningTimer?.timerRunning)
       ? (currentUser?._id || currentUser?.employeeCode)
       : (targetTask?.activeWorkerId || activeTimer?.activeWorkerId || currentUser?._id);
