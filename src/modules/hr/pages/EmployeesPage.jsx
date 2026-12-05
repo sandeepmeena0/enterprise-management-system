@@ -4,7 +4,6 @@ import {
   Users,
   Plus,
   Search,
-  Award,
   User,
   ShieldCheck,
   Shield,
@@ -29,7 +28,6 @@ import { useToast } from '../../../shared/context/ToastContext';
 import { useConfirm } from '../../../shared/context/ConfirmContext';
 import { useNavigate } from 'react-router-dom';
 import { AddEmployeeModal } from '../components/employees/AddEmployeeModal';
-import { PromoteEmployeeModal } from '../components/employees/PromoteEmployeeModal';
 import { EditProfileModal } from '../../../shared/components/modals/EditProfileModal';
 import { SalaryIncrementModal } from '../../finance/components/SalaryIncrementModal';
 import { ManagePermissionsModal } from '../components/employees/ManagePermissionsModal';
@@ -66,7 +64,6 @@ export const EmployeesPage = () => {
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
 
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [selectedPromoteEmp, setSelectedPromoteEmp] = useState(null);
   const [selectedProfileEmp, setSelectedProfileEmp] = useState(null);
   const [selectedSalaryEmp, setSelectedSalaryEmp] = useState(null);
   const [selectedPermsEmp, setSelectedPermsEmp] = useState(null);
@@ -516,12 +513,6 @@ export const EmployeesPage = () => {
                                                   onClose={() => setIsAddOpen(false)}
                                                 />
 
-                                                <PromoteEmployeeModal
-                                                  isOpen={!!selectedPromoteEmp}
-                                                  onClose={() => setSelectedPromoteEmp(null)}
-                                                  employee={selectedPromoteEmp}
-                                                />
-
                                                 <EditProfileModal
                                                   isOpen={!!selectedProfileEmp}
                                                   onClose={() => setSelectedProfileEmp(null)}
@@ -577,15 +568,6 @@ export const EmployeesPage = () => {
                                                       >
                                                         <ArrowUpDown size={13} className="text-green-600" />
                                                         <span>Revise Salary</span>
-                                                      </button>
-                                                    )}
-                                                    {canManage && (
-                                                      <button
-                                                        onClick={() => { setSelectedPromoteEmp(actionMenuEmp); setActionMenuEmp(null); }}
-                                                        className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
-                                                      >
-                                                        <Award size={13} className="text-blue-600" />
-                                                        <span>Change Role / Promote</span>
                                                       </button>
                                                     )}
                                                     {canGrantPerms && (

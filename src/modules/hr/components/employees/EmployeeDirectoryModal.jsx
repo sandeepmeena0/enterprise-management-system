@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { useHR } from '../../context/HRContext';
 import { useConfirm } from '../../../../shared/context/ConfirmContext';
-import { Plus, Trash2, Mail, Briefcase, Building, Search, Calendar, UserCheck, Award, User, Edit3, ArrowUpDown, ShieldCheck, Key } from 'lucide-react';
+import { Plus, Trash2, Mail, Briefcase, Building, Search, Calendar, UserCheck, User, Edit3, ArrowUpDown, ShieldCheck, Key } from 'lucide-react';
 import { AddEmployeeModal } from './AddEmployeeModal';
-import { PromoteEmployeeModal } from './PromoteEmployeeModal';
 import { EditProfileModal } from '../../../../shared/components/modals/EditProfileModal';
 import { SalaryIncrementModal } from '../../../finance/components/SalaryIncrementModal';
 import { ManagePermissionsModal } from './ManagePermissionsModal';
@@ -24,7 +23,6 @@ export const EmployeeDirectoryModal = ({ isOpen, onClose }) => {
   };
   const [selectedDept, setSelectedDept] = useState('all');
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [selectedPromoteEmp, setSelectedPromoteEmp] = useState(null);
   const [selectedProfileEmp, setSelectedProfileEmp] = useState(null);
   const [selectedSalaryEmp, setSelectedSalaryEmp] = useState(null);
   const [selectedPermsEmp, setSelectedPermsEmp] = useState(null);
@@ -199,15 +197,6 @@ export const EmployeeDirectoryModal = ({ isOpen, onClose }) => {
                         <span>Access Rights</span>
                       </button>
 
-                      <button
-                        onClick={() => setSelectedPromoteEmp(emp)}
-                        className="inline-flex items-center gap-1 py-1 px-2 rounded-md bg-blue-50 text-blue-600 border border-blue-200 text-[11px] font-bold cursor-pointer mr-1.5 hover:bg-blue-100"
-                        title="Promote / Upgrade Post (Admin & HR)"
-                      >
-                        <Award size={12} />
-                        <span>Promote</span>
-                      </button>
-
                       {canManageCredentials(currentUser) && (
                         <button
                           onClick={() => setSelectedCredentialsEmp(emp)}
@@ -251,14 +240,6 @@ export const EmployeeDirectoryModal = ({ isOpen, onClose }) => {
         <AddEmployeeModal
           isOpen={isAddOpen}
           onClose={() => setIsAddOpen(false)}
-        />
-      )}
-
-      {selectedPromoteEmp && (
-        <PromoteEmployeeModal
-          isOpen={!!selectedPromoteEmp}
-          onClose={() => setSelectedPromoteEmp(null)}
-          employee={selectedPromoteEmp}
         />
       )}
 
