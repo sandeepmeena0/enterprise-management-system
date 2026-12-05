@@ -13,6 +13,7 @@ import {
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useToast } from '../../../../shared/context/ToastContext';
+import { getSocket, registerSocketUser, resumeSocketConnection } from '../../../../shared/services/socketService';
 
 const REQUIRED_DOCS = [
   { docType: 'Aadhaar Card', label: 'Aadhaar Card (Front & Back)', required: true },
@@ -24,13 +25,37 @@ const REQUIRED_DOCS = [
 export const OnboardingVerificationGate = ({ user }) => {
   const { logout } = useAuth();
   const { addToast } = useToast();
+  const docsCacheKey = `ems_onboarding_docs_${String(user?.employeeCode || user?._id || 'me').toUpperCase()}`;
 
-  const [docs, setDocs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState(() => {
+    try {
+      const cached = localStorage.getItem(docsCacheKey);
+      const parsed = cached ? JSON.parse(cached) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !localStorage.getItem(docsCacheKey);
+    } catch {
+      return true;
+    }
+  });
   const [uploadingType, setUploadingType] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState(user?.onboardingStatus || 'pending_documents');
   const [rejectionNote, setRejectionNote] = useState(user?.onboardingRejectionReason || '');
+
+  useEffect(() => {
+    if (user?.onboardingStatus) {
+      setStatus(user.onboardingStatus);
+    }
+    if (user?.onboardingRejectionReason !== undefined) {
+      setRejectionNote(user.onboardingRejectionReason || '');
+    }
+  }, [user?.onboardingStatus, user?.onboardingRejectionReason]);
 
   const syncFromServer = useCallback(async () => {
     try {
@@ -40,6 +65,7 @@ export const OnboardingVerificationGate = ({ user }) => {
             const dJson = await docsRes.json();
             const list = Array.isArray(dJson?.data) ? dJson.data : [];
             setDocs(list);
+            try { localStorage.setItem(docsCacheKey, JSON.stringify(list)); } catch (_) {}
             setLoading(false);
           }
         })
@@ -85,16 +111,72 @@ export const OnboardingVerificationGate = ({ user }) => {
     } finally {
       setLoading(false);
     }
-  }, [user, addToast]);
+  }, [user, addToast, docsCacheKey]);
 
   useEffect(() => {
+    try {
+      getSocket();
+      resumeSocketConnection();
+      if (user) registerSocketUser(user);
+    } catch (_) {}
+
     syncFromServer();
+
+    const myId = String(user?._id || user?.id || '');
+    const myCode = String(user?.employeeCode || '').toUpperCase();
+
+    const handleEmployeeUpdate = (e) => {
+      const d = e?.detail;
+      if (d && (
+        (myId && (String(d._id || '') === myId || String(d.employeeId || '') === myId)) ||
+        (myCode && String(d.employeeCode || '').toUpperCase() === myCode)
+      )) {
+        if (d.onboardingStatus) setStatus(d.onboardingStatus);
+        if (d.onboardingRejectionReason !== undefined) setRejectionNote(d.onboardingRejectionReason || '');
+        if (d.onboardingStatus === 'approved') {
+          try {
+            const raw = localStorage.getItem('ems_auth_session');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              localStorage.setItem('ems_auth_session', JSON.stringify({ ...parsed, onboardingStatus: 'approved', onboardingRejectionReason: '' }));
+            }
+          } catch (_) {}
+          addToast('Documents approved! Entering CRM...', 'success');
+          window.location.reload();
+          return;
+        }
+      }
+      syncFromServer();
+    };
+
+    const handleDocumentUpdate = (e) => {
+      const item = e?.detail?.item;
+      if (item && (
+        (myId && String(item.employeeId || '') === myId) ||
+        (myCode && String(item.employeeCode || '').toUpperCase() === myCode)
+      )) {
+        setDocs(prev => {
+          const idStr = String(item._id || item.id || '');
+          const next = [item, ...(prev || []).filter(d => String(d._id || d.id || '') !== idStr && d.docType !== item.docType)];
+          try { localStorage.setItem(docsCacheKey, JSON.stringify(next)); } catch (_) {}
+          return next;
+        });
+        if (item.status === 'rejected') {
+          setStatus('rejected');
+          if (item.rejectionReason) {
+            setRejectionNote(`${item.docType}: ${item.rejectionReason}`);
+          }
+        }
+      }
+      syncFromServer();
+    };
+
     const handleUpdate = () => syncFromServer();
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncFromServer();
     };
-    window.addEventListener('ems_documents_updated', handleUpdate);
-    window.addEventListener('ems_employees_updated', handleUpdate);
+    window.addEventListener('ems_documents_updated', handleDocumentUpdate);
+    window.addEventListener('ems_employees_updated', handleEmployeeUpdate);
     window.addEventListener('ems_socket_reconnected', handleUpdate);
     window.addEventListener('focus', handleUpdate);
     document.addEventListener('visibilitychange', handleVisibility);
@@ -103,13 +185,13 @@ export const OnboardingVerificationGate = ({ user }) => {
     }, 3000);
     return () => {
       clearInterval(timer);
-      window.removeEventListener('ems_documents_updated', handleUpdate);
-      window.removeEventListener('ems_employees_updated', handleUpdate);
+      window.removeEventListener('ems_documents_updated', handleDocumentUpdate);
+      window.removeEventListener('ems_employees_updated', handleEmployeeUpdate);
       window.removeEventListener('ems_socket_reconnected', handleUpdate);
       window.removeEventListener('focus', handleUpdate);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [syncFromServer, status]);
+  }, [syncFromServer, status, user, addToast, docsCacheKey]);
 
   const handleFileUpload = async (docType, file) => {
     if (!file) return;
