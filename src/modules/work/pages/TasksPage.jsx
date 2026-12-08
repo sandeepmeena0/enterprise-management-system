@@ -23,7 +23,7 @@ import {
 import { useWork } from '../context/WorkContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useConfirm } from '../../../shared/context/ConfirmContext';
-import { getUserModulePermissions, isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, isTaskInLeaderTeam, canCreateTasks, canViewAllTasks as checkCanViewAllTasks, canExportData } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, isTaskInLeaderTeam, areConnectedDeliveryTeams, canCreateTasks, canViewAllTasks as checkCanViewAllTasks, canExportData } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesAssignee, matchesProject, matchesSearch } from '../../../shared/utils/filterUtils';
 import { TasksTable } from '../components/tasks/TasksTable';
 import { TasksKanban } from '../components/tasks/TasksKanban';
@@ -53,7 +53,7 @@ export const TasksPage = () => {
   const canManageTeamTasks = canViewAllTasks || isTL;
   const visibleEmployees = React.useMemo(() => {
     if (canViewAllTasks) return employees || [];
-    if (isTL) return (employees || []).filter(e => isEmployeeInLeaderTeam(currentUser, e));
+    if (isTL) return (employees || []).filter(e => isEmployeeInLeaderTeam(currentUser, e) || areConnectedDeliveryTeams(currentUser, e));
     return [];
   }, [canViewAllTasks, isTL, employees, currentUser]);
   const canCreate = React.useMemo(() => canCreateTasks(currentUser), [currentUser]);
@@ -171,7 +171,7 @@ export const TasksPage = () => {
       } else if (scopeMode === 'assigned_by_me') {
         list = list.filter(t => isTaskDelegatedByUser(t, currentUser) && !t.isPersonal);
       } else {
-        list = list.filter(t => isTaskInLeaderTeam(currentUser, t, employees));
+        list = list.filter(t => isTaskInLeaderTeam(currentUser, t, employees) || visibleEmployees.some(ve => matchesAssignee(t, ve._id || ve.employeeCode)));
       }
     } else if (!canViewAllTasks && currentUser) {
       if (scopeMode === 'personal') {

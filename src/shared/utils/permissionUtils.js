@@ -438,6 +438,20 @@ export const isTaskInLeaderTeam = (leaderUser, task, employeesList = []) => {
   return false;
 };
 
+/**
+ * Connected Delivery Teams:
+ * Development ('dev') and Digital Marketing ('dm') work together collaboratively on client projects,
+ * landing pages, campaigns & product launches.
+ */
+export const areConnectedDeliveryTeams = (userA, userB) => {
+  if (!userA || !userB) return false;
+  if (isEmployeeInLeaderTeam(userA, userB)) return true;
+  const gA = normalizeDepartmentGroup(userA);
+  const gB = normalizeDepartmentGroup(userB);
+  const connected = new Set(['dev', 'dm']);
+  return connected.has(gA) && connected.has(gB);
+};
+
 export const canAssignTaskTo = (actor, targetEmployee) => {
   if (!actor || !targetEmployee) return false;
   // Every user can always assign a task to themselves
@@ -447,11 +461,11 @@ export const canAssignTaskTo = (actor, targetEmployee) => {
   if (actorRank >= 5) return false;
   const { rank: targetRank } = getTaskAssignmentRank(targetEmployee);
   if (actorRank > targetRank) return false;
-  // Admin (1) & HR (2) can assign across all departments; Team Leader (3) & Senior (4) assign within their own team/department
+  // Admin (1) & HR (2) can assign across all departments; Team Leader (3) & Senior (4) can assign within their team AND connected Dev + DM teams
   if (actorRank >= 3) {
     const perms = getUserModulePermissions(actor);
     if (!perms?.allAccess && !perms?.viewAllTasks) {
-      return isEmployeeInLeaderTeam(actor, targetEmployee);
+      return areConnectedDeliveryTeams(actor, targetEmployee);
     }
   }
   return true;
@@ -1043,7 +1057,16 @@ export const isProjectVisibleToUser = (project, user) => {
     return true;
   }
 
-  // 5. Explicitly marked as company-wide AND visibility === 'all' (only when not restricted)
+  // 5. Connected Dev + DM Team Leaders can collaborate on Dev/DM projects unless explicitly restricted via visibleToIds
+  if (isTeamLeader(user) && (!Array.isArray(project.visibleToIds) || project.visibleToIds.length === 0)) {
+    const userGroup = normalizeDepartmentGroup(user);
+    const projGroup = normalizeDepartmentGroup(project.department || project.category || project.name || '');
+    if ((userGroup === 'dev' || userGroup === 'dm') && (projGroup === 'dev' || projGroup === 'dm' || !projGroup)) {
+      return true;
+    }
+  }
+
+  // 6. Explicitly marked as company-wide AND visibility === 'all' (only when not restricted)
   if (project.isCompanyWide === true && project.visibility === 'all' && (!Array.isArray(project.visibleToIds) || project.visibleToIds.length === 0)) {
     return true;
   }
