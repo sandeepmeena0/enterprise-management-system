@@ -314,7 +314,7 @@ export const DocumentationPage = () => {
       {/* Header Bar */}
       <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
         <div className="flex items-center gap-2">
-          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Documentation & KYC Hub</h1>
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Documents & KYC</h1>
           <span className="text-[11px] py-0.5 px-2 rounded-full bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-400 font-semibold">
             Verified Cloud
           </span>

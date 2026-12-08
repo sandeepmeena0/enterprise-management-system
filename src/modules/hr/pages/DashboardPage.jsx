@@ -757,7 +757,7 @@ export const DashboardPage = () => {
             hasCompletedHistory = true;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const liveCurrentBreak = (breakStartTimestamp > 0 && breakStartTimestamp <= nowMs)
@@ -2302,8 +2302,8 @@ export const DashboardPage = () => {
         const lAssignedId = String(l.assignedToId || '');
         const lOwnerName = (l.leadOwnerName || l.owner || '').toLowerCase().trim();
         const isMine = (myId && (lOwnerId === myId || lAssignedId === myId)) ||
-                       (myCode && (lOwnerId === myCode || lAssignedId === myCode)) ||
-                       (myName && lOwnerName === myName);
+          (myCode && (lOwnerId === myCode || lAssignedId === myCode)) ||
+          (myName && lOwnerName === myName);
         if (!isMine) return;
       }
 
@@ -2329,21 +2329,11 @@ export const DashboardPage = () => {
   return (
     <div className="flex flex-col gap-3.5 min-h-full pb-6">
 
-      {/* ── 🏢 Top Page Header Bar (Standardized matching Tickets & All Pages) ── */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-slate-900 py-3 px-4 rounded-[10px] border border-slate-200 dark:border-slate-800 shadow-xs min-h-[68px] box-border shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <LayoutDashboard size={17} />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-slate-900 dark:text-white m-0 leading-tight">
-              Enterprise Operations Dashboard
-            </h1>
-            <p className="mt-0.5 mb-0 text-[11.5px] text-slate-500 dark:text-slate-400">
-              Live shift tracking, active tasks, team presence & workplace overview.
-            </p>
-          </div>
-        </div>
+      {/* ── Top Page Header Bar ── */}
+      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1 shrink-0">
+        <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-white m-0 tracking-tight">
+          Dashboard
+        </h1>
 
         {/* Quick Header Actions */}
         <div className="flex items-center gap-2 flex-wrap">
@@ -2715,8 +2705,8 @@ export const DashboardPage = () => {
               {displayedIsOnLeave
                 ? 'On Leave Today'
                 : (displayedIsClockedIn
-                    ? `Clock in at - ${displayedLoginTime || '--'} (${displayedWorkDuration})`
-                    : (displayedHadClockedOut ? `Shift Ended (${displayedWorkDuration})` : 'Not Clocked In'))}
+                  ? `Clock in at - ${displayedLoginTime || '--'} (${displayedWorkDuration})`
+                  : (displayedHadClockedOut ? `Shift Ended (${displayedWorkDuration})` : 'Not Clocked In'))}
             </div>
           </div>
 
@@ -3310,13 +3300,12 @@ export const DashboardPage = () => {
                           </td>
                           <td className="py-2 px-1 whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded text-[10.5px] font-semibold border ${
-                                isDone
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-px rounded text-[10.5px] font-semibold border ${isDone
                                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                                   : isRunning
                                     ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                              }`}>
+                                }`}>
                                 {isRunning && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
                                 {statusLabel}
                                 {isRunning && liveSecs > 0 && (

@@ -413,7 +413,7 @@ export const LeadsPage = () => {
       {/* Header Bar */}
       <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
         <div className="flex items-center gap-2">
-          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Lead Contacts & Deals</h1>
+          <h1 className="m-0 text-[19px] font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">Leads</h1>
           <span className="text-[11px] py-0.5 px-2 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-semibold">
             {filteredLeads.length} Leads
           </span>
