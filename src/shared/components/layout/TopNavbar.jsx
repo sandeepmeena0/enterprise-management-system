@@ -36,7 +36,7 @@ import { useCRM } from '../../context/CRMContext';
 import { useWork } from '../../../modules/work/context/WorkContext';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
-import { getWorkerTaskTimer, getWorkerDailySessionSeconds, isTaskRunningForUser, getLocalDateString } from '../../utils/timerUtils';
+import { getWorkerTaskTimer, getWorkerDailySessionSeconds, isTaskRunningForUser, getLocalDateString, getLiveNetShiftSeconds } from '../../utils/timerUtils';
 import { getActiveEmployees } from '../../utils/permissionUtils';
 
 // Modals
@@ -141,12 +141,15 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
     const baseToday = isMulti && currentUser
       ? getWorkerDailySessionSeconds(effectiveRunningTask, currentUser, todayStr)
       : Number(effectiveRunningTask.accumulatedTodaySeconds ?? effectiveRunningTask.todayWorkSeconds ?? 0);
-    const todaySecs = baseToday + elapsed;
+    const rawTodaySecs = baseToday + elapsed;
+    const netShiftSecs = currentUser ? getLiveNetShiftSeconds(currentUser) : 0;
+    const todaySecs = netShiftSecs > 0 ? Math.min(rawTodaySecs, netShiftSecs) : rawTodaySecs;
+    const cappedElapsed = Math.max(0, todaySecs - baseToday);
 
     const baseLifetime = isMulti && workerTimer
       ? Math.max(Number(workerTimer.accumulatedSeconds || 0), baseToday)
       : Number(effectiveRunningTask.accumulatedSeconds ?? effectiveRunningTask.timerSeconds ?? todaySecs);
-    const lifetimeSecs = baseLifetime + elapsed;
+    const lifetimeSecs = baseLifetime + cappedElapsed;
 
     return {
       liveTaskSecs: todaySecs,

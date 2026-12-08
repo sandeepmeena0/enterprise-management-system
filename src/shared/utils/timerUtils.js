@@ -2107,5 +2107,38 @@ export const getProjectProgressMetrics = (project, tasksList = []) => {
   return { progress, totalTasks, completedTasks };
 };
 
+/**
+ * Returns the live net shift seconds worked today for a user.
+ * Used as a strict upper bound so task work time today can never exceed actual net shift time.
+ */
+export const getLiveNetShiftSeconds = (user, nowMs = Date.now()) => {
+  if (!user || typeof localStorage === 'undefined') return 0;
+  const todayStr = getLocalDateString(new Date(nowMs));
+  const storedSessionDate = readTimerStorage(user, 'work_session_date');
+  if (storedSessionDate && storedSessionDate !== todayStr) {
+    return 0;
+  }
+
+  let storedWork = Number(readTimerStorage(user, 'work_seconds')) || 0;
+  let attWork = 0;
+  try {
+    const rawAtt = localStorage.getItem('hrms_attendance');
+    if (rawAtt) {
+      const attList = JSON.parse(rawAtt) || [];
+      const keys = getTimerMirrorKeys(user).map(k => String(k).toLowerCase());
+      const attRec = attList.find(a => a && a.date === todayStr && (
+        (a.employeeId && keys.includes(String(a.employeeId).toLowerCase())) ||
+        (a.employee && keys.includes(String(a.employee._id || a.employee).toLowerCase())) ||
+        (a.employeeCode && keys.includes(String(a.employeeCode).toLowerCase()))
+      ));
+      if (attRec) {
+        attWork = calculateShiftWorkSeconds(attRec, user, nowMs);
+      }
+    }
+  } catch (_) {}
+
+  return Math.max(0, Math.round(Math.max(storedWork, attWork)));
+};
+
 
 

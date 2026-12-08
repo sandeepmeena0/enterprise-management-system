@@ -17,7 +17,7 @@ import { OverdueTaskModal } from '../components/tasks/OverdueTaskModal';
 import { broadcastSyncEvent, subscribeToSyncEvents, SYNC_EVENTS } from '../../../shared/services/realtimeSyncService';
 import { isSocketConnected } from '../../../shared/services/socketService';
 import { isHRorAdmin, isLeaderOrAbove, canDeleteTask, canDeleteProject, isAdmin } from '../../../shared/utils/permissionUtils';
-import { readTimerStorage, getTimerMirrorKeys, getTaskTodaySeconds, syncTaskPauseState, calculateShiftWorkSeconds, sanitizeTaskDailySessions, getLocalDateString, isTaskAssignedToUser, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds } from '../../../shared/utils/timerUtils';
+import { readTimerStorage, getTimerMirrorKeys, getTaskTodaySeconds, syncTaskPauseState, calculateShiftWorkSeconds, getLiveNetShiftSeconds, sanitizeTaskDailySessions, getLocalDateString, isTaskAssignedToUser, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds } from '../../../shared/utils/timerUtils';
 
 const defaultWorkContext = {
   projects: [],
@@ -1755,8 +1755,11 @@ export const WorkProvider = ({ children }) => {
               baseToday = Math.max(0, Number(t.todayWorkSeconds) - elapsed);
             }
 
-            const liveTodaySecs = baseToday + elapsed;
-            const workerLifetimeSecs = baseLifetime + elapsed;
+            const rawLiveTodaySecs = baseToday + elapsed;
+            const netShiftSecs = getLiveNetShiftSeconds(currentUser, now);
+            const liveTodaySecs = netShiftSecs > 0 ? Math.min(rawLiveTodaySecs, netShiftSecs) : rawLiveTodaySecs;
+            const cappedElapsed = Math.max(0, liveTodaySecs - baseToday);
+            const workerLifetimeSecs = baseLifetime + cappedElapsed;
             const liveLifetimeSecs = isMulti
               ? Math.max(
                 workerLifetimeSecs,
@@ -2900,6 +2903,15 @@ export const WorkProvider = ({ children }) => {
     const todayMidnightMs = todayMidnight.getTime();
     const maxTodayElapsed = Math.max(0, Math.floor((now - todayMidnightMs) / 1000));
     const activeTimer = getActiveTimerSnapshot();
+    const existingWorkerTimerPre = getWorkerTaskTimer(targetTask, targetWorkerObj);
+    const isAlreadyRunningForWorker = Boolean(
+      existingWorkerTimerPre?.timerRunning ||
+      (!isForOtherEmployee && activeTimer?.timerRunning && String(activeTimer.taskId || activeTimer._id) === String(taskId)) ||
+      (targetTask.timerRunning && isTaskRunningForUser(targetTask, targetWorkerObj))
+    );
+    if (isAlreadyRunningForWorker && !options.forceRestart) {
+      return; // Idempotent guard: never double-count elapsed time on duplicate start calls
+    }
     lastTaskActionRef.current = { taskId: String(taskId), action: 'start', at: now };
 
     // If an unclosed timer from a previous date exists, auto-archive it (strictly that specific day's work)
@@ -3056,20 +3068,24 @@ export const WorkProvider = ({ children }) => {
     const sessions = targetTask.assigneeSessions || {};
     const workerSessions = sessions[workerKey] || sessions[workerIdStr] || sessions[workerCodeStr] || {};
     const directWorkerToday = Number(workerSessions[today]) || 0;
-    const timerWorkerToday = (existingWorkerTimer && existingWorkerTimer.sessionDate === today)
+    const timerWorkerToday = (existingWorkerTimer && existingWorkerTimer.sessionDate === today && !existingWorkerTimer.timerRunning)
       ? (Number(existingWorkerTimer.todayWorkSeconds) || 0)
       : 0;
     const activeSnapToday = (!isForOtherEmployee && activeTimer && String(activeTimer.taskId) === String(taskId) && activeTimer.date === today)
-      ? Number(activeTimer.accumulatedTodaySeconds ?? activeTimer.todayWorkSeconds ?? 0)
+      ? Number(activeTimer.accumulatedTodaySeconds ?? (activeTimer.timerRunning ? 0 : activeTimer.todayWorkSeconds) ?? 0)
       : 0;
 
     const taskInStorage = allTasks.find(t => String(t._id || t.id) === String(taskId));
     const storageToday = taskInStorage?.dailySessions?.[today] !== undefined
       ? Number(taskInStorage.dailySessions[today])
-      : (taskInStorage?.sessionDate === today && taskInStorage?.todayWorkSeconds !== undefined ? Number(taskInStorage.todayWorkSeconds) : 0);
+      : (taskInStorage?.sessionDate === today && taskInStorage?.accumulatedTodaySeconds !== undefined
+        ? Number(taskInStorage.accumulatedTodaySeconds)
+        : (!taskInStorage?.timerRunning && taskInStorage?.sessionDate === today && taskInStorage?.todayWorkSeconds !== undefined ? Number(taskInStorage.todayWorkSeconds) : 0));
     const directTaskToday = targetTask.dailySessions?.[today] !== undefined
       ? Number(targetTask.dailySessions[today])
-      : (targetTask.sessionDate === today && targetTask.todayWorkSeconds !== undefined ? Number(targetTask.todayWorkSeconds) : 0);
+      : (targetTask.sessionDate === today && targetTask.accumulatedTodaySeconds !== undefined
+        ? Number(targetTask.accumulatedTodaySeconds)
+        : (!targetTask.timerRunning && targetTask.sessionDate === today && targetTask.todayWorkSeconds !== undefined ? Number(targetTask.todayWorkSeconds) : 0));
 
     const todayTsSecs = allTimesheets
       .filter(ts => ts.date === today && (
@@ -3084,11 +3100,16 @@ export const WorkProvider = ({ children }) => {
         ))
       .reduce((maxVal, ts) => Math.max(maxVal, Number(ts.totalDurationSeconds) || 0), 0);
 
+    const netShiftCapSecs = getLiveNetShiftSeconds(targetWorkerObj, now);
+    const effectiveCap = netShiftCapSecs > 0 ? Math.min(maxTodayElapsed, netShiftCapSecs) : maxTodayElapsed;
+
     if (isMultiAssignee) {
-      existingTodaySecs = Math.min(maxTodayElapsed, Math.max(directWorkerToday, timerWorkerToday, activeSnapToday, todayTsSecs));
+      existingTodaySecs = Math.min(effectiveCap, Math.max(directWorkerToday, timerWorkerToday, activeSnapToday, todayTsSecs));
     } else {
-      const calcToday = getTaskTodaySeconds(targetTask, today, now, false, false);
-      existingTodaySecs = Math.min(maxTodayElapsed, Math.max(calcToday, directTaskToday, storageToday, activeSnapToday, todayTsSecs));
+      const calcToday = targetTask.timerRunning
+        ? Math.max(directTaskToday, storageToday)
+        : getTaskTodaySeconds(targetTask, today, now, false, false);
+      existingTodaySecs = Math.min(effectiveCap, Math.max(calcToday, directTaskToday, storageToday, activeSnapToday, todayTsSecs));
     }
 
     const workerAccumSecs = existingWorkerTimer ? Number(existingWorkerTimer.accumulatedSeconds || 0) : 0;
