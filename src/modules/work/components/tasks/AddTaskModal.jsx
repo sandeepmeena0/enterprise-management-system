@@ -25,7 +25,7 @@ import {
 import { useWork } from '../../context/WorkContext';
 import { useHR } from '../../../hr/context/HRContext';
 import { useToast } from '../../../../shared/context/ToastContext';
-import { isHRorAdmin, isProjectVisibleToUser, getActiveEmployees, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees } from '../../../../shared/utils/permissionUtils';
+import { isHRorAdmin, isProjectVisibleToUser, getActiveEmployees, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees, normalizeDepartmentGroup } from '../../../../shared/utils/permissionUtils';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
 import { useModalUX } from '../../../../shared/hooks/useModalUX';
 
@@ -134,6 +134,7 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
   const [formData, setFormData] = useState(getInitialFormData);
 
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
+  const [memberDeptFilter, setMemberDeptFilter] = useState('all');
   const [submitting, setSubmitting] = useState(false);
 
   const resetForm = () => {
@@ -141,6 +142,7 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
     setProjectMode(initialProjectId ? 'existing' : (userProjects && userProjects.length > 0 ? 'existing' : 'none'));
     setTaskScope('team');
     setMemberSearchQuery('');
+    setMemberDeptFilter('all');
     setSubmitting(false);
   };
 
@@ -750,24 +752,56 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                 </div>
               )}
 
-              {/* Search Input for Employees (hidden for self-assign-only employees) */}
-              {!isSelfAssignOnly && (
-                <div className="relative">
-                  <Search size={13} className="text-slate-400 absolute left-2 top-2" />
-                  <input
-                    type="text"
-                    value={memberSearchQuery}
-                    onChange={(e) => setMemberSearchQuery(e.target.value)}
-                    placeholder="Search eligible team members by name, role or department..."
-                    className="w-full py-[5px] pr-2 pl-[26px] rounded-md border border-slate-300 dark:border-slate-700 text-[11.5px] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-              )}
+              {/* Team Category Filter Pills + Search Input (hidden for self-assign-only employees) */}
+              {!isSelfAssignOnly && (() => {
+                const devCount = (assignableEmployees || []).filter(e => normalizeDepartmentGroup(e) === 'dev').length;
+                const dmCount = (assignableEmployees || []).filter(e => normalizeDepartmentGroup(e) === 'dm').length;
+                const otherCount = (assignableEmployees || []).length - devCount - dmCount;
+                return (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[
+                        { id: 'all', label: `All (${(assignableEmployees || []).length})`, show: true },
+                        { id: 'dev', label: `💻 Dev Team (${devCount})`, show: devCount > 0 },
+                        { id: 'dm', label: `📣 DM Team (${dmCount})`, show: dmCount > 0 },
+                        { id: 'other', label: `🏢 Other (${otherCount})`, show: otherCount > 0 }
+                      ].filter(tab => tab.show).map(tab => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setMemberDeptFilter(tab.id)}
+                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                            memberDeptFilter === tab.id
+                              ? 'bg-sky-600 text-white border-sky-600'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative">
+                      <Search size={13} className="text-slate-400 absolute left-2 top-2" />
+                      <input
+                        type="text"
+                        value={memberSearchQuery}
+                        onChange={(e) => setMemberSearchQuery(e.target.value)}
+                        placeholder="Search eligible team members by name, role or department..."
+                        className="w-full py-[5px] pr-2 pl-[26px] rounded-md border border-slate-300 dark:border-slate-700 text-[11.5px] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
-              {/* Scrollable Members List (strictly filtered by hierarchy) */}
+              {/* Scrollable Members List (strictly filtered by hierarchy + team category) */}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-1.5 max-h-[135px] overflow-y-auto pr-0.5">
                 {(assignableEmployees || [])
                   .filter(emp => {
+                    const grp = normalizeDepartmentGroup(emp);
+                    if (memberDeptFilter === 'dev' && grp !== 'dev') return false;
+                    if (memberDeptFilter === 'dm' && grp !== 'dm') return false;
+                    if (memberDeptFilter === 'other' && (grp === 'dev' || grp === 'dm')) return false;
                     if (!memberSearchQuery) return true;
                     const q = memberSearchQuery.toLowerCase();
                     return (emp.name && emp.name.toLowerCase().includes(q)) ||
@@ -815,8 +849,21 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
                           }`}>
                             {emp.name} {isMe && '(You)'}
                           </div>
-                          <div className="text-[9.5px] text-slate-500 dark:text-slate-400 whitespace-nowrap overflow-hidden text-ellipsis">
-                            {emp.role || 'Member'}
+                          <div className="text-[9.5px] text-slate-500 dark:text-slate-400 whitespace-nowrap overflow-hidden text-ellipsis flex items-center gap-1">
+                            {(() => {
+                              const grp = normalizeDepartmentGroup(emp);
+                              const badge = grp === 'dev' ? 'DEV' : grp === 'dm' ? 'DM' : grp === 'hr' ? 'HR' : grp === 'management' ? 'ADM' : '';
+                              return badge ? (
+                                <span className={`px-1 py-0 rounded text-[8.5px] font-extrabold shrink-0 ${
+                                  badge === 'DEV' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' :
+                                  badge === 'DM' ? 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300' :
+                                  'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                                }`}>
+                                  {badge}
+                                </span>
+                              ) : null;
+                            })()}
+                            <span className="truncate">{emp.role || 'Member'}</span>
                           </div>
                         </div>
                       </div>
