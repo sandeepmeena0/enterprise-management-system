@@ -80,7 +80,7 @@ const STEPS = [
 ];
 
 export const AddEmployeeModal = ({ isOpen, onClose }) => {
-  const { addEmployee = () => {}, employees = [], currentUser = null } = useHR() || {};
+  const { addEmployee = () => { }, employees = [], currentUser = null } = useHR() || {};
   const { addToast } = useToast();
   const [availableRoles] = useState(getRoles());
   const [activeStep, setActiveStep] = useState(1);
@@ -409,7 +409,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
         const savedMap = JSON.parse(localStorage.getItem('EMS_SALARY_MAP') || '{}');
         savedMap[empCode] = salaryDetails;
         localStorage.setItem('EMS_SALARY_MAP', JSON.stringify(savedMap));
-      } catch (_) {}
+      } catch (_) { }
 
       const hasPreDocs = preUploadedDocs.length > 0;
       const created = await addEmployee({
@@ -500,10 +500,10 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
               method: 'POST',
               headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify(welcomeMsg)
-            }).catch(() => {});
+            }).catch(() => { });
           }
         }
-      } catch (_) {}
+      } catch (_) { }
 
       setCreatedCredentialsEmp({
         _id: created?._id,
@@ -556,13 +556,12 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                   if (step.id > 1 && !validateStep1()) return;
                   setActiveStep(step.id);
                 }}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold border-0 cursor-pointer transition-all ${
-                  isActive
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold border-0 cursor-pointer transition-all ${isActive
                     ? 'bg-blue-600 text-white shadow-sm'
                     : isDone
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
-                }`}
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
+                  }`}
               >
                 {isDone ? <Check size={13} /> : <Icon size={13} />}
                 <span className="truncate">{step.id}. {step.title}</span>
@@ -591,11 +590,10 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                       key={t.prefix}
                       type="button"
                       onClick={() => handleTrackSelect(t.dept)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${
-                        getPrefixForTrack(formData.systemRole, formData.department) === t.prefix
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${getPrefixForTrack(formData.systemRole, formData.department) === t.prefix
                           ? t.activeCls
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100'
-                      }`}
+                        }`}
                     >
                       {t.label}
                     </button>
@@ -872,17 +870,20 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {GRANULAR_PERMISSIONS_LIST.map((perm) => {
+                  {GRANULAR_PERMISSIONS_LIST.filter(perm => (
+                    perm.adminOnlyToggle
+                      ? (checkIsAdmin(currentUser) && formData.systemRole === 'admin')
+                      : true
+                  )).map((perm) => {
                     const isChecked = Boolean(formData.permissions?.[perm.key]);
                     return (
                       <div
                         key={perm.key}
                         onClick={() => handlePermissionToggle(perm.key)}
-                        className={`flex items-center justify-between py-1.5 px-2.5 rounded-lg cursor-pointer select-none border text-[11.5px] font-semibold transition-colors ${
-                          isChecked
+                        className={`flex items-center justify-between py-1.5 px-2.5 rounded-lg cursor-pointer select-none border text-[11.5px] font-semibold transition-colors ${isChecked
                             ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200'
                             : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                        }`}
+                          }`}
                         title={perm.desc}
                       >
                         <span className="truncate">{perm.icon} {perm.label}</span>
@@ -919,11 +920,10 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                     return (
                       <label
                         key={docType}
-                        className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                          attached
+                        className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${attached
                             ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-emerald-700'
                             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
-                        }`}
+                          }`}
                       >
                         <span className="truncate">{attached ? `✓ ${attached.fileName}` : `+ ${docType}`}</span>
                         <input

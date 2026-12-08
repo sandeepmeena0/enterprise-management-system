@@ -1063,7 +1063,8 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     liveOperations: true,
     payroll: true,
     finance: true,
-    employees: true
+    employees: true,
+    auditMessages: false
   },
   hr: {
     dashboard: true,
@@ -1268,6 +1269,7 @@ export const GRANULAR_PERMISSIONS_LIST = [
   { key: 'deleteNotices', category: 'crm_comms', label: 'Delete Notices', icon: '🗑️', desc: 'Delete official company notice board announcements' },
   { key: 'createChannels', category: 'crm_comms', label: 'Create Group Channels', icon: '💬', desc: 'Create and manage dedicated team chat channels and group discussions' },
   { key: 'screenShare', category: 'crm_comms', label: 'Screen Share & Huddle', icon: '🖥️', desc: 'Host live screen share sessions and join voice walkie-talkie rooms during active shifts' },
+  { key: 'auditMessages', category: 'crm_comms', label: 'Audit All Chats & Deleted Messages', icon: '👁️', desc: 'Admin-only: View any employee’s conversations and deleted-for-everyone messages (Read-Only)', adminOnlyToggle: true },
 
   // ── 5. Finance & Administration ──
   { key: 'accessFinance', category: 'finance_admin', label: 'Access Finance & Expenses', icon: '💰', desc: 'Review expense reimbursement claims and company expenditure' },
@@ -1849,6 +1851,20 @@ export const canScreenShare = (user) => {
   const perms = getUserModulePermissions(user);
   if (perms?.screenShare === false) return false;
   return true;
+};
+
+/**
+ * Check if the user is authorized to audit all employee conversations & view deleted-for-everyone messages.
+ * Strictly reserved for Master/Super Admin, legacy primary Admins (unless explicitly revoked),
+ * or users explicitly granted `auditMessages: true` by an Admin.
+ */
+export const canAuditEmployeeMessages = (user) => {
+  if (!user) return false;
+  if (user.isSuperAdmin === true || String(user.employeeCode || '').toUpperCase() === 'ADM-001') return true;
+  const perms = getUserModulePermissions(user);
+  if (perms?.auditMessages === true) return true;
+  if (perms?.auditMessages === false) return false;
+  return isAdmin(user);
 };
 
 /**

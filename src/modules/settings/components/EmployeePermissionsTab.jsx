@@ -683,7 +683,7 @@ export const EmployeePermissionsTab = () => {
       if (activeCategoryTab !== 'all' && cat.id !== activeCategoryTab) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase().trim();
-      const items = GRANULAR_PERMISSIONS_LIST.filter(p => p.category === cat.id);
+      const items = GRANULAR_PERMISSIONS_LIST.filter(p => p.category === cat.id && (!p.adminOnlyToggle || isAdmin(currentUser)));
       return (
         cat.label.toLowerCase().includes(q) ||
         items.some(p => p.label.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
@@ -1028,6 +1028,7 @@ export const EmployeePermissionsTab = () => {
           {filteredCategories.map(cat => {
             const items = GRANULAR_PERMISSIONS_LIST.filter(p => {
               if (p.category !== cat.id) return false;
+              if (p.adminOnlyToggle && !isAdmin(currentUser)) return false;
               if (!searchQuery.trim()) return true;
               const q = searchQuery.toLowerCase().trim();
               return p.label.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q);

@@ -21,7 +21,8 @@ import {
 import {
   canDeleteTicket,
   canDeleteNotice,
-  canDeleteLead
+  canDeleteLead,
+  canAuditEmployeeMessages
 } from '../utils/permissionUtils';
 import { readTimerStorage, getLocalDateString } from '../utils/timerUtils';
 import { isSocketConnected } from '../services/socketService';
@@ -568,7 +569,7 @@ export const CRMProvider = ({ children }) => {
         setConversations(ensureDefaultChannels(getCollection(KEYS.CONVERSATIONS)));
         return;
       }
-      const adminAuditParam = isAdmin(currentUser) ? '&includeAll=1' : '';
+      const adminAuditParam = canAuditEmployeeMessages(currentUser) ? '&includeAll=1' : '';
       const res = await fetch(`${API_BASE}/conversations?lite=1${adminAuditParam}`, {
         headers: getAuthHeaders()
       });

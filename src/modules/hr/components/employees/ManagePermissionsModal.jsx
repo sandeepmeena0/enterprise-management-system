@@ -11,7 +11,8 @@ import {
   sanitizePermissionDependencies,
   getUserModulePermissions,
   setUserPermissions,
-  canUserGrantPermissions
+  canUserGrantPermissions,
+  isAdmin
 } from '../../../../shared/utils/permissionUtils';
 import { useHR } from '../../context/HRContext';
 import { broadcastSyncEvent } from '../../../../shared/services/realtimeSyncService';
@@ -563,7 +564,9 @@ export const ManagePermissionsModal = ({ isOpen, onClose, employee }) => {
             .filter(cat => activeCategoryTab === 'all' || activeCategoryTab === cat.id)
             .map(cat => {
               const q = searchQuery.trim().toLowerCase();
-              const allCatItems = GRANULAR_PERMISSIONS_LIST.filter(p => p.category === cat.id);
+              const allCatItems = GRANULAR_PERMISSIONS_LIST.filter(p => (
+                p.category === cat.id && (!p.adminOnlyToggle || isAdmin(currentUser))
+              ));
               const items = q
                 ? allCatItems.filter(p => p.label.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
                 : allCatItems;

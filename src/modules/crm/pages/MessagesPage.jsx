@@ -46,7 +46,7 @@ import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { useCRM } from '../../../shared/context/CRMContext';
 import { useHR } from '../../hr/context/HRContext';
 import { useUserShiftStatus } from '../utils/useUserShiftStatus';
-import { canScreenShare, isAdmin, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
+import { canScreenShare, isEmployeeArchived, canAuditEmployeeMessages } from '../../../shared/utils/permissionUtils';
 import { NewConversationModal } from '../components/messages/NewConversationModal';
 import { ChatMediaViewerModal } from '../components/messages/ChatMediaViewerModal';
 import { VoiceMemoPlayer } from '../components/messages/VoiceMemoPlayer';
@@ -266,7 +266,7 @@ export const MessagesPage = () => {
     isPartnerOnAnotherCall
   } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const userIsAdmin = isAdmin(currentUser);
+  const userIsAdmin = canAuditEmployeeMessages(currentUser);
   const [selectedAuditEmpId, setSelectedAuditEmpId] = useState('');
 
   const inspectedUser = useMemo(() => {

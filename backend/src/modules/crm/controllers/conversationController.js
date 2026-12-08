@@ -21,6 +21,14 @@ const canUserCreateChannels = (u) => Boolean(
   )
 );
 
+const canUserAuditMessages = (u) => {
+  if (!u) return false;
+  if (u.isSuperAdmin === true || String(u.employeeCode || '').toUpperCase() === 'ADM-001') return true;
+  if (u.permissions?.auditMessages === true) return true;
+  if (u.permissions?.auditMessages === false) return false;
+  return Boolean(u.isAdmin || String(u.systemRole || '').toLowerCase() === 'admin');
+};
+
 const canUserManageChannelMembers = (u, conv) => {
   if (!u) return false;
   if (canUserCreateChannels(u)) return true;
@@ -243,12 +251,8 @@ exports.getConversations = async (req, res) => {
       return c;
     });
 
-    const callerIsAdmin = Boolean(
-      req.user?.isAdmin ||
-      req.user?.isSuperAdmin ||
-      String(req.user?.systemRole || '').toLowerCase() === 'admin'
-    );
-    const includeAllForAdmin = callerIsAdmin && (req.query.includeAll === '1' || req.query.includeAll === 'true');
+    const callerCanAuditMessages = canUserAuditMessages(req.user);
+    const includeAllForAdmin = callerCanAuditMessages && (req.query.includeAll === '1' || req.query.includeAll === 'true');
 
     if (!includeAllForAdmin && (userIdentifiers.length > 0 || req.user)) {
       convs = convs.filter(c => {
@@ -292,7 +296,7 @@ exports.getConversations = async (req, res) => {
         }
       }
       const stripped = stripHeavyAttachmentData(convObj, isLite);
-      if (!callerIsAdmin && Array.isArray(stripped.messages)) {
+      if (!callerCanAuditMessages && Array.isArray(stripped.messages)) {
         stripped.messages = stripped.messages.map(m => {
           if (!m?.isDeletedForEveryone) return m;
           return {
