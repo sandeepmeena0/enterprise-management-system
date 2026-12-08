@@ -52,7 +52,7 @@ import { ChangePasswordModal } from '../modals/ChangePasswordModal';
 import { LogoutConfirmModal } from '../modals/LogoutConfirmModal';
 import { DashboardOverviewModal } from '../modals/DashboardOverviewModal';
 
-export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
+export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -87,10 +87,10 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
 
   // Resolves effective running task with immediate snapshot fallback so header never stays blank
   const effectiveRunningTask = useMemo(() => {
+    if (!currentUser || !isClockedIn || isOnBreak) return null;
     if (activeRunningTask && activeRunningTask.status !== 'completed' && !activeRunningTask.completedAt && isTaskRunningForUser(activeRunningTask, currentUser)) {
       return activeRunningTask;
     }
-    if (!currentUser || !isClockedIn || isOnBreak) return null;
     const userKeys = [currentUser.employeeCode, currentUser._id, currentUser.id].filter(Boolean);
     try {
       for (const uk of userKeys) {
@@ -102,7 +102,7 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
           }
         }
       }
-    } catch (_) {}
+    } catch (_) { }
 
     // Fallback 2: Check tasks list from useWork to guarantee header and table never desync
     if (Array.isArray(tasks) && tasks.length > 0) {
@@ -292,7 +292,7 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
       if (authSession) {
         localStorage.setItem('ems_auth_session', JSON.stringify({ ...authSession, workingMode: newMode, workMode: newMode }));
       }
-    } catch {}
+    } catch { }
     if (currentUser?._id && updateEmployee) {
       updateEmployee(currentUser._id, { ...currentUser, workingMode: newMode, workMode: newMode });
     }
@@ -362,9 +362,8 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
           </span>
 
           <span
-            className={`w-2 h-2 rounded-full ${
-              isRunning ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]' : isOnBreak ? 'bg-amber-500 shadow-[0_0_6px_#f59e0b]' : 'bg-slate-400'
-            }`}
+            className={`w-2 h-2 rounded-full ${isRunning ? 'bg-emerald-500 shadow-[0_0_6px_#10b981]' : isOnBreak ? 'bg-amber-500 shadow-[0_0_6px_#f59e0b]' : 'bg-slate-400'
+              }`}
             title={isRunning ? 'Shift Active' : isOnBreak ? `On Break (${breakType || 'Break'})` : hadClockedOutToday ? 'Shift Ended' : 'Not Clocked In'}
           />
 
@@ -427,11 +426,10 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
         {/* ── 💬 Team Chat / Messages Quick Launch Icon with Badge ── */}
         <button
           onClick={() => navigate('/messages')}
-          className={`w-8 h-8 rounded-md border-none flex items-center justify-center cursor-pointer transition-colors relative ${
-            location.pathname === '/messages'
-              ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400'
-              : 'bg-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
+          className={`w-8 h-8 rounded-md border-none flex items-center justify-center cursor-pointer transition-colors relative ${location.pathname === '/messages'
+            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400'
+            : 'bg-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
           title="Team Chat & Messages"
         >
           <MessageSquare size={18} />
@@ -717,130 +715,128 @@ export const TopNavbar = ({ onToggleMobileMenu = () => {} }) => {
                 onClick={() => setShowProfileMenu(false)}
               />
               <div className="fixed sm:absolute top-16 sm:top-[42px] right-2 sm:right-0 w-[calc(100vw-1rem)] sm:w-[260px] max-w-[280px] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden z-[300] p-3 animate-fade-in">
-              {/* Profile Card Header */}
-              <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-10 h-10 rounded-lg bg-amber-600 text-white text-base font-bold flex items-center justify-center shrink-0">
-                  {currentUser?.name?.charAt(0) || 'U'}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                    {currentUser?.name || 'Employee'}
+                {/* Profile Card Header */}
+                <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="w-10 h-10 rounded-lg bg-amber-600 text-white text-base font-bold flex items-center justify-center shrink-0">
+                    {currentUser?.name?.charAt(0) || 'U'}
                   </div>
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    {currentUser?.role || 'UI/UX Designer'}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13.5px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {currentUser?.name || 'Employee'}
+                    </div>
+                    <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                      {currentUser?.role || 'UI/UX Designer'}
+                    </div>
+                    <div className="text-[10.5px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      ID: #{currentUser?.employeeCode || 'EMP-001'}
+                    </div>
                   </div>
-                  <div className="text-[10.5px] text-slate-400 dark:text-slate-500 mt-0.5">
-                    ID: #{currentUser?.employeeCode || 'EMP-001'}
+                </div>
+
+                {/* Working Mode Selector */}
+                <div className="py-2.5 border-b border-slate-100 dark:border-slate-800">
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    WORKING MODE
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {['Office', 'Remote', 'Hybrid'].map(mode => (
+                      <button
+                        key={mode}
+                        onClick={() => handleWorkingModeChange(mode)}
+                        className={`p-1.5 text-xs font-semibold rounded-md border cursor-pointer transition-colors ${workingMode === mode ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50'}`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              </div>
 
-              {/* Working Mode Selector */}
-              <div className="py-2.5 border-b border-slate-100 dark:border-slate-800">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                  WORKING MODE
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {['Office', 'Remote', 'Hybrid'].map(mode => (
-                    <button
-                      key={mode}
-                      onClick={() => handleWorkingModeChange(mode)}
-                      className={`p-1.5 text-xs font-semibold rounded-md border cursor-pointer transition-colors ${workingMode === mode ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50'}`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                {/* Menu Actions */}
+                <div className="pt-2 flex flex-col gap-1">
+                  <button
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      setIsEditProfileOpen(true);
+                    }}
+                    className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <Edit3 size={14} className="text-slate-500" />
+                    <span>Edit Profile</span>
+                  </button>
 
-              {/* Menu Actions */}
-              <div className="pt-2 flex flex-col gap-1">
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    setIsEditProfileOpen(true);
-                  }}
-                  className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <Edit3 size={14} className="text-slate-500" />
-                  <span>Edit Profile</span>
-                </button>
+                  <button
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      setIsChangePassOpen(true);
+                    }}
+                    className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <Key size={14} className="text-sky-400" />
+                    <span>Change Password</span>
+                  </button>
 
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    setIsChangePassOpen(true);
-                  }}
-                  className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <Key size={14} className="text-sky-400" />
-                  <span>Change Password</span>
-                </button>
+                  <button
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      navigate('/attendance');
+                    }}
+                    className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <Clock size={14} className="text-slate-500" />
+                    <span>My Attendance</span>
+                  </button>
 
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    navigate('/attendance');
-                  }}
-                  className="flex items-center gap-2 py-2 px-2.5 rounded-md border-none bg-transparent text-slate-700 dark:text-slate-300 text-xs font-medium cursor-pointer text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <Clock size={14} className="text-slate-500" />
-                  <span>My Attendance</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    setIsResignationOpen(true);
-                  }}
-                  className={`flex items-center justify-between w-full py-2 px-2.5 rounded-md border-none bg-transparent text-xs font-medium cursor-pointer text-left transition-colors ${
-                    myResignation?.status === 'approved' && !myResignation?.isRelieved
+                  <button
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      setIsResignationOpen(true);
+                    }}
+                    className={`flex items-center justify-between w-full py-2 px-2.5 rounded-md border-none bg-transparent text-xs font-medium cursor-pointer text-left transition-colors ${myResignation?.status === 'approved' && !myResignation?.isRelieved
                       ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                       : myResignation?.status === 'pending'
-                      ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                      : myResignation?.isRelieved
-                      ? 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40'
-                      : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    {myResignation?.status === 'approved' && !myResignation?.isRelieved ? (
-                      <CheckCircle2 size={14} className="text-emerald-500" />
-                    ) : myResignation?.status === 'pending' ? (
-                      <Clock size={14} className="text-amber-500" />
-                    ) : myResignation?.isRelieved ? (
-                      <UserCheck size={14} className="text-purple-500" />
-                    ) : (
-                      <FileText size={14} className="text-rose-500" />
-                    )}
-                    <span>
-                      {myResignation?.status === 'approved' && !myResignation?.isRelieved
-                        ? 'Resignation Status'
-                        : myResignation?.status === 'pending'
-                        ? 'Resignation Status'
+                        ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                         : myResignation?.isRelieved
-                        ? 'Resignation Status'
-                        : 'Submit Resignation'}
-                    </span>
-                  </div>
-                  {myResignation && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full uppercase ${
-                      myResignation.isRelieved
+                          ? 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40'
+                          : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                      }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {myResignation?.status === 'approved' && !myResignation?.isRelieved ? (
+                        <CheckCircle2 size={14} className="text-emerald-500" />
+                      ) : myResignation?.status === 'pending' ? (
+                        <Clock size={14} className="text-amber-500" />
+                      ) : myResignation?.isRelieved ? (
+                        <UserCheck size={14} className="text-purple-500" />
+                      ) : (
+                        <FileText size={14} className="text-rose-500" />
+                      )}
+                      <span>
+                        {myResignation?.status === 'approved' && !myResignation?.isRelieved
+                          ? 'Resignation Status'
+                          : myResignation?.status === 'pending'
+                            ? 'Resignation Status'
+                            : myResignation?.isRelieved
+                              ? 'Resignation Status'
+                              : 'Submit Resignation'}
+                      </span>
+                    </div>
+                    {myResignation && (
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full uppercase ${myResignation.isRelieved
                         ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
                         : myResignation.status === 'approved'
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : myResignation.status === 'rejected'
-                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                    }`}>
-                      {myResignation.isRelieved ? 'Relieved' : myResignation.status === 'approved' ? 'Approved' : myResignation.status}
-                    </span>
-                  )}
-                </button>
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : myResignation.status === 'rejected'
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}>
+                        {myResignation.isRelieved ? 'Relieved' : myResignation.status === 'approved' ? 'Approved' : myResignation.status}
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
         </div>
 
         {/* ── ⏻ Power / Logout Icon (Matching Red Power button in Screenshot) ── */}

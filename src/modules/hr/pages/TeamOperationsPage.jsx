@@ -628,8 +628,11 @@ export const TeamOperationsPage = () => {
           : ((telemAt.todayWorkSeconds !== undefined && telemAt.todayWorkSeconds !== null)
             ? Number(telemAt.todayWorkSeconds)
             : (matchedWorkTaskForTelem ? getTaskTodaySeconds(matchedWorkTaskForTelem, todayStr, nowMs, false, true) : 0));
+        const workerTodayFromTimer = matchedWorkerTimer && matchedWorkerTimer.sessionDate === todayStr
+          ? (Number(matchedWorkerTimer.todayWorkSeconds) || 0)
+          : 0;
         const liveTaskSecs = matchedWorkerTimer
-          ? workPausedBase
+          ? Math.max(workPausedBase, workerTodayFromTimer, telemPausedBase)
           : Math.max(workPausedBase, telemPausedBase);
         pausedTask = {
           ...(matchedWorkTaskForTelem || {}),
@@ -652,7 +655,7 @@ export const TeamOperationsPage = () => {
           if (rawTimer) activeTimer = JSON.parse(rawTimer);
         } catch { }
 
-        if (activeTimer?.timerRunning && (!activeTimer.date || activeTimer.date === todayStr)) {
+        if (activeTimer?.timerRunning && !effectiveOnBreak && (!activeTimer.date || activeTimer.date === todayStr)) {
           const liveTaskSecs = getTaskTodaySeconds(activeTimer, todayStr, nowMs, isClockedIn, effectiveOnBreak);
           runningTask = {
             ...activeTimer,
@@ -660,6 +663,58 @@ export const TeamOperationsPage = () => {
             liveTaskSecs,
             liveDurationText: formatSeconds(liveTaskSecs)
           };
+        } else if (activeTimer && (!activeTimer.date || activeTimer.date === todayStr) && activeTimer.status !== 'completed' && !activeTimer.completedAt) {
+          const matchedFromWork = empTasks.find(t =>
+            String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id) ||
+            (activeTimer.taskCode && t.taskCode === activeTimer.taskCode)
+          );
+          const workPausedBase = matchedFromWork ? getWorkerDailySessionSeconds(matchedFromWork, emp, todayStr) : 0;
+          const snapTodaySecs = Math.max(
+            Number(activeTimer.accumulatedTodaySeconds ?? activeTimer.todayWorkSeconds ?? 0),
+            getTaskTodaySeconds(activeTimer, todayStr, nowMs, false, true)
+          );
+          const liveTaskSecs = Math.max(workPausedBase, snapTodaySecs);
+          if (liveTaskSecs > 0 || activeTimer.wasPausedForBreak) {
+            pausedTask = {
+              ...(matchedFromWork || {}),
+              ...activeTimer,
+              _id: activeTimer.taskId || activeTimer._id || matchedFromWork?._id,
+              id: activeTimer.taskId || activeTimer.id || matchedFromWork?.id,
+              taskId: activeTimer.taskId || matchedFromWork?._id,
+              taskCode: activeTimer.taskCode || matchedFromWork?.taskCode || 'TSK',
+              title: activeTimer.title || matchedFromWork?.title || 'Task',
+              projectName: activeTimer.projectName || matchedFromWork?.projectName || 'General Work',
+              timerRunning: false,
+              startedAt: null,
+              liveTaskSecs,
+              liveDurationText: formatSeconds(liveTaskSecs)
+            };
+          }
+        }
+
+        if (!runningTask && !pausedTask && empTasks.length > 0) {
+          const pausedFromWork = empTasks
+            .filter(t => t.status !== 'completed' && !t.completedAt && !isTaskRunningForUser(t, emp))
+            .map(t => {
+              const wt = getWorkerTaskTimer(t, emp);
+              const wSecs = getWorkerDailySessionSeconds(t, emp, todayStr);
+              const tSecs = (wt && wt.sessionDate === todayStr)
+                ? Math.max(wSecs, Number(wt.todayWorkSeconds) || 0)
+                : Math.max(wSecs, getTaskTodaySeconds(t, todayStr, nowMs, false, true));
+              return { task: t, secs: tSecs, wt };
+            })
+            .filter(x => x.secs > 0 || x.task.wasPausedForBreak || x.wt?.wasPausedForBreak)
+            .sort((a, b) => (Number(b.wt?.pausedAt || b.task.pausedAt || 0) - Number(a.wt?.pausedAt || a.task.pausedAt || 0)) || (b.secs - a.secs))[0];
+
+          if (pausedFromWork) {
+            pausedTask = {
+              ...pausedFromWork.task,
+              timerRunning: false,
+              startedAt: null,
+              liveTaskSecs: pausedFromWork.secs,
+              liveDurationText: formatSeconds(pausedFromWork.secs)
+            };
+          }
         }
       }
     }
