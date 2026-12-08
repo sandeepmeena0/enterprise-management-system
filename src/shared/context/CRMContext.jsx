@@ -2435,9 +2435,23 @@ export const CRMProvider = ({ children }) => {
       currentUser.email
     ].filter(Boolean).map(id => String(id).toLowerCase().trim());
 
-    const currentConvs = getCollection(KEYS.CONVERSATIONS);
-    const idx = currentConvs.findIndex(c => c.id === conversationId);
-    if (idx === -1) return;
+    const storedConvs = getCollection(KEYS.CONVERSATIONS);
+    const currentConvs = (Array.isArray(storedConvs) && storedConvs.length > 0)
+      ? storedConvs.map(c => ({ ...c, messages: Array.isArray(c.messages) ? c.messages.map(m => ({ ...m })) : [] }))
+      : conversations.map(c => ({ ...c, messages: Array.isArray(c.messages) ? c.messages.map(m => ({ ...m })) : [] }));
+    let idx = currentConvs.findIndex(c => c.id === conversationId);
+    if (idx === -1) {
+      const fromState = conversations.find(c => c.id === conversationId);
+      if (!fromState) return;
+      currentConvs.push({ ...fromState, messages: Array.isArray(fromState.messages) ? fromState.messages.map(m => ({ ...m })) : [] });
+      idx = currentConvs.length - 1;
+    }
+
+    const readerIdentifiers = Array.from(new Set([
+      currentUser.employeeCode,
+      currentUser._id,
+      currentUser.id
+    ].filter(Boolean).map(v => String(v).trim())));
 
     let changed = false;
     if (Array.isArray(currentConvs[idx].messages)) {
@@ -2448,8 +2462,11 @@ export const CRMProvider = ({ children }) => {
           return myIdentifiers.includes(s);
         });
         if (!hasRead) {
-          const readerIdentifier = currentUser.employeeCode || currentUser._id || currentUser.id || 'reader';
-          msg.readBy = [...readBy, readerIdentifier];
+          const mergedReadBy = Array.from(new Set([
+            ...readBy,
+            ...(readerIdentifiers.length > 0 ? readerIdentifiers : ['reader'])
+          ]));
+          msg.readBy = mergedReadBy;
           changed = true;
         }
       });
