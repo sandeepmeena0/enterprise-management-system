@@ -553,22 +553,20 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                 value={formData.systemRole || 'team_member'}
                 onChange={(e) => {
                   const nextSys = e.target.value;
-                  const deptLower = String(formData.department || '').toLowerCase();
-                  let targetPrefix = 'EMP';
-                  if (nextSys === 'admin') targetPrefix = 'ADM';
-                  else if (nextSys === 'hr' || deptLower.includes('hr') || deptLower.includes('human')) targetPrefix = 'HR';
-                  else if (deptLower.includes('marketing') || deptLower.includes('seo') || deptLower.includes('growth')) targetPrefix = 'DM';
-                  else if (deptLower.includes('it') || deptLower.includes('dev') || deptLower.includes('software')) targetPrefix = 'DEV';
-
-                  let maxNum = 0;
-                  (employees || []).forEach(emp => {
-                    const code = String(emp.employeeCode || '').trim().toUpperCase();
-                    if (code.startsWith(`${targetPrefix}-`)) {
-                      const num = parseInt(code.split('-')[1], 10);
-                      if (!Number.isNaN(num) && num > maxNum) maxNum = num;
-                    }
-                  });
-                  const suggestedCode = `${targetPrefix}-${String(maxNum + 1).padStart(3, '0')}`;
+                  const targetPrefix = nextSys === 'admin' ? 'ADM' : 'EMP';
+                  const curCode = String(formData.employeeCode || '').trim().toUpperCase();
+                  let suggestedCode = formData.employeeCode;
+                  if (!curCode || !curCode.startsWith(`${targetPrefix}-`)) {
+                    let maxNum = 0;
+                    (employees || []).forEach(emp => {
+                      const code = String(emp.employeeCode || '').trim().toUpperCase();
+                      if (code.startsWith(`${targetPrefix}-`)) {
+                        const num = parseInt(code.split('-')[1], 10);
+                        if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+                      }
+                    });
+                    suggestedCode = `${targetPrefix}-${String(maxNum + 1).padStart(3, '0')}`;
+                  }
                   setFormData(prev => ({
                     ...prev,
                     systemRole: nextSys,
@@ -579,9 +577,9 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                 }}
                 className="w-full px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-[13px] font-bold text-slate-900 dark:text-slate-100 outline-none cursor-pointer"
               >
-                <option value="team_member">👤 Team Member (EMP- / DEV- / DM-)</option>
-                <option value="team_leader">🚀 Team Leader</option>
-                <option value="hr">💼 HR Manager (HR-)</option>
+                <option value="team_member">👤 Team Member (EMP-)</option>
+                <option value="team_leader">🚀 Team Leader (EMP-)</option>
+                <option value="hr">💼 HR Manager (EMP-)</option>
                 <option value="admin">👑 Administrator (ADM- • Direct CRM Access)</option>
               </select>
             </div>
@@ -902,12 +900,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                   type="button"
                   onClick={() => {
                     const sys = formData.systemRole || 'team_member';
-                    const deptLower = String(formData.department || '').toLowerCase();
-                    let targetPrefix = 'EMP';
-                    if (sys === 'admin') targetPrefix = 'ADM';
-                    else if (sys === 'hr' || deptLower.includes('hr') || deptLower.includes('human')) targetPrefix = 'HR';
-                    else if (deptLower.includes('marketing') || deptLower.includes('seo') || deptLower.includes('growth')) targetPrefix = 'DM';
-                    else if (deptLower.includes('it') || deptLower.includes('dev') || deptLower.includes('software')) targetPrefix = 'DEV';
+                    const targetPrefix = sys === 'admin' ? 'ADM' : 'EMP';
                     let maxNum = 0;
                     (employees || []).forEach(emp => {
                       const code = String(emp.employeeCode || '').trim().toUpperCase();
