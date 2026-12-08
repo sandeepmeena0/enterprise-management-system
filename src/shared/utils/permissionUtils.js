@@ -461,24 +461,21 @@ export const canAssignTaskTo = (actor, targetEmployee) => {
   const perms = getUserModulePermissions(actor);
   const canAssignUpToTL = Boolean(perms?.assignTasksToSeniorsAndTL || actor?.permissions?.assignTasksToSeniorsAndTL);
 
-  // Rank 5 (Junior / Team Member): self-only UNLESS Admin enabled 'assignTasksToSeniorsAndTL' toggle (allows assigning up to TL: rank 3..5)
+  // Rank 5 (Junior / Team Member): self-only UNLESS 'assignTasksToSeniorsAndTL' is enabled (allows assigning up to TL: rank 3..5 in any team)
   if (actorRank >= 5) {
     if (!canAssignUpToTL) return false;
-    if (targetRank < 3) return false; // Strictly up to TL (never HR/Admin)
-    if (perms?.allAccess || perms?.viewAllTasks) return true;
-    return areConnectedDeliveryTeams(actor, targetEmployee);
+    return targetRank >= 3; // Strictly up to TL (never HR/Admin)
   }
 
-  // Senior (4) with toggle enabled can also assign up to TL (rank 3)
-  if (actorRank === 4 && canAssignUpToTL && targetRank === 3) {
-    if (perms?.allAccess || perms?.viewAllTasks) return true;
-    return areConnectedDeliveryTeams(actor, targetEmployee);
+  // Senior (4) with 'assignTasksToSeniorsAndTL' enabled can assign up to TL (rank 3..5) in any team
+  if (actorRank === 4 && canAssignUpToTL) {
+    return targetRank >= 3;
   }
 
   if (actorRank > targetRank) return false;
-  // Admin (1) & HR (2) can assign across all departments; Team Leader (3) & Senior (4) can assign within their team AND connected Dev + DM teams
+  // Admin (1) & HR (2) can assign across all departments; Team Leader (3) with 'assignTasksToSeniorsAndTL' or viewAllTasks can assign across any team up to TL, otherwise connected Dev + DM
   if (actorRank >= 3) {
-    if (!perms?.allAccess && !perms?.viewAllTasks) {
+    if (!perms?.allAccess && !perms?.viewAllTasks && !canAssignUpToTL) {
       return areConnectedDeliveryTeams(actor, targetEmployee);
     }
   }

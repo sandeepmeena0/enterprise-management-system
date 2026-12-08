@@ -13,8 +13,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Wallet,
-  Upload,
-  Sparkles
+  Upload
 } from 'lucide-react';
 import {
   getRoles,
@@ -106,14 +105,8 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   const companySettings = getCompanySettings();
   const companyDefaultShift = `${companySettings.shiftStartTime || '10:00 AM'} - ${companySettings.shiftEndTime || '07:00 PM'}`;
 
-  const getPrefixForTrack = (role, department) => {
+  const getPrefixForTrack = (role) => {
     if (String(role || '').toLowerCase() === 'admin') return 'ADM';
-    const d = String(department || '').toLowerCase();
-    if (d.includes('marketing') || d.includes('seo') || d.includes('content') || d.includes('social')) return 'DM';
-    if (d.includes('development') || d.includes('software') || d.includes('engineering') || d.includes('design') || d.includes('qa') || d.includes('devops')) return 'DEV';
-    if (d.includes('human resource') || d === 'hr') return 'HR';
-    if (d.includes('sales')) return 'SLS';
-    if (d.includes('finance') || d.includes('account')) return 'FIN';
     return 'EMP';
   };
 
@@ -586,36 +579,6 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
           {/* STEP 1: BASIC & LOGIN */}
           {activeStep === 1 && (
             <div className="flex flex-col gap-3.5">
-              {/* Quick Department Track Selector */}
-              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                  <Sparkles size={13} className="text-blue-600" />
-                  Department Track (Auto ID Prefix):
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { label: 'Development (DEV-)', dept: 'IT & Software Development', prefix: 'DEV', role: null, activeCls: 'bg-blue-600 text-white border-blue-600' },
-                    { label: 'Digital Marketing (DM-)', dept: 'Digital Marketing', prefix: 'DM', role: null, activeCls: 'bg-purple-600 text-white border-purple-600' },
-                    { label: 'HR (HR-)', dept: 'Human Resources', prefix: 'HR', role: null, activeCls: 'bg-emerald-600 text-white border-emerald-600' },
-                    ...(checkIsAdmin(currentUser)
-                      ? [{ label: '👑 Admin (ADM-)', dept: 'Management & Administration', prefix: 'ADM', role: 'admin', activeCls: 'bg-amber-600 text-white border-amber-600' }]
-                      : [])
-                  ].map(t => (
-                    <button
-                      key={t.prefix}
-                      type="button"
-                      onClick={() => handleTrackSelect(t.dept, t.role)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${getPrefixForTrack(formData.systemRole, formData.department) === t.prefix
-                          ? t.activeCls
-                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
