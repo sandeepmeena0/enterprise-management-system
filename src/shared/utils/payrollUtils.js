@@ -54,9 +54,7 @@ export const resolveDirectSalary = (emp, salaryData = null) => {
     gross = Number(emp?.startingSalary) || (emp?.annualCTC ? Math.round(Number(emp.annualCTC) / 12) : 0);
   }
 
-  // Fallback to 35,000 if not configured
-  if (!gross && !emp) gross = 35000;
-  if (!gross) gross = 35000;
+  if (!gross) gross = 0;
 
   return {
     monthlyGross: gross,

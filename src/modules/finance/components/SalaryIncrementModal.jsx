@@ -65,14 +65,14 @@ export const SalaryIncrementModal = ({
   const oldGrossMonthly = Number(currentSalaryData?.monthlyGross) ||
     Number(currentSalaryData?.basic ? (currentSalaryData.basic + (currentSalaryData.hra || 0) + (currentSalaryData.allowances || 0) + (currentSalaryData.bonus || 0)) : 0) ||
     Number(employee?.startingSalary) ||
-    (employee?.annualCTC ? Math.round(Number(employee.annualCTC) / 12) : 45000);
+    (employee?.annualCTC ? Math.round(Number(employee.annualCTC) / 12) : 0);
 
   const oldAnnualCTC = oldGrossMonthly * 12;
 
   // Initialize target fixed salary when modal opens or employee changes
   useEffect(() => {
     if (employee && isOpen) {
-      const curGross = oldGrossMonthly || 35000;
+      const curGross = oldGrossMonthly || 0;
       setTargetFixedSalary(curGross);
       setPercentageValue(10);
       setIsDirectSalary(Boolean(currentSalaryData?.isDirectSalary || employee?.salary?.isDirectSalary));
