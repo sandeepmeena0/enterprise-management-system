@@ -116,10 +116,10 @@ export const AddLeadModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center z-[1000] p-4 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-xl w-full max-w-[660px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
+    <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center z-[1000] p-4 animate-fade-in" onClick={handleBackdropClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[640px] max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-lg border border-slate-200/80 dark:border-slate-800 overflow-hidden" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+        <div className="shrink-0 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
           <h2 className="text-[15px] font-bold text-slate-900 dark:text-slate-50 m-0">
             Add New Lead
           </h2>

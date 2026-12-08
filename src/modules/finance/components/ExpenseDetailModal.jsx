@@ -61,10 +61,10 @@ export const ExpenseDetailModal = ({ expense, isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center z-[1000] p-4 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[560px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
+    <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center z-[1000] p-4 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[540px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-lg border border-slate-200/80 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 p-5 px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 rounded-t-2xl">
+        <div className="shrink-0 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 rounded-t-2xl">
           <div>
             <span className="text-[11px] font-bold px-2 py-[3px] rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
               {expense.expenseCode || 'EXP-101'}

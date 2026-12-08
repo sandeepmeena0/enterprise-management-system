@@ -1730,82 +1730,66 @@ export const TeamOperationsPage = () => {
             </div>
           )}
 
-          {/* ── KPI STATS CARDS ── */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-            <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+          {/* ── KPI STATS CARDS (Clean & Compact) ── */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                 <span>Total Team</span>
-                <Users size={16} className="text-sky-600" />
+                <Users size={14} className="text-sky-600" />
               </div>
-              <div className="text-[22px] font-extrabold text-slate-900 dark:text-slate-100 mt-1.5">
+              <div className="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-1">
                 {kpiStats.total}
               </div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                Registered employees
-              </div>
             </div>
 
-            <div className="rounded-[10px] border border-green-200 dark:border-green-900/50 bg-green-50/70 dark:bg-green-950/30 px-4 py-3.5 shadow-sm">
-              <div className="flex items-center justify-between text-green-800 dark:text-green-300 text-xs font-bold">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                 <span>Working Now</span>
-                <Clock size={16} className="text-green-700 dark:text-green-400" />
+                <Clock size={14} className="text-emerald-600" />
               </div>
-              <div className="text-[22px] font-extrabold text-green-700 dark:text-green-400 mt-1.5">
+              <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
                 {kpiStats.working}
               </div>
-              <div className="text-[11px] text-green-800 dark:text-green-400 mt-0.5">
-                Actively on shift
-              </div>
             </div>
 
-            <div className="rounded-[10px] border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3.5 shadow-sm">
-              <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 text-xs font-bold">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                 <span>On Break</span>
-                <Coffee size={16} className="text-amber-700 dark:text-amber-400" />
+                <Coffee size={14} className="text-amber-600" />
               </div>
-              <div className="text-[22px] font-extrabold text-amber-700 dark:text-amber-400 mt-1.5">
+              <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-1">
                 {kpiStats.onBreak}
               </div>
-              <div className="text-[11px] text-amber-800 dark:text-amber-400 mt-0.5">
-                Tea / Lunch breaks
-              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 px-4 py-3.5 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                 <span>Shift Ended</span>
-                <LogOut size={16} className="text-slate-500 dark:text-slate-400" />
+                <LogOut size={14} className="text-slate-400" />
               </div>
-              <div className="text-[22px] font-extrabold text-slate-600 dark:text-slate-300 mt-1.5">
+              <div className="text-lg font-extrabold text-slate-700 dark:text-slate-300 mt-1">
                 {kpiStats.clockedOut}
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">
-                Clocked out today
-              </div>
             </div>
 
-            <div className="rounded-[10px] border border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-3.5 shadow-sm">
-              <div className="flex items-center justify-between text-blue-800 dark:text-blue-300 text-xs font-bold">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                 <span>Running Tasks</span>
-                <Play size={16} className="text-blue-600 dark:text-blue-400 fill-blue-600 dark:fill-blue-400" />
+                <Play size={14} className="text-blue-600 fill-blue-600" />
               </div>
-              <div className="flex items-baseline justify-between gap-2 mt-1.5">
-                <div className="text-[22px] font-extrabold text-blue-600 dark:text-blue-400">
+              <div className="flex items-baseline justify-between gap-2 mt-1">
+                <span className="text-lg font-extrabold text-blue-600 dark:text-blue-400">
                   {kpiStats.runningTasksCount}
-                </div>
-                <div className="text-[13px] font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+                </span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                   {formatSeconds(kpiStats.totalTeamTaskSeconds)}
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-blue-800 dark:text-blue-400 mt-0.5">
-                <span>Active timers live</span>
-                <span>Total task time</span>
+                </span>
               </div>
             </div>
           </div>
 
           {/* ── FILTER & SEARCH STRIP ── */}
-          <div className="bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 px-3.5 py-3 flex items-center justify-between flex-wrap gap-2.5 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2.5">
             {/* Status Filter Tabs */}
             <div className="flex items-center gap-1.5 flex-wrap w-full lg:w-auto">
               {[
