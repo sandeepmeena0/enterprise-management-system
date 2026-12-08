@@ -319,7 +319,14 @@ export const NewLeaveModal = ({ isOpen, onClose }) => {
           </label>
           <select
             value={formData.leaveType}
-            onChange={(e) => setFormData({ ...formData, leaveType: e.target.value })}
+            onChange={(e) => {
+              const nextType = e.target.value;
+              setFormData({
+                ...formData,
+                leaveType: nextType,
+                isPaid: nextType === 'Unpaid Leave' ? false : formData.isPaid
+              });
+            }}
             className="filter-select w-full h-10 rounded-lg [color-scheme:light] bg-white text-slate-900"
           >
             <option value="Casual Leave" className="bg-white text-slate-900">Casual Leave (CL)</option>

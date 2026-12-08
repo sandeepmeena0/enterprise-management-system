@@ -234,7 +234,7 @@ export const calculateMonthlyPayroll = ({
         dayDetails.push({ date: dateStr, status: 'half_day', lop: 0.5, reason: 'Half Day' });
       } else if (att.status === 'on_leave') {
         const isUnpaid = att.isPaidLeave === false || att.leavePayType === 'unpaid' ||
-          (leave && String(leave.leaveType || leave.type || '').toLowerCase().includes('unpaid'));
+          (leave && (leave.isPaid === false || String(leave.leaveType || leave.type || '').toLowerCase().includes('unpaid')));
         if (isUnpaid) {
           unpaidLeaveDays++;
           dayDetails.push({ date: dateStr, status: 'unpaid_leave', lop: 1.0, reason: 'Unpaid Leave (LOP)' });
