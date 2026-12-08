@@ -243,7 +243,14 @@ exports.getConversations = async (req, res) => {
       return c;
     });
 
-    if (userIdentifiers.length > 0 || req.user) {
+    const callerIsAdmin = Boolean(
+      req.user?.isAdmin ||
+      req.user?.isSuperAdmin ||
+      String(req.user?.systemRole || '').toLowerCase() === 'admin'
+    );
+    const includeAllForAdmin = callerIsAdmin && (req.query.includeAll === '1' || req.query.includeAll === 'true');
+
+    if (!includeAllForAdmin && (userIdentifiers.length > 0 || req.user)) {
       convs = convs.filter(c => {
         if (c.type === 'channel') {
           return canUserAccessChannel(c, req.user || { _id: userId, employeeCode: userCode, email: userEmail }, c.resolvedMembers);
@@ -284,7 +291,19 @@ exports.getConversations = async (req, res) => {
           Conversation.updateOne({ id: convObj.id }, { $set: { messages: dedupedMsgs } }).catch(() => {});
         }
       }
-      return stripHeavyAttachmentData(convObj);
+      const stripped = stripHeavyAttachmentData(convObj, isLite);
+      if (!callerIsAdmin && Array.isArray(stripped.messages)) {
+        stripped.messages = stripped.messages.map(m => {
+          if (!m?.isDeletedForEveryone) return m;
+          return {
+            ...m,
+            text: '',
+            attachments: [],
+            replyTo: undefined
+          };
+        });
+      }
+      return stripped;
     });
 
     res.json({
@@ -577,19 +596,37 @@ exports.deleteMessage = async (req, res) => {
     }
 
     if (Array.isArray(conv.messages)) {
-      conv.messages = conv.messages.filter(m => m && String(m.id) !== String(messageId));
+      const targetMsg = conv.messages.find(m => m && String(m.id) === String(messageId));
+      if (targetMsg) {
+        targetMsg.isDeletedForEveryone = true;
+        targetMsg.deletedAt = Date.now();
+        targetMsg.deletedBy = {
+          id: String(req.user?.id || req.user?._id || req.headers['x-user-id'] || ''),
+          name: req.user?.name || req.body?.deletedBy?.name || 'User',
+          role: req.user?.role || ''
+        };
+      }
 
       if (conv.messages.length > 0) {
         const lastMsg = conv.messages[conv.messages.length - 1];
-        conv.lastMessage = lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment');
+        conv.lastMessage = lastMsg.isDeletedForEveryone
+          ? '🚫 Message deleted'
+          : (lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment'));
         conv.lastMessageTime = lastMsg.timestamp || '';
       } else {
         conv.lastMessage = '';
         conv.lastMessageTime = '';
       }
 
+      conv.markModified('messages');
       await conv.save();
-      emitConversationEvent(conv, 'chat:message:deleted', { conversationId: id, messageId });
+      emitConversationEvent(conv, 'chat:message:deleted', {
+        conversationId: id,
+        messageId,
+        isDeletedForEveryone: true,
+        deletedAt: targetMsg?.deletedAt || Date.now(),
+        deletedBy: targetMsg?.deletedBy || null
+      });
     }
 
     res.json({ success: true, messageId, conversationId: id });

@@ -331,7 +331,7 @@ if (typeof window !== 'undefined') {
 
   subscribeSocketEvent('chat:message:deleted', (data) => {
     try {
-      const { conversationId, messageId } = data || {};
+      const { conversationId, messageId, deletedAt, deletedBy } = data || {};
       if (conversationId && messageId) {
         try {
           const rawConvs = localStorage.getItem(KEYS.CONVERSATIONS);
@@ -339,10 +339,20 @@ if (typeof window !== 'undefined') {
           if (Array.isArray(convList)) {
             const idx = convList.findIndex(c => c.id === conversationId);
             if (idx !== -1 && Array.isArray(convList[idx].messages)) {
-              convList[idx].messages = convList[idx].messages.filter(m => m && String(m.id) !== String(messageId));
+              convList[idx].messages = convList[idx].messages.map(m => {
+                if (!m || String(m.id) !== String(messageId)) return m;
+                return {
+                  ...m,
+                  isDeletedForEveryone: true,
+                  deletedAt: deletedAt || Date.now(),
+                  deletedBy: deletedBy || m.deletedBy || null
+                };
+              });
               if (convList[idx].messages.length > 0) {
                 const lastMsg = convList[idx].messages[convList[idx].messages.length - 1];
-                convList[idx].lastMessage = lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment');
+                convList[idx].lastMessage = lastMsg.isDeletedForEveryone
+                  ? '🚫 Message deleted'
+                  : (lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment'));
                 convList[idx].lastMessageTime = lastMsg.timestamp || '';
               } else {
                 convList[idx].lastMessage = '';
@@ -353,7 +363,7 @@ if (typeof window !== 'undefined') {
             }
           }
         } catch (_) {}
-        window.dispatchEvent(new CustomEvent('ems_chat_message_deleted', { detail: { messageId, conversationId } }));
+        window.dispatchEvent(new CustomEvent('ems_chat_message_deleted', { detail: { messageId, conversationId, isDeletedForEveryone: true, deletedAt, deletedBy } }));
         window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.CONVERSATIONS, remote: true } }));
       }
     } catch (_) {}

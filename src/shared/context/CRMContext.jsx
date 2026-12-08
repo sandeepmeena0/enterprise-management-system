@@ -568,7 +568,8 @@ export const CRMProvider = ({ children }) => {
         setConversations(ensureDefaultChannels(getCollection(KEYS.CONVERSATIONS)));
         return;
       }
-      const res = await fetch(`${API_BASE}/conversations?lite=1`, {
+      const adminAuditParam = isAdmin(currentUser) ? '&includeAll=1' : '';
+      const res = await fetch(`${API_BASE}/conversations?lite=1${adminAuditParam}`, {
         headers: getAuthHeaders()
       });
       if (res.ok) {
@@ -2193,11 +2194,27 @@ export const CRMProvider = ({ children }) => {
     const idx = currentConvs.findIndex(c => c.id === conversationId);
     if (idx === -1) return;
 
+    const deletedByInfo = {
+      id: String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || ''),
+      name: currentUser?.name || 'User',
+      role: currentUser?.role || ''
+    };
+
     if (Array.isArray(currentConvs[idx].messages)) {
-      currentConvs[idx].messages = currentConvs[idx].messages.filter(m => m && String(m.id) !== String(messageId));
+      currentConvs[idx].messages = currentConvs[idx].messages.map(m => {
+        if (!m || String(m.id) !== String(messageId)) return m;
+        return {
+          ...m,
+          isDeletedForEveryone: true,
+          deletedAt: Date.now(),
+          deletedBy: deletedByInfo
+        };
+      });
       if (currentConvs[idx].messages.length > 0) {
         const lastMsg = currentConvs[idx].messages[currentConvs[idx].messages.length - 1];
-        currentConvs[idx].lastMessage = lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment');
+        currentConvs[idx].lastMessage = lastMsg.isDeletedForEveryone
+          ? '🚫 Message deleted'
+          : (lastMsg.text || (lastMsg.attachments?.length ? `📎 Shared ${lastMsg.attachments.length} file(s)` : 'Attachment'));
         currentConvs[idx].lastMessageTime = lastMsg.timestamp || '';
       } else {
         currentConvs[idx].lastMessage = '';
@@ -2208,7 +2225,7 @@ export const CRMProvider = ({ children }) => {
 
     saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(currentConvs), { broadcast: false });
     setConversations([...currentConvs]);
-    window.dispatchEvent(new CustomEvent('ems_chat_message_deleted', { detail: { messageId, conversationId } }));
+    window.dispatchEvent(new CustomEvent('ems_chat_message_deleted', { detail: { messageId, conversationId, isDeletedForEveryone: true, deletedBy: deletedByInfo } }));
 
     // Persist message deletion to MongoDB Atlas database
     try {

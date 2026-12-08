@@ -46,7 +46,7 @@ import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { useCRM } from '../../../shared/context/CRMContext';
 import { useHR } from '../../hr/context/HRContext';
 import { useUserShiftStatus } from '../utils/useUserShiftStatus';
-import { canScreenShare } from '../../../shared/utils/permissionUtils';
+import { canScreenShare, isAdmin, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
 import { NewConversationModal } from '../components/messages/NewConversationModal';
 import { ChatMediaViewerModal } from '../components/messages/ChatMediaViewerModal';
 import { VoiceMemoPlayer } from '../components/messages/VoiceMemoPlayer';
@@ -55,7 +55,7 @@ import { CallAndScreenHistoryModal } from '../components/messages/CallAndScreenH
 import { GroupMembersDrawer } from '../components/messages/GroupMembersDrawer';
 import { useCallAndScreen } from '../../../shared/context/CallAndScreenContext';
 import { processFileForChat, downloadChatAttachment, fetchChatAttachmentMedia } from '../utils/chatMediaUtils';
-import { getDmPartner, getUnreadCountForUser } from '../utils/chatPrivacyUtils';
+import { getDmPartner, getUnreadCountForUser, isConversationVisibleToUser } from '../utils/chatPrivacyUtils';
 import { useToast } from '../../../shared/context/ToastContext';
 import { emitSocketEvent, subscribeSocketEvent, isSocketConnected } from '../../../shared/services/socketService';
 
@@ -266,6 +266,28 @@ export const MessagesPage = () => {
     isPartnerOnAnotherCall
   } = useCallAndScreen();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const userIsAdmin = isAdmin(currentUser);
+  const [selectedAuditEmpId, setSelectedAuditEmpId] = useState('');
+
+  const inspectedUser = useMemo(() => {
+    if (!userIsAdmin || !selectedAuditEmpId) return currentUser;
+    const found = (employees || []).find(e =>
+      String(e._id || e.id || e.employeeCode) === String(selectedAuditEmpId)
+    );
+    return found || currentUser;
+  }, [userIsAdmin, selectedAuditEmpId, employees, currentUser]);
+
+  const isAuditMode = Boolean(
+    userIsAdmin &&
+    selectedAuditEmpId &&
+    inspectedUser &&
+    String(inspectedUser._id || inspectedUser.id || inspectedUser.employeeCode) !== String(currentUser?._id || currentUser?.id || currentUser?.employeeCode)
+  );
+
+  const scopedConversations = useMemo(() => {
+    if (!isAuditMode) return visibleConversations || [];
+    return (conversations || []).filter(c => isConversationVisibleToUser(c, inspectedUser));
+  }, [isAuditMode, visibleConversations, conversations, inspectedUser]);
 
   const messagesEndRef = useRef(null);
   const messageContainerRef = useRef(null);
@@ -275,41 +297,41 @@ export const MessagesPage = () => {
   const isSendingRef = useRef(false);
 
   const activeConv = useMemo(() => {
-    // 1. Try finding in visibleConversations
-    const foundVisible = (visibleConversations || []).find(c => c.id === activeConversationId);
+    // 1. Try finding in scopedConversations
+    const foundVisible = (scopedConversations || []).find(c => c.id === activeConversationId);
     if (foundVisible) return foundVisible;
 
-    // 2. If tab is 'dms', pick the first DM strictly from visibleConversations
+    // 2. If tab is 'dms', pick the first DM strictly from scopedConversations
     if (activeTab === 'dms') {
-      const firstDm = (visibleConversations || []).find(c => c.type !== 'channel');
+      const firstDm = (scopedConversations || []).find(c => c.type !== 'channel');
       if (firstDm) return firstDm;
     }
 
-    // 3. If tab is 'channels', pick the first channel strictly from visibleConversations
+    // 3. If tab is 'channels', pick the first channel strictly from scopedConversations
     if (activeTab === 'channels') {
-      const firstChannel = (visibleConversations || []).find(c => c.type === 'channel');
+      const firstChannel = (scopedConversations || []).find(c => c.type === 'channel');
       if (firstChannel) return firstChannel;
     }
 
-    // 4. Default fallback strictly from visibleConversations
-    return (visibleConversations || [])[0] || null;
-  }, [visibleConversations, activeConversationId, activeTab]);
+    // 4. Default fallback strictly from scopedConversations
+    return (scopedConversations || [])[0] || null;
+  }, [scopedConversations, activeConversationId, activeTab]);
 
   const activeIsChannel = Boolean(activeConv?.type === 'channel');
-  const activePartner = useMemo(() => (!activeIsChannel && activeConv ? getDmPartner(activeConv, currentUser, employees) : null), [activeIsChannel, activeConv, currentUser, employees]);
+  const activePartner = useMemo(() => (!activeIsChannel && activeConv ? getDmPartner(activeConv, inspectedUser, employees) : null), [activeIsChannel, activeConv, inspectedUser, employees]);
 
   const handleTabChange = (newTab) => {
     setActiveTab(newTab);
     if (newTab === 'dms') {
       if (!activeConv || activeConv.type === 'channel') {
-        const firstDm = (visibleConversations || []).find(c => c.type !== 'channel');
+        const firstDm = (scopedConversations || []).find(c => c.type !== 'channel');
         if (firstDm) {
           setActiveConversationId(firstDm.id);
         }
       }
     } else if (newTab === 'channels') {
       if (!activeConv || activeConv.type !== 'channel') {
-        const firstChannel = (visibleConversations || []).find(c => c.type === 'channel');
+        const firstChannel = (scopedConversations || []).find(c => c.type === 'channel');
         if (firstChannel) {
           setActiveConversationId(firstChannel.id);
         }
@@ -317,28 +339,28 @@ export const MessagesPage = () => {
     }
   };
 
-  // Auto-mark conversation as read when active or new message arrives
+  // Auto-mark conversation as read when active or new message arrives (skip when Admin is auditing another user)
   useEffect(() => {
-    if (activeConv?.id) {
+    if (activeConv?.id && !isAuditMode) {
       markConversationAsRead(activeConv.id);
     }
-  }, [activeConv?.id, activeConv?.messages?.length]);
+  }, [activeConv?.id, activeConv?.messages?.length, isAuditMode]);
 
   useEffect(() => {
     const handleFocus = () => {
-      if (activeConv?.id) {
+      if (activeConv?.id && !isAuditMode) {
         markConversationAsRead(activeConv.id);
       }
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
-  }, [activeConv?.id]);
+  }, [activeConv?.id, isAuditMode]);
 
   // Filter conversations by active tab and search query with privacy resolution and deduplication
   const filteredConversations = useMemo(() => {
     const q = searchContact.toLowerCase().trim();
     const seenIds = new Set();
-    return (visibleConversations || []).filter(c => {
+    return (scopedConversations || []).filter(c => {
       if (!c || !c.id || seenIds.has(c.id)) return false;
       seenIds.add(c.id);
 
@@ -354,14 +376,14 @@ export const MessagesPage = () => {
         title = (c.channelName || c.name || '').toLowerCase();
         role = (c.description || '').toLowerCase();
       } else {
-        const partner = getDmPartner(c, currentUser, employees);
+        const partner = getDmPartner(c, inspectedUser, employees);
         title = (partner?.name || c.participantName || '').toLowerCase();
         role = (partner?.role || partner?.department || c.participantRole || '').toLowerCase();
       }
       const lastMsg = (c.lastMessage || '').toLowerCase();
       return title.includes(q) || role.includes(q) || lastMsg.includes(q);
     });
-  }, [visibleConversations, activeTab, searchContact, currentUser, employees]);
+  }, [scopedConversations, activeTab, searchContact, inspectedUser, employees]);
 
   // Clean and deduplicate messages to eliminate duplicate keys and repeated bubbles
   const displayMessages = useMemo(() => {
@@ -541,12 +563,12 @@ export const MessagesPage = () => {
   };
 
   const isCurrentSender = (msg) => {
-    if (!msg || !currentUser) return false;
+    if (!msg || !inspectedUser) return false;
     const myIdentifiers = [
-      currentUser._id,
-      currentUser.id,
-      currentUser.employeeCode,
-      currentUser.email
+      inspectedUser._id,
+      inspectedUser.id,
+      inspectedUser.employeeCode,
+      inspectedUser.email
     ].filter(Boolean).map(id => String(id).toLowerCase().trim());
 
     const msgSenderIds = [
@@ -750,7 +772,38 @@ export const MessagesPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {userIsAdmin && (
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 rounded-lg px-2.5 h-[32px]">
+              <Eye size={13.5} className={isAuditMode ? 'text-amber-600 dark:text-amber-400 shrink-0' : 'text-slate-500 shrink-0'} />
+              <select
+                value={selectedAuditEmpId}
+                onChange={(e) => setSelectedAuditEmpId(e.target.value)}
+                className="bg-transparent border-0 outline-none text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer max-w-[190px]"
+                title="Admin Conversation Audit: View any employee's chats & deleted messages"
+              >
+                <option value="" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                  My Messages (Admin)
+                </option>
+                {(employees || [])
+                  .filter(emp => {
+                    if (isEmployeeArchived(emp)) return false;
+                    const eId = String(emp._id || emp.id || emp.employeeCode || '');
+                    const myId = String(currentUser?._id || currentUser?.id || currentUser?.employeeCode || '');
+                    return eId && eId !== myId;
+                  })
+                  .map(emp => {
+                    const val = String(emp._id || emp.id || emp.employeeCode);
+                    return (
+                      <option key={val} value={val} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                        {emp.name} ({emp.employeeCode || emp.role || 'Staff'})
+                      </option>
+                    );
+                  })}
+              </select>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setIsHistoryOpen(true)}
@@ -828,10 +881,10 @@ export const MessagesPage = () => {
               filteredConversations.map(conv => {
                 const isSelected = activeConv?.id === conv.id;
                 const isChannel = conv.type === 'channel';
-                const partner = !isChannel ? getDmPartner(conv, currentUser, employees) : null;
+                const partner = !isChannel ? getDmPartner(conv, inspectedUser, employees) : null;
                 const displayName = isChannel ? (conv.channelName || conv.name) : (partner?.name || conv.participantName || 'Colleague');
                 const displayAvatar = isChannel ? null : (partner?.avatar || conv.participantAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100');
-                const unreadCount = getUnreadCountForUser(conv, currentUser);
+                const unreadCount = getUnreadCountForUser(conv, inspectedUser);
 
                 return (
                   <div
@@ -1196,6 +1249,25 @@ export const MessagesPage = () => {
                   </div>
                 )}
 
+                {/* Admin Conversation Audit Banner */}
+                {isAuditMode && (
+                  <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs shrink-0">
+                    <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold min-w-0">
+                      <Eye size={14} className="shrink-0 text-amber-600" />
+                      <span className="truncate">
+                        Admin Audit View: Inspecting <strong>{inspectedUser?.name}&apos;s</strong> Messages (Read-Only • Deleted messages visible)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAuditEmpId('')}
+                      className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold border-0 cursor-pointer shrink-0"
+                    >
+                      Back to My Chats
+                    </button>
+                  </div>
+                )}
+
                 {/* Message Stream */}
                 <div ref={messageContainerRef} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3 bg-slate-100/50 dark:bg-[#0b1329]">
                   {displayMessages.length === 0 ? (
@@ -1246,11 +1318,31 @@ export const MessagesPage = () => {
                           )}
 
                           {/* Bubble Container */}
+                          {msg.isDeletedForEveryone && !userIsAdmin ? (
+                            <div className={`p-2.5 px-3.5 text-[12.5px] italic flex items-center gap-2 border ${
+                              outgoing
+                                ? 'rounded-2xl rounded-tr-xs bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-300/70 dark:border-slate-700'
+                                : 'rounded-2xl rounded-tl-xs bg-slate-100 dark:bg-[#141f38] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/80'
+                            }`}>
+                              <Trash2 size={13} className="shrink-0 opacity-70" />
+                              <span>This message was deleted</span>
+                            </div>
+                          ) : (
                           <div className={`p-3 px-4 text-[13px] leading-relaxed shadow-xs ${
-                            outgoing
-                              ? 'rounded-2xl rounded-tr-xs bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
-                              : 'rounded-2xl rounded-tl-xs bg-white dark:bg-[#1a2744] text-slate-800 dark:text-slate-100 border border-slate-200/90 dark:border-slate-700/80 shadow-xs'
+                            msg.isDeletedForEveryone && userIsAdmin
+                              ? 'rounded-2xl bg-rose-50/90 dark:bg-rose-950/40 text-slate-800 dark:text-slate-100 border-2 border-dashed border-rose-400 dark:border-rose-700'
+                              : outgoing
+                                ? 'rounded-2xl rounded-tr-xs bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
+                                : 'rounded-2xl rounded-tl-xs bg-white dark:bg-[#1a2744] text-slate-800 dark:text-slate-100 border border-slate-200/90 dark:border-slate-700/80 shadow-xs'
                           }`}>
+                            {msg.isDeletedForEveryone && userIsAdmin && (
+                              <div className="mb-1.5 pb-1 border-b border-rose-200 dark:border-rose-800/70 flex items-center gap-1.5 text-[10.5px] font-extrabold text-rose-600 dark:text-rose-400">
+                                <Trash2 size={11} />
+                                <span>
+                                  Deleted for Everyone{msg.deletedBy?.name ? ` • by ${msg.deletedBy.name}` : ''}
+                                </span>
+                              </div>
+                            )}
                             {/* Text Content */}
                             {msg.text && (
                               <div className="whitespace-pre-wrap break-words">{msg.text}</div>
@@ -1314,6 +1406,7 @@ export const MessagesPage = () => {
                               </div>
                             )}
                           </div>
+                          )}
 
                           {/* Message Reactions Pills */}
                           {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
@@ -1390,7 +1483,7 @@ export const MessagesPage = () => {
                               )}
                             </div>
 
-                            {(outgoing || currentUser?.role === 'admin' || currentUser?.isAdmin) && (
+                            {!msg.isDeletedForEveryone && !isAuditMode && (outgoing || userIsAdmin) && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteMessage(msg.id)}
@@ -1496,7 +1589,21 @@ export const MessagesPage = () => {
                   )}
                 </div>
 
-                {/* ── Chat Input Bar (Permanently Sticky & Shift-Gated) ── */}
+                {/* ── Chat Input Bar (Hidden in Read-Only Admin Audit Mode) ── */}
+                {isAuditMode ? (
+                  <div className="p-3 px-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#111c35] flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 shrink-0">
+                    <span className="font-semibold">
+                      🔒 Read-Only Audit Mode — Viewing <strong>{inspectedUser?.name}&apos;s</strong> chat history (sending disabled).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAuditEmpId('')}
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold border-0 cursor-pointer shrink-0"
+                    >
+                      Exit Audit View
+                    </button>
+                  </div>
+                ) : (
                 <form
                   onSubmit={handleSend}
                   className="p-2 sm:p-3 px-2.5 sm:px-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center gap-1.5 sm:gap-2 bg-white dark:bg-[#111c35] shrink-0"
@@ -1560,6 +1667,7 @@ export const MessagesPage = () => {
                     <Send size={15} />
                   </button>
                 </form>
+                )}
               </>
             );
           })()}
