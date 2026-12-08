@@ -1618,17 +1618,42 @@ export const TeamOperationsPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-[18px] pb-[30px]">
-      {/* ── HEADER BANNER ── */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 py-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-[19px] font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
-            Live Operations & Shift Controls
-          </h1>
-          <span className="text-[11px] font-semibold bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-            <span className="w-[5px] h-[5px] rounded-full bg-emerald-500" />
-            Real-Time Sync
-          </span>
+    <div className="flex flex-col gap-3.5 pb-6">
+      {/* ── COMPACT HEADER + VIEW SWITCHER ── */}
+      <div className="flex items-center justify-between flex-wrap gap-3 py-1">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+              Team Activity
+            </h1>
+            <span className="text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full inline-flex items-center gap-1 border border-emerald-200/70 dark:border-emerald-900">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Live
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-lg">
+            <button
+              onClick={() => setViewMode('live')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${viewMode === 'live'
+                ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-2xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-transparent'
+                }`}
+            >
+              <span>Live Today</span>
+            </button>
+
+            <button
+              onClick={() => setViewMode('audit')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${viewMode === 'audit'
+                ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-2xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-transparent'
+                }`}
+            >
+              <History size={13} />
+              <span>History & Audit</span>
+            </button>
+          </div>
         </div>
 
         <button
@@ -1637,35 +1662,10 @@ export const TeamOperationsPage = () => {
             setSyncTick(t => t + 1);
             addToast('Refreshed live shift data', 'info');
           }}
-          className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all"
+          className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors"
         >
           <RefreshCw size={13} />
-          <span>Sync Now</span>
-        </button>
-      </div>
-
-      {/* ── TOP VIEW MODE SWITCHER (Live Operations vs Historical Audit Hub) ── */}
-      <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl w-fit shrink-0">
-        <button
-          onClick={() => setViewMode('live')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-0 ${viewMode === 'live'
-            ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-sm'
-            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-transparent'
-            }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Live Operations (Today)</span>
-        </button>
-
-        <button
-          onClick={() => setViewMode('audit')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-0 ${viewMode === 'audit'
-            ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-sm'
-            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 bg-transparent'
-            }`}
-        >
-          <History size={14} className="text-sky-600 dark:text-sky-400" />
-          <span>Shift & Activity Audit Hub (Historical Explorer)</span>
+          <span>Refresh</span>
         </button>
       </div>
 
@@ -1843,20 +1843,18 @@ export const TeamOperationsPage = () => {
           </div>
 
           {/* ── LIVE OPERATIONS TABLE ── */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-3 font-bold">Employee</th>
-                    <th className="px-4 py-3 font-bold">Work Mode</th>
-                    <th className="px-4 py-3 font-bold">Department</th>
-                    <th className="px-4 py-3 font-bold">Shift Status</th>
-                    <th className="px-4 py-3 font-bold">Punch Times</th>
-                    <th className="px-4 py-3 font-bold">Net Work Time</th>
-                    <th className="px-4 py-3 font-bold">Active Running Task</th>
-                    <th className="px-4 py-3 font-bold">Tasks Today</th>
-                    <th className="px-4 py-3 font-bold text-right sticky right-0 z-10 bg-slate-50 dark:bg-slate-800/80 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">Admin Overrides</th>
+                  <tr className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <th className="px-4 py-2.5 font-bold">Employee</th>
+                    <th className="px-4 py-2.5 font-bold">Status</th>
+                    <th className="px-4 py-2.5 font-bold">Punch Times</th>
+                    <th className="px-4 py-2.5 font-bold">Work Time</th>
+                    <th className="px-4 py-2.5 font-bold">Active Task</th>
+                    <th className="px-4 py-2.5 font-bold">Tasks Today</th>
+                    <th className="px-4 py-2.5 font-bold text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1876,50 +1874,33 @@ export const TeamOperationsPage = () => {
                       return (
                         <tr
                           key={emp._id}
-                          className={`border-b border-slate-100 dark:border-slate-800 transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/50 ${item.isClockedIn ? (item.isOnBreak ? 'bg-amber-50/20 dark:bg-amber-950/20' : 'bg-emerald-50/20 dark:bg-emerald-950/20') : 'bg-white dark:bg-slate-900'
-                            }`}
+                          className="border-b border-slate-100 dark:border-slate-800 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 bg-white dark:bg-slate-900"
                         >
-                          {/* Employee Info */}
+                          {/* Employee Info (with compact Dept & Mode subtitle) */}
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2.5">
                               <img
                                 src={emp.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
                                 alt={emp.name}
-                                className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+                                className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                               />
-                              <div>
-                                <div className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                                  <span>{emp.name}</span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                                  <span className="truncate">{emp.name}</span>
                                   {isCur && (
-                                    <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 rounded-full leading-tight">
+                                    <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 px-1.5 py-0 rounded-full leading-tight">
                                       You
                                     </span>
                                   )}
+                                  <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                                    {emp.workingMode === 'Remote' ? '• Remote' : emp.workingMode === 'Hybrid' ? '• Hybrid' : ''}
+                                  </span>
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {emp.role || 'Member'} • <span className="text-slate-400 dark:text-slate-500">#{emp.employeeCode || emp._id}</span>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  {item.department} • {emp.employeeCode || emp._id}
                                 </div>
                               </div>
                             </div>
-                          </td>
-
-                          {/* Working Mode Badge */}
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-[3px] rounded-md text-[11px] font-bold border ${emp.workingMode === 'Remote'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                              : emp.workingMode === 'Hybrid'
-                                ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
-                                : 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800'
-                              }`}>
-                              <span>{emp.workingMode === 'Remote' ? '🏡 Remote' : emp.workingMode === 'Hybrid' ? '🔄 Hybrid' : '🏢 Office'}</span>
-                            </span>
-                          </td>
-
-                          {/* Department */}
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-semibold">
-                            <span className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-[3px] rounded text-[11px]">
-                              {item.department}
-                            </span>
                           </td>
 
                           {/* Shift Status */}
@@ -2168,7 +2149,7 @@ export const TeamOperationsPage = () => {
                     })
                   ) : (
                     <tr>
-                      <td colSpan="9" className="text-center py-9 text-slate-400 dark:text-slate-500">
+                      <td colSpan="7" className="text-center py-9 text-slate-400 dark:text-slate-500">
                         <Users size={32} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
                         <div className="text-[13px] font-bold text-slate-600 dark:text-slate-300">
                           No employees match filter
