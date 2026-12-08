@@ -855,6 +855,7 @@ export const DashboardPage = () => {
             ? Number(at.todayWorkSeconds)
             : 0);
         let liveTaskSecs = Math.min(taskBase + elapsed, 14 * 3600);
+        if (workSecs > 0) liveTaskSecs = Math.min(liveTaskSecs, workSecs);
         runningTask = {
           _id: at.taskId,
           id: at.taskId,
@@ -872,9 +873,10 @@ export const DashboardPage = () => {
           liveDurationText: formatSeconds(liveTaskSecs)
         };
       } else {
-        const liveTaskSecs = (at.accumulatedTodaySeconds !== undefined && at.accumulatedTodaySeconds !== null)
+        let liveTaskSecs = (at.accumulatedTodaySeconds !== undefined && at.accumulatedTodaySeconds !== null)
           ? Number(at.accumulatedTodaySeconds)
           : ((at.todayWorkSeconds !== undefined && at.todayWorkSeconds !== null) ? Number(at.todayWorkSeconds) : 0);
+        if (workSecs > 0) liveTaskSecs = Math.min(liveTaskSecs, workSecs);
         runningTask = {
           _id: at.taskId,
           id: at.taskId,
@@ -918,6 +920,7 @@ export const DashboardPage = () => {
 
       if (baseRunningTask && isClockedIn && !isClockedOut && !isOnLeave && !isTaskActuallyCompleted(baseRunningTask)) {
         let liveTaskSecs = getTaskTodaySeconds(baseRunningTask, todayStr, Date.now(), isClockedIn, effectiveOnBreak);
+        if (workSecs > 0) liveTaskSecs = Math.min(liveTaskSecs, workSecs);
         runningTask = {
           ...baseRunningTask,
           liveTaskSecs,
@@ -1917,8 +1920,11 @@ export const DashboardPage = () => {
         const wElapsed = (wRunning && wStartTs >= todayMidnightMs && wStartTs <= Date.now())
           ? Math.max(0, Math.floor((Date.now() - wStartTs) / 1000))
           : 0;
-        const wTodaySecs = wBaseToday + wElapsed;
-        const wTotalSecs = Math.max(Number(wTimer?.accumulatedSeconds || 0) + wElapsed, wTodaySecs);
+        const rawWTodaySecs = wBaseToday + wElapsed;
+        const shiftCap = isViewingOtherEmployee ? (activeEmpState?.workSecs || 0) : (workSeconds || activeEmpState?.workSecs || 0);
+        const wTodaySecs = shiftCap > 0 ? Math.min(rawWTodaySecs, shiftCap) : rawWTodaySecs;
+        const wCappedElapsed = Math.max(0, wTodaySecs - wBaseToday);
+        const wTotalSecs = Math.max(Number(wTimer?.accumulatedSeconds || 0) + wCappedElapsed, wTodaySecs);
 
         const teammateNames = [];
         if (Array.isArray(task.assignees)) {
@@ -3287,7 +3293,8 @@ export const DashboardPage = () => {
                       const isDone = isTaskActuallyCompleted(task);
                       const isRunning = Boolean(!isDone && displayActiveTask && String(displayActiveTask._id) === String(task._id) && displayActiveTask.timerRunning);
                       const isOverdue = !isDone && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
-                      const liveSecs = isRunning ? (displayActiveTask.liveTodaySeconds ?? getTaskTodaySeconds(task, todayStr)) : 0;
+                      const rawLiveSecs = isRunning ? (displayActiveTask.liveTodaySeconds ?? getTaskTodaySeconds(task, todayStr)) : 0;
+                      const liveSecs = (isRunning && currentShiftSecs > 0) ? Math.min(rawLiveSecs, currentShiftSecs) : rawLiveSecs;
                       const statusLabel = isDone ? 'Completed' : (isRunning ? 'Running' : (task.status === 'in_progress' ? 'In Progress' : (task.status === 'on_hold' ? 'On Hold' : 'Incomplete')));
                       return (
                         <tr
