@@ -751,25 +751,15 @@ export const MessagesPage = () => {
   return (
     <div className="flex flex-col gap-2.5 h-[calc(100vh-105px)] max-h-[calc(100vh-105px)] select-none overflow-hidden">
 
-      {/* Top Header Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 bg-white dark:bg-[#101b33] p-2.5 px-4 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs min-h-[58px] shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 flex items-center justify-center border border-blue-200/80 dark:border-blue-900/60 shadow-xs">
-            <MessageSquare size={17} />
+      {/* Compact Top Toolbar */}
+      <div className="flex items-center justify-between flex-wrap gap-2 bg-white dark:bg-[#101b33] py-2 px-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 flex items-center justify-center border border-blue-200/70 dark:border-blue-900/60">
+            <MessageSquare size={15} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="m-0 text-sm font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
-                Team Chat & Workspace Channels
-              </h1>
-              <span className="text-[10px] py-0.5 px-2 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200 dark:border-emerald-800/80">
-                ● Live DB Sync
-              </span>
-            </div>
-            <p className="m-0 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Department channels, private direct messages, photos, videos & project files
-            </p>
-          </div>
+          <h1 className="m-0 text-sm font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+            Team Chat
+          </h1>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -807,20 +797,20 @@ export const MessagesPage = () => {
           <button
             type="button"
             onClick={() => setIsHistoryOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 text-xs font-bold cursor-pointer shadow-xs transition-all"
-            title="View Calls & Screen Sharing History (MongoDB Atlas)"
+            className="inline-flex items-center gap-1.5 px-2.5 h-[32px] rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 text-xs font-bold cursor-pointer transition-all"
+            title="Call & Screen Share History"
           >
             <History size={14} />
-            <span>Call & Screen History</span>
+            <span className="hidden sm:inline">History</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsNewConvOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white border-0 text-xs font-bold cursor-pointer shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-lg bg-blue-600 hover:bg-blue-700 text-white border-0 text-xs font-bold cursor-pointer shadow-xs transition-all"
           >
-            <Plus size={15} />
-            <span>New Chat / Channel</span>
+            <Plus size={14} />
+            <span>New</span>
           </button>
         </div>
       </div>
@@ -1031,9 +1021,9 @@ export const MessagesPage = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* 1-Click WhatsApp-Style Voice & Video Call / Huddle Buttons */}
-                    {(() => {
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* 1-Click Voice & Video Call / Huddle Buttons (hidden in Read-Only Audit Mode) */}
+                    {!isAuditMode && (() => {
                       const isAnyCallActive = callState !== 'idle';
                       const isChannelHuddleActive = Boolean(activeIsChannel && (liveHuddlesByConv?.[String(activeConv?.id)]?.length > 0));
                       const isPartnerBusy = !activeIsChannel && isPartnerOnAnotherCall(activePartner);
@@ -1138,8 +1128,8 @@ export const MessagesPage = () => {
                       <span className="hidden lg:inline">Find</span>
                     </button>
 
-                    {/* Screen Share Button */}
-                    {(() => {
+                    {/* Screen Share Button (hidden in Read-Only Audit Mode) */}
+                    {!isAuditMode && (() => {
                       const isInCall = callState !== 'idle';
                       const isSameCallConv = isInCall && activeCallConv?.id && activeConv?.id && String(activeCallConv.id) === String(activeConv.id);
                       const isPartnerBusyForShare = !isInCall && !activeIsChannel && isPartnerOnAnotherCall(activePartner);
@@ -1245,25 +1235,6 @@ export const MessagesPage = () => {
                     >
                       <Eye size={13} />
                       <span>Watch Stream</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Admin Conversation Audit Banner */}
-                {isAuditMode && (
-                  <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs shrink-0">
-                    <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold min-w-0">
-                      <Eye size={14} className="shrink-0 text-amber-600" />
-                      <span className="truncate">
-                        Admin Audit View: Inspecting <strong>{inspectedUser?.name}&apos;s</strong> Messages (Read-Only • Deleted messages visible)
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAuditEmpId('')}
-                      className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold border-0 cursor-pointer shrink-0"
-                    >
-                      Back to My Chats
                     </button>
                   </div>
                 )}
@@ -1563,33 +1534,7 @@ export const MessagesPage = () => {
                   </div>
                 )}
 
-                {/* Privacy & Recipient Confirmation Indicator */}
-                <div className={`px-4 py-2 border-t text-xs flex items-center justify-between select-none shrink-0 ${
-                  activeIsChannel
-                    ? 'bg-slate-50 dark:bg-[#0c1427] border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                    : 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
-                }`}>
-                  <div className="flex items-center gap-1.5 font-bold truncate">
-                    {activeIsChannel ? (
-                      <>
-                        <Hash size={14} className="text-blue-600 dark:text-sky-400 shrink-0" />
-                        <span>Channel Broadcast: Posting to <strong>{headerTitle}</strong> (All channel members will receive this)</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>Private Direct Message: Sharing strictly with <strong>{headerTitle}</strong> (Never visible in General)</span>
-                      </>
-                    )}
-                  </div>
-                  {!activeIsChannel && (
-                    <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 font-extrabold border border-emerald-300 dark:border-emerald-700 shrink-0">
-                      Private DM
-                    </span>
-                  )}
-                </div>
-
-                {/* ── Chat Input Bar (Hidden in Read-Only Admin Audit Mode) ── */}
+                {/* ── Chat Input Bar (Single Clean Read-Only Bar in Audit Mode) ── */}
                 {isAuditMode ? (
                   <div className="p-3 px-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#111c35] flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 shrink-0">
                     <span className="font-semibold">
