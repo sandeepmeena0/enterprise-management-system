@@ -259,12 +259,6 @@ const updateEmployee = asyncHandler(async (req, res) => {
   orConditions.push({ employeeCode: cleanId.toUpperCase().replace(/-/g, '_') });
   orConditions.push({ email: cleanId.toLowerCase() });
 
-  if (payload.employeeCode) {
-    const cleanCode = String(payload.employeeCode).trim().toUpperCase();
-    orConditions.push({ employeeCode: cleanCode });
-    orConditions.push({ employeeCode: cleanCode.replace(/_/g, '-') });
-    orConditions.push({ employeeCode: cleanCode.replace(/-/g, '_') });
-  }
   if (payload.email) {
     orConditions.push({ email: String(payload.email).trim().toLowerCase() });
   }
@@ -283,6 +277,25 @@ const updateEmployee = asyncHandler(async (req, res) => {
   const existingEmployee = await Employee.findOne({ $or: orConditions });
   if (!existingEmployee) {
     return res.status(404).json({ success: false, message: 'Employee not found' });
+  }
+
+  // Normalize & check duplicate employeeCode when Admin changes EMP- -> DEV-/DM-/HR-/ADM-
+  const oldEmployeeCode = String(existingEmployee.employeeCode || '').trim().toUpperCase();
+  const nextEmployeeCode = payload.employeeCode ? String(payload.employeeCode).trim().toUpperCase() : oldEmployeeCode;
+  if (payload.employeeCode) {
+    payload.employeeCode = nextEmployeeCode;
+    if (nextEmployeeCode && nextEmployeeCode !== oldEmployeeCode) {
+      const conflictEmp = await Employee.findOne({
+        employeeCode: nextEmployeeCode,
+        _id: { $ne: existingEmployee._id }
+      }).select('name employeeCode').lean();
+      if (conflictEmp) {
+        return res.status(409).json({
+          success: false,
+          message: `Employee ID "${nextEmployeeCode}" is already assigned to ${conflictEmp.name}`
+        });
+      }
+    }
   }
 
   // Strict authorization: non-privileged users can ONLY edit their own non-privileged profile fields
@@ -378,6 +391,47 @@ const updateEmployee = asyncHandler(async (req, res) => {
   );
   if (!employee) {
     return res.status(404).json({ success: false, message: 'Employee not found' });
+  }
+
+  // Cascade-migrate historical records when employeeCode changes (e.g. EMP-005 -> ADM-002 / DEV-003)
+  if (oldEmployeeCode && nextEmployeeCode && oldEmployeeCode !== nextEmployeeCode) {
+    try {
+      const Attendance = require('../models/Attendance');
+      const Leave = require('../models/Leave');
+      const Document = require('../models/Document');
+      const Timesheet = require('../../work/models/Timesheet');
+      const Task = require('../../work/models/Task');
+      const Conversation = require('../../crm/models/Conversation');
+
+      await Promise.allSettled([
+        Attendance.updateMany({ employeeCode: oldEmployeeCode }, { $set: { employeeCode: nextEmployeeCode } }),
+        Leave.updateMany({ employeeCode: oldEmployeeCode }, { $set: { employeeCode: nextEmployeeCode } }),
+        Document.updateMany({ employeeCode: oldEmployeeCode }, { $set: { employeeCode: nextEmployeeCode } }),
+        Timesheet.updateMany({ employeeCode: oldEmployeeCode }, { $set: { employeeCode: nextEmployeeCode } }),
+        Task.updateMany(
+          { assignedToIds: oldEmployeeCode },
+          { $set: { 'assignedToIds.$[el]': nextEmployeeCode } },
+          { arrayFilters: [{ el: oldEmployeeCode }] }
+        ),
+        Task.updateMany(
+          { 'assignees.employeeCode': oldEmployeeCode },
+          { $set: { 'assignees.$[el].employeeCode': nextEmployeeCode } },
+          { arrayFilters: [{ 'el.employeeCode': oldEmployeeCode }] }
+        ),
+        Conversation.updateMany(
+          { participants: oldEmployeeCode },
+          { $set: { 'participants.$[el]': nextEmployeeCode } },
+          { arrayFilters: [{ el: oldEmployeeCode }] }
+        ),
+        Conversation.updateMany(
+          { members: oldEmployeeCode },
+          { $set: { 'members.$[el]': nextEmployeeCode } },
+          { arrayFilters: [{ el: oldEmployeeCode }] }
+        )
+      ]);
+    } catch (cascadeErr) {
+      console.warn('[EmployeeUpdate] Non-fatal code cascade warning:', cascadeErr.message);
+    }
   }
 
   // 🔒 Force Logout on all devices if account was relieved, resigned, or deactivated

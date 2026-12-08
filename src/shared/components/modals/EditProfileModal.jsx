@@ -276,6 +276,18 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
       };
 
       if (targetEmp?._id) {
+        const oldCode = String(targetEmp.employeeCode || '').trim().toUpperCase();
+        const newCode = String(payload.employeeCode || '').trim().toUpperCase();
+        if (oldCode && newCode && oldCode !== newCode && typeof localStorage !== 'undefined') {
+          try {
+            const salaryMap = JSON.parse(localStorage.getItem('EMS_SALARY_MAP') || '{}');
+            if (salaryMap[oldCode] && !salaryMap[newCode]) {
+              salaryMap[newCode] = salaryMap[oldCode];
+              delete salaryMap[oldCode];
+              localStorage.setItem('EMS_SALARY_MAP', JSON.stringify(salaryMap));
+            }
+          } catch (_) {}
+        }
         await updateEmployee(targetEmp._id, payload);
       } else {
         await updateUserProfile(payload);
