@@ -2,6 +2,13 @@
 @import "tailwindcss/utilities.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@layer base {
+  button {
+    background-color: transparent;
+    border-width: 0;
+  }
+}
+
 :root {
   color-scheme: light;
   --font-main: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

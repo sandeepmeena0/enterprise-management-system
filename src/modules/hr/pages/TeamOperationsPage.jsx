@@ -2069,12 +2069,12 @@ export const TeamOperationsPage = () => {
                           </td>
 
                           {/* Total Task Time Today */}
-                          <td className="px-4 py-3.5 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => handleOpenDayLog(item)}
                               title="Click to inspect today's task & shift timeline"
-                              className="text-left group"
+                              className="text-left group border-0 bg-transparent px-2 py-1 -mx-2 -my-1 rounded-lg cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors"
                             >
                               <div className={`font-bold text-[12.5px] tabular-nums group-hover:underline ${item.totalTaskSeconds > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`}>
                                 {item.totalTaskDurationText || '00m 00s'}
@@ -2085,8 +2085,8 @@ export const TeamOperationsPage = () => {
                             </button>
                           </td>
 
-                          {/* Admin / Shift Control Actions (strictly gated by Force Clock-Out / Shift Control permission) */}
-                          <td className="px-4 py-3 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.25)]">
+                          {/* Admin / Shift Control Actions */}
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               {/* Emergency Clock-In (Only if user has Shift Control permission or own row) */}
                               {!item.isClockedIn && (hasShiftControlPermission || isSelfEmployee(emp)) && (
