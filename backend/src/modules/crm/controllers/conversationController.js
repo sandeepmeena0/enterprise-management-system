@@ -603,6 +603,15 @@ exports.deleteMessage = async (req, res) => {
     if (Array.isArray(conv.messages)) {
       const targetMsg = conv.messages.find(m => m && String(m.id) === String(messageId));
       if (targetMsg) {
+        const actor = req.user;
+        if (actor) {
+          const isActorAdmin = Boolean(actor.isAdmin || actor.isSuperAdmin || String(actor.systemRole || '').toLowerCase() === 'admin');
+          const actorIds = [actor._id, actor.id, actor.employeeCode, actor.email].filter(Boolean).map(v => String(v).toLowerCase().trim());
+          const msgIds = [targetMsg.senderId, targetMsg.senderCode, targetMsg.senderEmail].filter(Boolean).map(v => String(v).toLowerCase().trim());
+          if (!isActorAdmin && !msgIds.some(idStr => actorIds.includes(idStr))) {
+            return res.status(403).json({ success: false, message: 'You can only delete your own messages.' });
+          }
+        }
         targetMsg.isDeletedForEveryone = true;
         targetMsg.deletedAt = Date.now();
         targetMsg.deletedBy = {
