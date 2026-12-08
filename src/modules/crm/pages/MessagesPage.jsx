@@ -1206,7 +1206,8 @@ export const MessagesPage = () => {
                   </div>
                 )}
 
-                {/* Live Voice Huddle & Walkie-Talkie Intercom Bar */}
+                {/* Live Voice Huddle & Walkie-Talkie Intercom Bar (hidden in Read-Only Audit Mode unless already in a call) */}
+                {(!isAuditMode || callState !== 'idle') && (
                 <LiveVoiceHuddleBar
                   activeConv={activeConv}
                   currentUser={currentUser}
@@ -1216,9 +1217,10 @@ export const MessagesPage = () => {
                   employees={employees}
                   sendMessage={sendMessage}
                 />
+                )}
 
                 {/* Incoming Screen Share Alert Banner for Viewers */}
-                {activeScreenShare && String(activeScreenShare.hostId) !== String(currentUser?._id || currentUser?.id || currentUser?.employeeCode) && (
+                {!isAuditMode && activeScreenShare && String(activeScreenShare.hostId) !== String(currentUser?._id || currentUser?.id || currentUser?.employeeCode) && (
                   <div className="shrink-0 p-2.5 px-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-between shadow-xs border-b border-indigo-400/30 animate-fadeIn">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping shrink-0" />
@@ -1389,8 +1391,10 @@ export const MessagesPage = () => {
                                   <button
                                     key={rIdx}
                                     type="button"
-                                    onClick={() => handleReactToMessage(msg.id, r.emoji)}
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer transition-transform hover:scale-105 shadow-2xs ${
+                                    onClick={() => { if (!isAuditMode) handleReactToMessage(msg.id, r.emoji); }}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs ${
+                                      isAuditMode ? 'cursor-default' : 'cursor-pointer transition-transform hover:scale-105'
+                                    } ${
                                       hasReacted
                                         ? 'bg-blue-100 dark:bg-blue-950/80 border-blue-400 dark:border-blue-700 text-blue-700 dark:text-blue-300'
                                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
@@ -1422,7 +1426,8 @@ export const MessagesPage = () => {
                               )
                             )}
 
-                            {/* Emoji Reaction Trigger */}
+                            {/* Emoji Reaction Trigger (hidden in Audit Mode or deleted messages) */}
+                            {!isAuditMode && !msg.isDeletedForEveryone && (
                             <div className="relative">
                               <button
                                 type="button"
@@ -1453,6 +1458,7 @@ export const MessagesPage = () => {
                                 </div>
                               )}
                             </div>
+                            )}
 
                             {!msg.isDeletedForEveryone && !isAuditMode && (outgoing || userIsAdmin) && (
                               <button
