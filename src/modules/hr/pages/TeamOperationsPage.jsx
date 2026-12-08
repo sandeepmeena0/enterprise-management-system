@@ -40,7 +40,7 @@ import { useToast } from '../../../shared/context/ToastContext';
 import { hrService } from '../services/hrService';
 import { getCollection, saveCollection, KEYS } from '../../../shared/services/storageService';
 import { DayTimeLogModal } from '../../../shared/components/modals/DayTimeLogModal';
-import { getUserModulePermissions, isHRorAdmin as checkIsHRorAdmin, isAdmin as checkIsAdmin, canAccessModule, canForceClockOut, isEmployeeArchived, getEmployeeLeftDate } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isHRorAdmin as checkIsHRorAdmin, isAdmin as checkIsAdmin, isTeamLeader as checkIsTeamLeader, isEmployeeInLeaderTeam, canAccessModule, canForceClockOut, isEmployeeArchived, getEmployeeLeftDate } from '../../../shared/utils/permissionUtils';
 import { subscribeToSyncEvents } from '../../../shared/services/realtimeSyncService';
 import { calculateShiftWorkSeconds, calculateAutoOvertimeSeconds, getTaskTodaySeconds, getLocalDateString, getIstTimeString, readTimerStorage, normalizePunchSessions, performShiftClockOut, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getUserDailyTaskBreakdown } from '../../../shared/utils/timerUtils';
 import { exportToCSV } from '../../../shared/utils/exportUtils';
@@ -67,6 +67,7 @@ export const TeamOperationsPage = () => {
   const { addToast } = useToast();
 
   const isPrivileged = isHRorAdmin || checkIsHRorAdmin(currentUser) || checkIsAdmin(currentUser) || currentUser?.isDelegatedAdmin;
+  const isTeamLeadScoped = useMemo(() => !isPrivileged && checkIsTeamLeader(currentUser), [isPrivileged, currentUser]);
   // Strict Force Clock-Out & Shift Control permission check (view-only Live Ops users CANNOT control others!)
   const hasShiftControlPermission = useMemo(() => canForceClockOut(currentUser), [currentUser]);
   const isSelfEmployee = useCallback((emp) => {
@@ -833,9 +834,10 @@ export const TeamOperationsPage = () => {
     const allTimesheets = getCollection(KEYS.TIMESHEETS, []);
     return (employees || [])
       .filter(emp => !isEmployeeArchived(emp, todayStr))
+      .filter(emp => !isTeamLeadScoped || isEmployeeInLeaderTeam(currentUser, emp))
       .map(emp => getEmployeeTodayState(emp, allTimesheets))
       .filter(Boolean);
-  }, [employees, getEmployeeTodayState, syncTick, todayStr]);
+  }, [employees, getEmployeeTodayState, syncTick, todayStr, isTeamLeadScoped, currentUser]);
 
   // Overall KPI counts
   const kpiStats = useMemo(() => {
@@ -1387,12 +1389,14 @@ export const TeamOperationsPage = () => {
     const isToday = targetDate === todayStr;
     const allTimesheets = getCollection(KEYS.TIMESHEETS, []);
 
-    let filteredEmployees = (employees || []).filter(e => {
-      if (selectedAuditEmpId && selectedAuditEmpId !== 'all') return true;
-      if (!isEmployeeArchived(e, todayStr)) return true;
-      const leftDate = getEmployeeLeftDate(e);
-      return Boolean(leftDate && selectedAuditDate <= leftDate);
-    });
+    let filteredEmployees = (employees || [])
+      .filter(e => !isTeamLeadScoped || isEmployeeInLeaderTeam(currentUser, e))
+      .filter(e => {
+        if (selectedAuditEmpId && selectedAuditEmpId !== 'all') return true;
+        if (!isEmployeeArchived(e, todayStr)) return true;
+        const leftDate = getEmployeeLeftDate(e);
+        return Boolean(leftDate && selectedAuditDate <= leftDate);
+      });
     if (selectedAuditEmpId && selectedAuditEmpId !== 'all') {
       filteredEmployees = filteredEmployees.filter(e =>
         String(e._id) === String(selectedAuditEmpId) ||

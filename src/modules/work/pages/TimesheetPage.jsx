@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useWork } from '../context/WorkContext';
 import { useAuth } from '../../../shared/context/AuthContext';
-import { isHRorAdmin, canExportData, canViewAllTimesheets } from '../../../shared/utils/permissionUtils';
+import { isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, canExportData, canViewAllTimesheets } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesProject, matchesDateRange, matchesSearch } from '../../../shared/utils/filterUtils';
 import { ActiveTimerCard } from '../components/timesheet/ActiveTimerCard';
 import { TimesheetTable } from '../components/timesheet/TimesheetTable';
@@ -40,17 +40,41 @@ export const TimesheetPage = () => {
   } = useWork();
   const { currentUser } = useAuth();
   const isPrivileged = React.useMemo(() => isHRorAdmin(currentUser) || canViewAllTimesheets(currentUser), [currentUser]);
-  const canExport = React.useMemo(() => canExportData(currentUser, 'tasks') || isPrivileged, [currentUser, isPrivileged]);
+  const isTLScoped = React.useMemo(() => !isPrivileged && isTeamLeader(currentUser), [isPrivileged, currentUser]);
+  const canExport = React.useMemo(() => canExportData(currentUser, 'tasks') || isPrivileged || isTLScoped, [currentUser, isPrivileged, isTLScoped]);
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
 
-  // Strictly scoped timesheets for privacy (regular employees only see their own timesheets) + Active Filters
+  // Strictly scoped timesheets for privacy (regular employees only see own; TL sees own team; Admin/HR see all)
   const displayTimesheets = React.useMemo(() => {
     let list = timesheets || [];
 
-    // 1. Regular employee privacy scoping
-    if (!isPrivileged && currentUser) {
+    // 1. Role-based privacy scoping
+    if (isTLScoped && currentUser) {
+      list = list.filter(ts => {
+        const matchedEmp = (employees || []).find(emp =>
+          (ts.employeeId && emp._id && String(ts.employeeId) === String(emp._id)) ||
+          (ts.employee && emp._id && String(ts.employee) === String(emp._id)) ||
+          (ts.employeeCode && emp.employeeCode && String(ts.employeeCode).toUpperCase() === String(emp.employeeCode).toUpperCase()) ||
+          (ts.employeeName && emp.name && ts.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase())
+        ) || {
+          _id: ts.employeeId || ts.employee,
+          employeeCode: ts.employeeCode,
+          name: ts.employeeName,
+          department: ts.department
+        };
+        return isEmployeeInLeaderTeam(currentUser, matchedEmp);
+      });
+      if (timesheetFilter.employeeId && timesheetFilter.employeeId !== 'all') {
+        list = list.filter(ts =>
+          matchesFilter(ts.employeeId, timesheetFilter.employeeId) ||
+          matchesFilter(ts.employee, timesheetFilter.employeeId) ||
+          matchesFilter(ts.employeeCode, timesheetFilter.employeeId) ||
+          matchesFilter(ts.employeeName, timesheetFilter.employeeId)
+        );
+      }
+    } else if (!isPrivileged && currentUser) {
       list = list.filter(ts =>
         ts.employeeId === currentUser._id ||
         ts.employee === currentUser._id ||

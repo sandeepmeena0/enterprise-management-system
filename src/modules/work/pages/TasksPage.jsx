@@ -23,7 +23,7 @@ import {
 import { useWork } from '../context/WorkContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useConfirm } from '../../../shared/context/ConfirmContext';
-import { getUserModulePermissions, isHRorAdmin, canCreateTasks, canViewAllTasks as checkCanViewAllTasks, canExportData } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, isTaskInLeaderTeam, canCreateTasks, canViewAllTasks as checkCanViewAllTasks, canExportData } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesAssignee, matchesProject, matchesSearch } from '../../../shared/utils/filterUtils';
 import { TasksTable } from '../components/tasks/TasksTable';
 import { TasksKanban } from '../components/tasks/TasksKanban';
@@ -49,6 +49,13 @@ export const TasksPage = () => {
 
   const perms = React.useMemo(() => getUserModulePermissions(currentUser), [currentUser]);
   const canViewAllTasks = React.useMemo(() => checkCanViewAllTasks(currentUser), [currentUser]);
+  const isTL = React.useMemo(() => !canViewAllTasks && isTeamLeader(currentUser), [canViewAllTasks, currentUser]);
+  const canManageTeamTasks = canViewAllTasks || isTL;
+  const visibleEmployees = React.useMemo(() => {
+    if (canViewAllTasks) return employees || [];
+    if (isTL) return (employees || []).filter(e => isEmployeeInLeaderTeam(currentUser, e));
+    return [];
+  }, [canViewAllTasks, isTL, employees, currentUser]);
   const canCreate = React.useMemo(() => canCreateTasks(currentUser), [currentUser]);
   const canExport = React.useMemo(() => canExportData(currentUser, 'tasks'), [currentUser]);
 
@@ -56,17 +63,17 @@ export const TasksPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
-  const [scopeMode, setScopeMode] = useState(!canViewAllTasks ? 'assigned_to_me' : 'all');
+  const [scopeMode, setScopeMode] = useState(!canManageTeamTasks ? 'assigned_to_me' : 'all');
   const [statusMode, setStatusMode] = useState('all'); // 'all' | 'active' | 'leftover' | 'future' | 'completed'
 
   // Sync initial scope if not privileged and not permitted to view all tasks
   React.useEffect(() => {
-    if (!canViewAllTasks && currentUser) {
+    if (!canManageTeamTasks && currentUser) {
       if (scopeMode === 'all') {
         setScopeMode('assigned_to_me');
       }
     }
-  }, [canViewAllTasks, currentUser, scopeMode]);
+  }, [canManageTeamTasks, currentUser, scopeMode]);
 
   // Handle Scope Switching in UI
   const handleScopeChange = (mode) => {
@@ -155,8 +162,18 @@ export const TasksPage = () => {
       return isMyTask;
     });
 
-    // 1. Role-based scope filtering (Assigned to Me vs Delegated by Me vs All vs Personal)
-    if (!canViewAllTasks && currentUser) {
+    // 1. Role-based scope filtering (Assigned to Me vs Delegated by Me vs Team vs All vs Personal)
+    if (!canViewAllTasks && isTL && currentUser) {
+      if (scopeMode === 'personal') {
+        list = list.filter(t => t.isPersonal && (isTaskAssignedToUser(t, currentUser) || isTaskDelegatedByUser(t, currentUser)));
+      } else if (scopeMode === 'assigned_to_me') {
+        list = list.filter(t => isTaskAssignedToUser(t, currentUser));
+      } else if (scopeMode === 'assigned_by_me') {
+        list = list.filter(t => isTaskDelegatedByUser(t, currentUser) && !t.isPersonal);
+      } else {
+        list = list.filter(t => isTaskInLeaderTeam(currentUser, t, employees));
+      }
+    } else if (!canViewAllTasks && currentUser) {
       if (scopeMode === 'personal') {
         list = list.filter(t => t.isPersonal && (isTaskAssignedToUser(t, currentUser) || isTaskDelegatedByUser(t, currentUser)));
       } else if (scopeMode === 'assigned_to_me') {
@@ -320,21 +337,21 @@ export const TasksPage = () => {
           <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Member</span>
             <select
-              value={canViewAllTasks ? (taskFilter.assignedTo || 'all') : (currentUser?._id || 'me')}
+              value={canManageTeamTasks ? (taskFilter.assignedTo || 'all') : (currentUser?._id || 'me')}
               onChange={(e) => {
-                if (canViewAllTasks) {
+                if (canManageTeamTasks) {
                   setTaskFilter(prev => ({ ...prev, assignedTo: e.target.value, assignedBy: 'all' }));
                   setScopeMode('all');
                 }
               }}
-              disabled={!canViewAllTasks}
-              className={`w-full sm:w-auto px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 outline-none h-[32px] ${!canViewAllTasks ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed' : 'bg-white dark:bg-slate-900 cursor-pointer'
+              disabled={!canManageTeamTasks}
+              className={`w-full sm:w-auto px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 outline-none h-[32px] ${!canManageTeamTasks ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed' : 'bg-white dark:bg-slate-900 cursor-pointer'
                 }`}
             >
-              {canViewAllTasks ? (
+              {canManageTeamTasks ? (
                 <>
-                  <option value="all">All Members</option>
-                  {employees?.map(emp => (
+                  <option value="all">{isTL ? 'All My Team' : 'All Members'}</option>
+                  {visibleEmployees.map(emp => (
                     <option key={emp._id} value={emp._id}>
                       {emp.name} ({emp.role})
                     </option>

@@ -38,7 +38,7 @@ import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { confirmDialog } from '../../../shared/context/ConfirmContext';
-import { getUserModulePermissions, isAdmin, isHRorAdmin, canDeleteLead, canCreateLeads, canExportData, canAccessModule, getActiveEmployees } from '../../../shared/utils/permissionUtils';
+import { getUserModulePermissions, isAdmin, isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, canDeleteLead, canCreateLeads, canExportData, canAccessModule, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesDateRange, matchesSearch } from '../../../shared/utils/filterUtils';
 
 // Components
@@ -130,13 +130,27 @@ export const LeadsPage = () => {
   const [editingLead, setEditingLead] = useState(null);
   const [viewingLead, setViewingLead] = useState(null);
 
-  // Scoped leads based on Admin / HR privilege and viewAllLeads permission
+  // Scoped leads based on Admin / HR privilege, Team Leader team scope, and viewAllLeads permission
+  const isTLScoped = useMemo(() => !canViewAllLeads && isTeamLeader(currentUser), [canViewAllLeads, currentUser]);
   const scopedLeads = useMemo(() => {
     if (canViewAllLeads) return leads;
     if (!currentUser) return leads;
-    const uId = String(currentUser._id || '');
-    const uCode = String(currentUser.employeeCode || '');
-    const uName = (currentUser.name || '').toLowerCase().trim();
+
+    const teamIds = new Set();
+    const teamNames = new Set();
+    const addIdentity = (emp) => {
+      if (!emp) return;
+      if (emp._id) teamIds.add(String(emp._id));
+      if (emp.id) teamIds.add(String(emp.id));
+      if (emp.employeeCode) teamIds.add(String(emp.employeeCode));
+      if (emp.name) teamNames.add(String(emp.name).toLowerCase().trim());
+    };
+    addIdentity(currentUser);
+    if (isTLScoped) {
+      (employees || []).forEach(emp => {
+        if (isEmployeeInLeaderTeam(currentUser, emp)) addIdentity(emp);
+      });
+    }
 
     return leads.filter(lead => {
       const lOwnerId = String(lead.leadOwnerId || '');
@@ -145,13 +159,13 @@ export const LeadsPage = () => {
       const lOwnerName = (lead.leadOwnerName || lead.owner || '').toLowerCase().trim();
       const lCreatedName = (lead.createdByName || '').toLowerCase().trim();
 
-      const isOwner = (uId && lOwnerId === uId) || (uCode && lOwnerId === uCode) || (uName && lOwnerName === uName);
-      const isCreator = (uId && lCreatedId === uId) || (uName && lCreatedName === uName);
-      const isAssignee = (uId && lAssignedId === uId) || (uCode && lAssignedId === uCode);
+      const isOwner = (lOwnerId && teamIds.has(lOwnerId)) || (lOwnerName && teamNames.has(lOwnerName));
+      const isCreator = (lCreatedId && teamIds.has(lCreatedId)) || (lCreatedName && teamNames.has(lCreatedName));
+      const isAssignee = Boolean(lAssignedId && teamIds.has(lAssignedId));
 
       return isOwner || isCreator || isAssignee;
     });
-  }, [leads, canViewAllLeads, currentUser]);
+  }, [leads, canViewAllLeads, isTLScoped, currentUser, employees]);
 
   // Unique clients list for filter dropdown
   const uniqueClients = useMemo(() => {

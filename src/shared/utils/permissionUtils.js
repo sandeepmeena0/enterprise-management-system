@@ -292,6 +292,152 @@ export const isSameUserIdentity = (a, b) => {
   return false;
 };
 
+/**
+ * Normalize department / designation into canonical team group ('dev', 'dm', 'hr', 'sales', 'management', etc.)
+ * so "IT & Software Development" / "Development" / "Dev TL" match together, and "Digital Marketing" / "DM" match together.
+ */
+export const normalizeDepartmentGroup = (userOrDept) => {
+  if (!userOrDept) return '';
+  const raw = typeof userOrDept === 'string'
+    ? userOrDept
+    : `${userOrDept.department || ''} ${userOrDept.role || ''} ${userOrDept.designation || ''}`;
+  const s = String(raw).toLowerCase().trim();
+  if (!s) return '';
+  if (
+    s.includes('digital marketing') ||
+    s.includes('marketing') ||
+    s.includes('seo') ||
+    s.includes('smm') ||
+    s.includes('ppc') ||
+    s.includes('social media') ||
+    s.includes('copywriter') ||
+    s.includes('content writer') ||
+    s.includes('lead generation') ||
+    /\bdm\b/.test(s)
+  ) {
+    return 'dm';
+  }
+  if (
+    s.includes('development') ||
+    s.includes('software') ||
+    s.includes('it &') ||
+    /\bit\b/.test(s) ||
+    s.includes('engineering') ||
+    s.includes('developer') ||
+    s.includes('frontend') ||
+    s.includes('backend') ||
+    s.includes('full stack') ||
+    s.includes('devops') ||
+    s.includes('qa') ||
+    s.includes('ui/ux') ||
+    s.includes('technical lead') ||
+    /\bdev\b/.test(s)
+  ) {
+    return 'dev';
+  }
+  if (s.includes('human resource') || s.includes('recruiter') || /\bhr\b/.test(s)) {
+    return 'hr';
+  }
+  if (s.includes('sales') || s.includes('business development')) {
+    return 'sales';
+  }
+  if (s.includes('finance') || s.includes('account')) {
+    return 'finance';
+  }
+  if (s.includes('management') || s.includes('administration')) {
+    return 'management';
+  }
+  return typeof userOrDept === 'string' ? s : String(userOrDept.department || '').toLowerCase().trim();
+};
+
+/**
+ * Returns true if targetEmp belongs to leaderUser's team:
+ * 1. Same user
+ * 2. Admin / HR / Delegated Admin
+ * 3. targetEmp.reportingToId / reportingTo / teamLeadId points to leaderUser
+ * 4. Same canonical department group (e.g., Dev TL -> Dev team, DM TL -> DM team),
+ *    unless targetEmp explicitly reports to a different Team Leader.
+ */
+export const isEmployeeInLeaderTeam = (leaderUser, targetEmp) => {
+  if (!leaderUser || !targetEmp) return false;
+  if (isSameUserIdentity(leaderUser, targetEmp)) return true;
+  if (isAdmin(leaderUser) || isHR(leaderUser) || isDelegationActive(leaderUser)) return true;
+
+  const leaderIds = [
+    leaderUser._id,
+    leaderUser.id,
+    leaderUser.employeeCode,
+    leaderUser.email,
+    leaderUser.name
+  ].filter(Boolean).map(v => String(v).toLowerCase().trim());
+
+  const explicitReportId = targetEmp.reportingToId || targetEmp.teamLeadId || targetEmp.managerId;
+  const explicitReportCode = targetEmp.reportingToCode;
+  const explicitReportName = targetEmp.reportingToName || targetEmp.reportingTo;
+
+  if (explicitReportId || explicitReportCode || explicitReportName) {
+    const matchesExplicit = [explicitReportId, explicitReportCode, explicitReportName]
+      .filter(Boolean)
+      .some(v => leaderIds.includes(String(v).toLowerCase().trim()));
+    if (matchesExplicit) return true;
+    // If targetEmp explicitly reports to someone else (and it's not "Admin" / "Direct"), respect that boundary
+    const reportLower = String(explicitReportName || explicitReportId || '').toLowerCase().trim();
+    if (reportLower && reportLower !== 'admin' && reportLower !== 'direct' && reportLower !== 'none') {
+      return false;
+    }
+  }
+
+  const leaderGroup = normalizeDepartmentGroup(leaderUser.department || leaderUser);
+  const targetGroup = normalizeDepartmentGroup(targetEmp.department || targetEmp);
+  if (leaderGroup && targetGroup) {
+    return leaderGroup === targetGroup;
+  }
+  return false;
+};
+
+/**
+ * Returns true if a task belongs to leaderUser's team (assigned to self, created by self, or assigned to a team member).
+ */
+export const isTaskInLeaderTeam = (leaderUser, task, employeesList = []) => {
+  if (!leaderUser || !task) return false;
+  if (isAdmin(leaderUser) || isHR(leaderUser) || isDelegationActive(leaderUser)) return true;
+
+  const leaderIds = [
+    leaderUser._id,
+    leaderUser.id,
+    leaderUser.employeeCode,
+    leaderUser.email
+  ].filter(Boolean).map(v => String(v).toLowerCase().trim());
+
+  if (task.assignedById && leaderIds.includes(String(task.assignedById).toLowerCase().trim())) return true;
+
+  const assigneeIds = new Set(
+    [
+      task.assignedToId,
+      task.assignedTo,
+      task.assignedToEmail,
+      ...(Array.isArray(task.assignedToIds) ? task.assignedToIds : []),
+      ...(Array.isArray(task.assignees) ? task.assignees.flatMap(a => [a?._id, a?.id, a?.employeeCode, a?.email]) : [])
+    ]
+      .filter(Boolean)
+      .map(v => String(v).toLowerCase().trim())
+  );
+
+  for (const lid of leaderIds) {
+    if (assigneeIds.has(lid)) return true;
+  }
+
+  for (const emp of (employeesList || [])) {
+    if (!isEmployeeInLeaderTeam(leaderUser, emp)) continue;
+    const empIds = [emp._id, emp.id, emp.employeeCode, emp.email]
+      .filter(Boolean)
+      .map(v => String(v).toLowerCase().trim());
+    if (empIds.some(id => assigneeIds.has(id))) return true;
+  }
+
+  return false;
+};
+
 export const canAssignTaskTo = (actor, targetEmployee) => {
   if (!actor || !targetEmployee) return false;
   // Every user can always assign a task to themselves
@@ -300,8 +446,15 @@ export const canAssignTaskTo = (actor, targetEmployee) => {
   // Rank 5 (Regular Employee / Junior) can ONLY assign to themselves
   if (actorRank >= 5) return false;
   const { rank: targetRank } = getTaskAssignmentRank(targetEmployee);
-  // Admin (1) -> 1..5 | HR (2) -> 2..5 | TL (3) -> 3..5 | Senior (4) -> 4..5
-  return actorRank <= targetRank;
+  if (actorRank > targetRank) return false;
+  // Admin (1) & HR (2) can assign across all departments; Team Leader (3) & Senior (4) assign within their own team/department
+  if (actorRank >= 3) {
+    const perms = getUserModulePermissions(actor);
+    if (!perms?.allAccess && !perms?.viewAllTasks) {
+      return isEmployeeInLeaderTeam(actor, targetEmployee);
+    }
+  }
+  return true;
 };
 
 export const getAssignableEmployees = (actor, employeesList = []) => {
@@ -1117,7 +1270,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     leaves: true,
     tickets: true,
     events: true,
-    employees: false,
+    employees: true,
     reports: true,
     documentation: false,
     appreciation: true,
@@ -1125,9 +1278,9 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     deleteAppreciations: false,
     projects: true,
     manageProjects: true,
-    viewAllProjects: true,
-    viewAllLeads: true,
-    viewAllTasks: true,
+    viewAllProjects: false,
+    viewAllLeads: false,
+    viewAllTasks: false,
     editAnyTask: false,
     viewAllTickets: false,
     viewAllAttendance: false,
@@ -1148,7 +1301,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     accessFinance: false,
     manageEmployees: false,
     grantPermissions: false,
-    liveOperations: false,
+    liveOperations: true,
     payroll: false,
     finance: false
   },

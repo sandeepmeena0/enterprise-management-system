@@ -40,6 +40,16 @@ const EmployeeSchema = new mongoose.Schema(
       trim: true,
       default: 'Engineering'
     },
+    reportingToId: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    reportingToName: {
+      type: String,
+      default: '',
+      trim: true
+    },
     dob: {
       type: String,
       default: ''

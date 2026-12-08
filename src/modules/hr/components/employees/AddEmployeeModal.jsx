@@ -57,8 +57,10 @@ const DEFAULT_ROLES = [
   'QA Automation & Testing Engineer',
   'DevOps & Cloud Engineer',
   'Technical Lead / Project Manager',
+  'Development Team Lead (Dev TL)',
   'Digital Marketing Specialist',
   'Digital Marketing Lead / Manager',
+  'Digital Marketing Team Lead (DM TL)',
   'SEO Specialist (On-Page/Off-Page)',
   'Social Media Strategist (SMM)',
   'PPC & Performance Marketer (Google/Meta Ads)',
@@ -161,6 +163,8 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
       role: '',
       systemRole: 'team_member',
       department: 'IT & Software Development',
+      reportingToId: '',
+      reportingToName: '',
       workMode: 'Office',
       shiftTiming: defShift,
       status: 'active',
@@ -820,7 +824,22 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                         list="role-options-list"
                         placeholder="Select or type designation"
                         value={formData.role}
-                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const lower = val.toLowerCase();
+                          const isTlRole = lower.includes('team lead') || /\btl\b/.test(lower) || lower.includes('technical lead') || lower.includes('marketing lead');
+                          setFormData(prev => {
+                            const shouldPromoteToTL = isTlRole && prev.systemRole === 'team_member' && canCreateTargetRole(currentUser, 'team_leader');
+                            return {
+                              ...prev,
+                              role: val,
+                              ...(shouldPromoteToTL ? {
+                                systemRole: 'team_leader',
+                                permissions: { ...(DEFAULT_MODULE_PERMISSIONS.team_leader || {}) }
+                              } : {})
+                            };
+                          });
+                        }}
                         className="filter-input w-full h-10 pl-3"
                       />
                       <datalist id="role-options-list">
@@ -860,6 +879,43 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                   )}
                 </div>
               </div>
+
+              {formData.systemRole !== 'admin' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Reporting To (Team Lead / Manager)
+                  </label>
+                  <select
+                    value={formData.reportingToId || ''}
+                    onChange={(e) => {
+                      const selId = e.target.value;
+                      const leadEmp = (employees || []).find(emp => String(emp._id || emp.employeeCode) === String(selId));
+                      setFormData(prev => ({
+                        ...prev,
+                        reportingToId: selId,
+                        reportingToName: leadEmp ? leadEmp.name : ''
+                      }));
+                    }}
+                    className="filter-select w-full h-10"
+                  >
+                    <option value="">🏢 Department Auto-Match / Admin Direct</option>
+                    {(employees || [])
+                      .filter(emp => {
+                        const sr = String(emp.systemRole || '').toLowerCase();
+                        const r = String(emp.role || '').toLowerCase();
+                        return sr === 'team_leader' || sr === 'admin' || sr === 'hr' || r.includes('lead') || /\btl\b/.test(r);
+                      })
+                      .map(emp => (
+                        <option key={emp._id || emp.employeeCode} value={emp._id || emp.employeeCode}>
+                          {String(emp.systemRole || '').toLowerCase() === 'team_leader' ? '🚀' : '👤'} {emp.name} ({emp.role || emp.systemRole} • {emp.department || 'General'})
+                        </option>
+                      ))}
+                  </select>
+                  <div className="text-[10.5px] text-slate-500 mt-1">
+                    Team Lead (Dev TL / DM TL) apne department ya direct reporting team ke tasks, live operations &amp; leaves manage kar sakte hain.
+                  </div>
+                </div>
+              )}
 
               <div className="bg-slate-50 dark:bg-slate-800/60 border border-blue-200 dark:border-slate-700 rounded-xl p-3">
                 <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">

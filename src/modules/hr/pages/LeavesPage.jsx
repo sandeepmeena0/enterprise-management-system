@@ -30,7 +30,7 @@ import { LeaveDetailModal } from '../components/leaves/LeaveDetailModal';
 import { RejectLeaveModal } from '../../../shared/components/modals/RejectLeaveModal';
 import { CancelLeaveModal } from '../../../shared/components/modals/CancelLeaveModal';
 import { ResignationsListPanel } from '../components/resignations/ResignationsListPanel';
-import { canApproveLeaves, canViewAllLeaves, isHRorAdmin, isAdmin, canReviewResignations, getUserModulePermissions, canCancelLeave, canReviewLeave, isLeaveApplicant, isLeaveDesignatedApprover, canExportData, getActiveEmployees } from '../../../shared/utils/permissionUtils';
+import { canApproveLeaves, canViewAllLeaves, isHRorAdmin, isAdmin, isTeamLeader, isEmployeeInLeaderTeam, canReviewResignations, getUserModulePermissions, canCancelLeave, canReviewLeave, isLeaveApplicant, isLeaveDesignatedApprover, canExportData, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesSearch } from '../../../shared/utils/filterUtils';
 import { Pagination } from '../../../shared/components/common/Pagination';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
@@ -108,11 +108,31 @@ export const LeavesPage = () => {
   }, []);
 
   const perms = useMemo(() => getUserModulePermissions(currentUser), [currentUser]);
-  const isPrivileged = canViewAllLeaves(currentUser) || canApproveLeaves(currentUser);
+  const isFullLeaveAdmin = isHRorAdmin(currentUser) || isAdmin(currentUser) || canViewAllLeaves(currentUser);
+  const isTLScoped = useMemo(() => !isFullLeaveAdmin && isTeamLeader(currentUser), [isFullLeaveAdmin, currentUser]);
+  const isPrivileged = isFullLeaveAdmin || canApproveLeaves(currentUser);
 
-  // Scoped leaves strictly based on user role (Tenant isolation)
+  // Scoped leaves strictly based on user role (Tenant & Team isolation)
   const scopedLeaves = useMemo(() => {
-    if (isPrivileged) return leaves;
+    if (isFullLeaveAdmin) return leaves;
+    if (isTLScoped) {
+      return leaves.filter(l => {
+        if (isLeaveApplicant(l, currentUser) || isLeaveDesignatedApprover(l, currentUser)) return true;
+        const applicantEmp = (employees || []).find(emp =>
+          (l.employeeId && emp._id && String(l.employeeId) === String(emp._id)) ||
+          (l.employee && emp._id && String(l.employee) === String(emp._id)) ||
+          (l.employeeCode && emp.employeeCode && String(l.employeeCode).toUpperCase() === String(emp.employeeCode).toUpperCase()) ||
+          (l.employeeName && emp.name && l.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase())
+        ) || {
+          _id: l.employeeId || l.employee,
+          employeeCode: l.employeeCode,
+          name: l.employeeName,
+          department: l.department
+        };
+        return isEmployeeInLeaderTeam(currentUser, applicantEmp);
+      });
+    }
+    if (canApproveLeaves(currentUser)) return leaves;
     return leaves.filter(l =>
       (l.employeeId && currentUser?._id && String(l.employeeId) === String(currentUser._id)) ||
       (l.employee && currentUser?._id && String(l.employee) === String(currentUser._id)) ||
@@ -120,7 +140,7 @@ export const LeavesPage = () => {
       (l.employeeName && currentUser?.name && l.employeeName.trim().toLowerCase() === currentUser.name.trim().toLowerCase()) ||
       isLeaveDesignatedApprover(l, currentUser)
     );
-  }, [leaves, currentUser, isPrivileged]);
+  }, [leaves, employees, currentUser, isFullLeaveAdmin, isTLScoped]);
 
   // 1. Exact mathematical calculations: Leaves taken, balance, pending, approved, rejected
   const normStatus = (s) => String(s || '').toLowerCase().trim();
