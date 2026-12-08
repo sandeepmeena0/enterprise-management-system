@@ -1377,6 +1377,7 @@ export const getWorkerDailySessionSeconds = (task, user, dateStr) => {
  */
 export const getWorkerTotalSeconds = (task, user, nowMs = Date.now()) => {
   if (!task || !user) return 0;
+  const todayStr = getLocalDateString(new Date(nowMs));
   const rawKeys = [
     user._id,
     user.id,
@@ -1395,7 +1396,8 @@ export const getWorkerTotalSeconds = (task, user, nowMs = Date.now()) => {
     }
   }
 
-  let sessionSumSecs = 0;
+  let priorDaysSum = 0;
+  let todaySessionSecs = 0;
   if (task.assigneeSessions && typeof task.assigneeSessions === 'object') {
     const mergedDates = {};
     for (const [k, val] of Object.entries(task.assigneeSessions)) {
@@ -1405,11 +1407,17 @@ export const getWorkerTotalSeconds = (task, user, nowMs = Date.now()) => {
         }
       }
     }
-    sessionSumSecs = Object.values(mergedDates).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    for (const [d, s] of Object.entries(mergedDates)) {
+      const val = Number(s) || 0;
+      if (d === todayStr) {
+        todaySessionSecs = Math.max(todaySessionSecs, val);
+      } else {
+        priorDaysSum += val;
+      }
+    }
   }
 
   const workerTimer = getWorkerTaskTimer(task, user);
-  const timerBase = workerTimer ? Math.max(Number(workerTimer.accumulatedSeconds) || 0, Number(workerTimer.todayWorkSeconds) || 0) : 0;
   let liveElapsed = 0;
   if (workerTimer?.timerRunning && workerTimer?.startedAt) {
     const todayMidnight = new Date(nowMs);
@@ -1420,7 +1428,24 @@ export const getWorkerTotalSeconds = (task, user, nowMs = Date.now()) => {
     }
   }
 
-  return Math.max(hoursSecs, sessionSumSecs, timerBase) + liveElapsed;
+  const frozenTimerToday = (workerTimer && workerTimer.sessionDate === todayStr && !workerTimer.timerRunning)
+    ? (Number(workerTimer.todayWorkSeconds) || 0)
+    : 0;
+  const todayBase = Math.max(todaySessionSecs, frozenTimerToday);
+  const rawTodayTotal = todayBase + liveElapsed;
+  const netShiftSecs = getLiveNetShiftSeconds(user, nowMs);
+  const cappedTodayTotal = netShiftSecs > 0 ? Math.min(rawTodayTotal, netShiftSecs) : rawTodayTotal;
+
+  if (netShiftSecs > 0 && priorDaysSum === 0) {
+    return cappedTodayTotal;
+  }
+
+  const timerLifetime = workerTimer ? (Number(workerTimer.accumulatedSeconds) || 0) : 0;
+  const computedTotal = priorDaysSum + cappedTodayTotal;
+  if (netShiftSecs > 0) {
+    return Math.min(Math.max(hoursSecs, timerLifetime, computedTotal), priorDaysSum + netShiftSecs);
+  }
+  return Math.max(hoursSecs, timerLifetime, computedTotal);
 };
 
 /**
