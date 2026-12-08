@@ -113,29 +113,24 @@ export const BreakModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-[4px] flex items-center justify-center z-[1000] p-2.5 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[580px] max-h-[92vh] sm:max-h-[88vh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden" onClick={handleCardClick}>
+    <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center z-[1000] p-2.5 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[540px] max-h-[92vh] sm:max-h-[88vh] shadow-lg border border-slate-200/80 dark:border-slate-800 flex flex-col overflow-hidden" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 p-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white m-0 flex items-center gap-2">
-              <Coffee size={20} className="text-orange-600" />
-              <span>Break Time & Duration Manager</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-0">
-              Choose your break time. Task and shift timers pause automatically during breaks.
-            </p>
-          </div>
+        <div className="shrink-0 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
+          <h2 className="text-[15px] font-bold text-slate-900 dark:text-white m-0 flex items-center gap-2">
+            <Coffee size={17} className="text-orange-600" />
+            <span>Break Manager</span>
+          </h2>
           <button
             onClick={onClose}
-            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer transition-colors"
+            className="bg-transparent border-0 rounded-lg p-1.5 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="shrink-0 flex border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1">
+        <div className="shrink-0 flex border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 p-1.5 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('choose')}

@@ -279,33 +279,33 @@ export const TaskDetailModal = ({ task: taskProp, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center z-[1000] p-3 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
-      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[760px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
+    <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center z-[1000] p-3 sm:p-5 animate-fade-in" onClick={handleBackdropClick}>
+      <div className="popup-spring bg-white dark:bg-slate-900 rounded-2xl w-full max-w-[740px] max-h-[92vh] sm:max-h-[88vh] overflow-hidden shadow-lg border border-slate-200/80 dark:border-slate-800 flex flex-col" onClick={handleCardClick}>
         {/* Header */}
-        <div className="shrink-0 px-5 sm:px-7 py-4 sm:py-[22px] border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-slate-50 dark:bg-slate-800/50 rounded-t-2xl">
+        <div className="shrink-0 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-white dark:bg-slate-900 rounded-t-2xl">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2 py-[3px] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-md text-xs font-bold border border-blue-200 dark:border-blue-900">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-md text-[11px] font-bold border border-blue-200/70 dark:border-blue-900">
                 {task.taskCode}
               </span>
-              <span className="px-2 py-[3px] bg-slate-100 dark:bg-slate-800 rounded-md text-xs text-slate-600 dark:text-slate-300 font-medium">
+              <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-md text-[11px] text-slate-600 dark:text-slate-300 font-medium">
                 {task.projectName}
               </span>
             </div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 m-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 m-0">
               {task.title}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer transition-colors"
+            className="bg-transparent border-0 rounded-lg p-1.5 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-7 flex-1 overflow-y-auto flex flex-col gap-5">
+        <div className="p-5 flex-1 overflow-y-auto flex flex-col gap-4">
           {/* Overdue Task Banner */}
           {(() => {
             const todayStr = getLocalDateString();
