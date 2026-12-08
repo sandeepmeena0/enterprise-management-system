@@ -257,6 +257,7 @@ exports.uploadDocument = asyncHandler(async (req, res) => {
 
 // ─── DELETE /api/documents/:id ───────────────────────────────────────────────
 exports.deleteDocument = asyncHandler(async (req, res) => {
+  const u = req.user;
   const { id } = req.params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return res.status(400).json({ success: false, message: 'Invalid document ID' });
@@ -281,7 +282,6 @@ exports.deleteDocument = asyncHandler(async (req, res) => {
     }
   }
 
-  const u = req.user;
   const isOwner = Boolean(u && (
     (doc.uploadedById && String(doc.uploadedById) === String(u._id || u.id)) ||
     (doc.employeeCode && u.employeeCode && String(doc.employeeCode).toUpperCase() === String(u.employeeCode).toUpperCase())
