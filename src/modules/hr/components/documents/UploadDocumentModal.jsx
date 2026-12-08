@@ -182,8 +182,10 @@ export const UploadDocumentModal = ({ isOpen, onClose, onDocumentUploaded }) => 
               onChange={e => setDocType(e.target.value)}
               className="w-full py-[9px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-[13px] text-slate-900 dark:text-slate-100 outline-none bg-white dark:bg-slate-800"
             >
+              <option value="Passport Size Photo">Passport Size Photo</option>
               <option value="Aadhaar Card">Aadhaar Card (National ID)</option>
               <option value="PAN Card">PAN Card (Tax Identification)</option>
+              <option value="Graduation / Higher Qualification Marksheet">Graduation / Higher Qualification Marksheet</option>
               <option value="Offer Letter">Offer Letter (Signed)</option>
               <option value="Appointment Letter">Appointment Letter</option>
               <option value="Relieving / Experience Letter">Relieving / Experience Letter</option>

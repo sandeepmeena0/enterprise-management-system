@@ -945,7 +945,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {['Aadhaar Card', 'PAN Card', 'Resume / CV'].map((docType) => {
+                  {['Passport Size Photo', 'Aadhaar Card', 'PAN Card', 'Graduation / Higher Qualification Marksheet', 'Resume / CV'].map((docType) => {
                     const attached = preUploadedDocs.find(d => d.docType === docType);
                     return (
                       <label

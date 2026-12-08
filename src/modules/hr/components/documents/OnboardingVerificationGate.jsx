@@ -16,9 +16,11 @@ import { useToast } from '../../../../shared/context/ToastContext';
 import { getSocket, registerSocketUser, resumeSocketConnection } from '../../../../shared/services/socketService';
 
 const REQUIRED_DOCS = [
+  { docType: 'Passport Size Photo', label: 'Passport Size Photo', required: true, accept: '.jpg,.jpeg,.png,.webp' },
   { docType: 'Aadhaar Card', label: 'Aadhaar Card (Front & Back)', required: true },
   { docType: 'PAN Card', label: 'PAN Card', required: true },
-  { docType: 'Resume / CV', label: 'Resume / Qualification Certificate', required: false },
+  { docType: 'Graduation / Higher Qualification Marksheet', label: 'Graduation / Higher Qualification Marksheet', required: true },
+  { docType: 'Resume / CV', label: 'Resume / CV', required: false },
   { docType: 'Bank Passbook', label: 'Bank Passbook / Cancelled Cheque', required: false }
 ];
 
@@ -444,7 +446,7 @@ export const OnboardingVerificationGate = ({ user }) => {
                         <span>{isUploading ? 'Uploading...' : (latest ? 'Re-upload' : 'Upload')}</span>
                         <input
                           type="file"
-                          accept=".pdf,.png,.jpg,.jpeg,.webp"
+                          accept={item.accept || '.pdf,.png,.jpg,.jpeg,.webp'}
                           disabled={isUploading || loading}
                           className="hidden"
                           onChange={(e) => {
