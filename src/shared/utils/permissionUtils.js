@@ -457,13 +457,27 @@ export const canAssignTaskTo = (actor, targetEmployee) => {
   // Every user can always assign a task to themselves
   if (isSameUserIdentity(actor, targetEmployee)) return true;
   const { rank: actorRank } = getTaskAssignmentRank(actor);
-  // Rank 5 (Regular Employee / Junior) can ONLY assign to themselves
-  if (actorRank >= 5) return false;
   const { rank: targetRank } = getTaskAssignmentRank(targetEmployee);
+  const perms = getUserModulePermissions(actor);
+  const canAssignUpToTL = Boolean(perms?.assignTasksToSeniorsAndTL || actor?.permissions?.assignTasksToSeniorsAndTL);
+
+  // Rank 5 (Junior / Team Member): self-only UNLESS Admin enabled 'assignTasksToSeniorsAndTL' toggle (allows assigning up to TL: rank 3..5)
+  if (actorRank >= 5) {
+    if (!canAssignUpToTL) return false;
+    if (targetRank < 3) return false; // Strictly up to TL (never HR/Admin)
+    if (perms?.allAccess || perms?.viewAllTasks) return true;
+    return areConnectedDeliveryTeams(actor, targetEmployee);
+  }
+
+  // Senior (4) with toggle enabled can also assign up to TL (rank 3)
+  if (actorRank === 4 && canAssignUpToTL && targetRank === 3) {
+    if (perms?.allAccess || perms?.viewAllTasks) return true;
+    return areConnectedDeliveryTeams(actor, targetEmployee);
+  }
+
   if (actorRank > targetRank) return false;
   // Admin (1) & HR (2) can assign across all departments; Team Leader (3) & Senior (4) can assign within their team AND connected Dev + DM teams
   if (actorRank >= 3) {
-    const perms = getUserModulePermissions(actor);
     if (!perms?.allAccess && !perms?.viewAllTasks) {
       return areConnectedDeliveryTeams(actor, targetEmployee);
     }
@@ -1205,6 +1219,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     viewAllAttendance: true,
     viewAllLeaves: true,
     createTasks: true,
+    assignTasksToSeniorsAndTL: true,
     approveLeaves: true,
     cancelLeaves: true,
     reviewResignations: true,
@@ -1266,6 +1281,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     viewAllAttendance: true,
     viewAllLeaves: true,
     createTasks: true,
+    assignTasksToSeniorsAndTL: true,
     approveLeaves: true,
     cancelLeaves: true,
     reviewResignations: true,
@@ -1309,6 +1325,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     viewAllAttendance: false,
     viewAllLeaves: false,
     createTasks: true,
+    assignTasksToSeniorsAndTL: true,
     approveLeaves: true,
     cancelLeaves: false,
     reviewResignations: false,
@@ -1347,6 +1364,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     deleteProjects: false,
     deleteTasks: false,
     editAnyTask: false,
+    assignTasksToSeniorsAndTL: false,
     deleteEmployees: false,
     deleteLeads: false,
     deleteTickets: false,
@@ -1410,6 +1428,7 @@ export const GRANULAR_PERMISSIONS_LIST = [
 
   // ── 2. Tasks & Projects ──
   { key: 'createTasks', category: 'tasks_projects', label: 'Create & Assign Tasks', icon: '➕', desc: 'Create tasks and delegate them to any team member' },
+  { key: 'assignTasksToSeniorsAndTL', category: 'tasks_projects', label: 'Assign Tasks Up to TL (Senior & TL)', icon: '⬆️', desc: 'Allow junior/team member to assign tasks upward to Seniors and Team Leaders (up to TL)' },
   { key: 'viewAllTasks', category: 'tasks_projects', label: 'View All Tasks', icon: '📋', desc: 'View company-wide tasks beyond assigned items' },
   { key: 'editAnyTask', category: 'tasks_projects', label: 'Edit & Reassign Any Task', icon: '✏️', desc: 'Modify, reassign, or update deadline of tasks across all departments' },
   { key: 'deleteTasks', category: 'tasks_projects', label: 'Delete Tasks', icon: '🗑️', desc: 'Permanently delete tasks and associated task timelogs' },

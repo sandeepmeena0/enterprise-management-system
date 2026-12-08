@@ -88,11 +88,11 @@ export const AddTaskModal = ({ isOpen, onClose, initialProjectId = null, onTaskC
 
   const isPrivileged = isHRorAdmin(currentUser);
   const actorAssignmentRank = React.useMemo(() => getTaskAssignmentRank(currentUser), [currentUser]);
-  const isSelfAssignOnly = actorAssignmentRank.rank >= 5;
   const assignableEmployees = React.useMemo(
     () => getAssignableEmployees(currentUser, employees),
     [currentUser, employees]
   );
+  const isSelfAssignOnly = actorAssignmentRank.rank >= 5 && assignableEmployees.length <= 1;
 
   // Filter projects visible to this employee (unless admin/privileged)
   const userProjects = React.useMemo(() => {
