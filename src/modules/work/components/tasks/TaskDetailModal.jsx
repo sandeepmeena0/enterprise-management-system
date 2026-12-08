@@ -26,7 +26,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
-import { canDeleteTask, canEditAnyTask, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees } from '../../../../shared/utils/permissionUtils';
+import { canDeleteTask, canEditAnyTask, isTeamLeader, isTaskInLeaderTeam, getTaskAssignmentRank, canAssignTaskTo, getAssignableEmployees } from '../../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../../shared/utils/timerUtils';
 import { getCollection, KEYS } from '../../../../shared/services/storageService';
 import { getWorkerTotalSeconds, isTaskRunningForUser, getWorkerTaskTimer, getMultiAssigneeCombinedSeconds } from '../../../../shared/utils/timerUtils';
@@ -142,14 +142,16 @@ export const TaskDetailModal = ({ task: taskProp, onClose }) => {
     return creatorIds.includes(myId) || creatorIds.includes(myCode);
   }, [currentUser, task]);
 
-  if (!task) return null;
-
-  const userCanDelete = canDeleteTask(currentUser, task);
   const assignableEmployees = React.useMemo(
     () => getAssignableEmployees(currentUser, employees),
     [currentUser, employees]
   );
-  const canReassignTask = userCanEdit && getTaskAssignmentRank(currentUser).rank < 5 && assignableEmployees.length > 0;
+
+  if (!task) return null;
+
+  const userCanDelete = canDeleteTask(currentUser, task);
+  const canTLDelegate = isTeamLeader(currentUser) && isTaskInLeaderTeam(currentUser, task, employees);
+  const canReassignTask = (userCanEdit || canTLDelegate) && (getTaskAssignmentRank(currentUser).rank < 5 || assignableEmployees.length > 1) && assignableEmployees.length > 0;
 
   const handleReassign = async (newEmpId) => {
     const newAssignee = employees.find(e => e._id === newEmpId);
