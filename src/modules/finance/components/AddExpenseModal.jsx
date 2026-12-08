@@ -24,7 +24,7 @@ import { useCRM } from '../../../shared/context/CRMContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useHR } from '../../hr/context/HRContext';
 import { useToast } from '../../../shared/context/ToastContext';
-import { isHRorAdmin, getActiveEmployees } from '../../../shared/utils/permissionUtils';
+import { isAdmin, getActiveEmployees } from '../../../shared/utils/permissionUtils';
 import { getLocalDateString } from '../../../shared/utils/timerUtils';
 import { useModalUX } from '../../../shared/hooks/useModalUX';
 
@@ -36,7 +36,7 @@ export const AddExpenseModal = ({ isOpen, onClose }) => {
   const { employees } = useHR();
   const { addToast } = useToast();
 
-  const isPrivileged = useMemo(() => isHRorAdmin(currentUser), [currentUser]);
+  const isPrivileged = useMemo(() => isAdmin(currentUser), [currentUser]);
   const now = getLocalDateString();
   const fileInputRef = useRef(null);
 

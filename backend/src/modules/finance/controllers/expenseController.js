@@ -48,9 +48,31 @@ exports.getExpenses = asyncHandler(async (req, res) => {
 exports.createExpense = asyncHandler(async (req, res) => {
   const count = await Expense.countDocuments();
   const expenseCode = req.body.expenseCode || `EXP-${100 + count + 1}`;
+  const u = req.user;
+  const isAdminActor = Boolean(u && (
+    u.isAdmin ||
+    u.isSuperAdmin ||
+    u.isDelegatedAdmin ||
+    u.systemRole === 'admin' ||
+    String(u.employeeCode || '').toUpperCase() === 'ADM-001' ||
+    u.permissions?.allAccess
+  ));
   const expenseData = { ...req.body, expenseCode };
   if (expenseData._id && !mongoose.Types.ObjectId.isValid(expenseData._id)) {
     delete expenseData._id;
+  }
+  if (!isAdminActor) {
+    expenseData.status = 'pending';
+  } else {
+    expenseData.status = expenseData.status || 'approved';
+    if (expenseData.status === 'approved') {
+      const actorName = u ? (u.name || u.email || 'Admin') : 'Admin';
+      const actorLabel = u?.employeeCode ? `${actorName} (${u.employeeCode})` : actorName;
+      expenseData.approvedBy = expenseData.approvedBy || actorLabel;
+      expenseData.approvedById = expenseData.approvedById || (u?._id ? String(u._id) : '');
+      expenseData.approvedByCode = expenseData.approvedByCode || u?.employeeCode || '';
+      expenseData.approvedAt = expenseData.approvedAt || new Date();
+    }
   }
   const expense = await Expense.create(expenseData);
   emitToAll('expense:updated', { action: 'create', item: expense });
@@ -72,7 +94,14 @@ exports.updateExpense = asyncHandler(async (req, res) => {
   }
 
   const u = req.user;
-  const canApprove = Boolean(u && (u.isAdmin || u.isDelegatedAdmin || u.systemRole === 'admin' || u.systemRole === 'hr' || u.permissions?.allAccess || u.permissions?.approveExpenses));
+  const canApprove = Boolean(u && (
+    u.isAdmin ||
+    u.isSuperAdmin ||
+    u.isDelegatedAdmin ||
+    u.systemRole === 'admin' ||
+    String(u.employeeCode || '').toUpperCase() === 'ADM-001' ||
+    u.permissions?.allAccess
+  ));
   const isOwner = Boolean(u && (
     (existing.employeeId && (String(existing.employeeId) === String(u._id || u.id) || String(existing.employeeId) === String(u.employeeCode))) ||
     (existing.employeeCode && u.employeeCode && String(existing.employeeCode).toUpperCase() === String(u.employeeCode).toUpperCase())

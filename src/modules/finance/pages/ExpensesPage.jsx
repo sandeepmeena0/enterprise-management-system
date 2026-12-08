@@ -42,7 +42,7 @@ export const ExpensesPage = () => {
   const { addToast } = useToast();
 
   const perms = useMemo(() => getUserModulePermissions(currentUser), [currentUser]);
-  const canApprove = useMemo(() => canApproveExpenses(currentUser), [currentUser]);
+  const canApprove = useMemo(() => isAdmin(currentUser), [currentUser]);
   const canExport = useMemo(() => canExportData(currentUser, 'expenses'), [currentUser]);
   const canViewAllExpenses = useMemo(() => {
     if (isAdmin(currentUser)) return true;
@@ -398,9 +398,9 @@ export const ExpensesPage = () => {
                         {exp.status === 'rejected' && <XCircle size={12} />}
                         {exp.status}
                       </span>
-                      {exp.status === 'approved' && (exp.approvedBy || exp.lastActionBy) && (
-                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5 truncate max-w-[130px]" title={exp.approvedBy || exp.lastActionBy}>
-                          by {exp.approvedBy || exp.lastActionBy}
+                      {exp.status === 'approved' && (
+                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 truncate max-w-[150px]" title={exp.approvedBy || exp.lastActionBy || 'Admin'}>
+                          + Added to Salary{(exp.approvedBy || exp.lastActionBy) ? ` • ${exp.approvedBy || exp.lastActionBy}` : ''}
                         </div>
                       )}
                       {exp.status === 'rejected' && (exp.rejectedBy || exp.lastActionBy) && (

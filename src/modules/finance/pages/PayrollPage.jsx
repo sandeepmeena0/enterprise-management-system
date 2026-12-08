@@ -24,6 +24,7 @@ import {
   Clock
 } from 'lucide-react';
 import { useHR } from '../../hr/context/HRContext';
+import { useCRM } from '../../../shared/context/CRMContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
 import { isHRorAdmin, canAccessModule, canManagePayroll, canExportData, isEmployeeArchived } from '../../../shared/utils/permissionUtils';
@@ -55,6 +56,7 @@ const getRecentPayrollMonths = (count = 12) => {
 
 export const PayrollPage = () => {
   const { employees, currentUser, updateEmployee, attendance, leaves, holidays } = useHR();
+  const { expenses } = useCRM();
   const { currentUser: authUser, isHRorAdmin: isAuthHRorAdmin } = useAuth();
   const { addToast } = useToast();
 
@@ -133,6 +135,7 @@ export const PayrollPage = () => {
       attendance,
       leaves,
       holidays,
+      expenses,
       companySettings: getCompanySettings(),
       salaryOverride
     });
@@ -781,7 +784,17 @@ export const PayrollPage = () => {
 
                     {/* Net Pay */}
                     <td className="py-1.5 px-2 font-extrabold text-green-700 dark:text-emerald-400 text-xs whitespace-nowrap">
-                      ₹{p.netSalary.toLocaleString('en-IN')}
+                      <div>₹{p.netSalary.toLocaleString('en-IN')}</div>
+                      {p.reimbursementTotal > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPayslipData({ employee: emp, payroll: p })}
+                          className="text-[10px] font-semibold text-blue-600 dark:text-sky-400 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          title={p.reimbursementItems.map(i => `${i.itemName}: ₹${i.amount}`).join('\n')}
+                        >
+                          +₹{p.reimbursementTotal.toLocaleString('en-IN')} Expense ({p.reimbursementItems.length})
+                        </button>
+                      )}
                     </td>
 
                     {/* Status */}

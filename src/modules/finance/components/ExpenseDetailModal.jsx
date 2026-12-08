@@ -33,7 +33,7 @@ export const ExpenseDetailModal = ({ expense, isOpen, onClose }) => {
 
   const isClaimant = (expense.employeeId && currentUser?._id && expense.employeeId === currentUser._id) ||
     (expense.employeeName && currentUser?.name && expense.employeeName.trim().toLowerCase() === currentUser.name.trim().toLowerCase());
-  const canApprove = !isClaimant && (canApproveExpenses(currentUser) || isHRorAdmin(currentUser));
+  const canApprove = !isClaimant && isAdmin(currentUser);
   const canDelete = isAdmin(currentUser) || (isClaimant && expense.status === 'pending');
 
   const handleStatusChange = (status) => {

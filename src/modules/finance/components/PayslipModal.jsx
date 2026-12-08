@@ -783,9 +783,30 @@ export const PayslipModal = ({
                     <span className="font-bold text-slate-900 dark:text-slate-100">₹{payroll.monthlyGross.toLocaleString('en-IN')}</span>
                   </div>
 
+                  {Array.isArray(payroll.reimbursementItems) && payroll.reimbursementItems.length > 0 && (
+                    <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-col gap-1.5">
+                      <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-sky-400">
+                        Approved Expense Reimbursements (History)
+                      </div>
+                      {payroll.reimbursementItems.map((item, idx) => (
+                        <div key={item._id || idx} className="flex justify-between items-start text-[11.5px]">
+                          <div>
+                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                              {item.itemName} {item.expenseCode ? `(${item.expenseCode})` : ''}
+                            </div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              {item.date || selectedMonthName} • Approved by {item.approvedBy || 'Admin'}
+                            </div>
+                          </div>
+                          <span className="font-bold text-emerald-700 dark:text-emerald-400">+₹{Number(item.amount || 0).toLocaleString('en-IN')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="mt-auto pt-3 flex justify-between border-t-[1.5px] border-slate-300 dark:border-slate-700 font-extrabold text-emerald-700 dark:text-emerald-400 text-[13px]">
                     <span>Total Gross Earnings (A)</span>
-                    <span>₹{payroll.monthlyGross.toLocaleString('en-IN')}</span>
+                    <span>₹{(payroll.monthlyGross + (payroll.reimbursementTotal || 0)).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>

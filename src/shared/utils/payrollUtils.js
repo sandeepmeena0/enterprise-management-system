@@ -158,6 +158,7 @@ export const calculateMonthlyPayroll = ({
   attendance = [],
   leaves = [],
   holidays = [],
+  expenses = null,
   companySettings = null,
   salaryOverride = null
 }) => {
@@ -286,7 +287,35 @@ export const calculateMonthlyPayroll = ({
   const unpaidLeaveDeduction = Math.round(unpaidLeaveDays * dailyRate);
   const halfDayDeduction = Math.round(halfDays * (dailyRate * 0.5));
   const totalLopDeduction = Math.min(monthlySalary, absentDeduction + unpaidLeaveDeduction + halfDayDeduction);
-  const netSalary = Math.max(0, monthlySalary - totalLopDeduction);
+  const baseNetSalary = Math.max(0, monthlySalary - totalLopDeduction);
+
+  // Approved Expense Reimbursements for this employee & month (rejected/pending excluded)
+  let allExpenses = Array.isArray(expenses) ? expenses : [];
+  if (!Array.isArray(expenses) && typeof localStorage !== 'undefined') {
+    try {
+      const rawExp = localStorage.getItem('ems_expenses');
+      if (rawExp) allExpenses = JSON.parse(rawExp) || [];
+    } catch (_) {
+      allExpenses = [];
+    }
+  }
+  const approvedReimbursements = (allExpenses || []).filter(exp => {
+    if (!exp || String(exp.status || '').toLowerCase() !== 'approved') return false;
+    const expMonth = String(exp.purchaseDate || exp.date || exp.createdAt || '').substring(0, 7);
+    if (expMonth !== monthPrefix) return false;
+    return isRecordForEmployee(exp, employee);
+  });
+  const reimbursementItems = approvedReimbursements.map(exp => ({
+    _id: exp._id || exp.id || exp.expenseCode,
+    expenseCode: exp.expenseCode || '',
+    itemName: exp.itemName || exp.title || exp.category || 'Expense Reimbursement',
+    category: exp.category || 'General',
+    date: String(exp.purchaseDate || exp.date || exp.createdAt || '').substring(0, 10),
+    amount: Math.max(0, Number(exp.price || exp.amount) || 0),
+    approvedBy: exp.approvedBy || exp.lastActionBy || 'Admin'
+  }));
+  const reimbursementTotal = reimbursementItems.reduce((sum, item) => sum + item.amount, 0);
+  const netSalary = baseNetSalary + reimbursementTotal;
 
   return {
     employee,
@@ -312,6 +341,9 @@ export const calculateMonthlyPayroll = ({
     halfDayDeduction,
     unpaidLeaveDeduction,
     totalLopDeduction,
+    baseNetSalary,
+    reimbursementTotal,
+    reimbursementItems,
     netSalary,
     isDirectSalary: true,
     dayDetails
