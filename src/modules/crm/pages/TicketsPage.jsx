@@ -247,97 +247,28 @@ export const TicketsPage = () => {
         </div>
       </div>
 
-      {/* KPI Cards Row (Compact 5-grid) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-        {/* Total Tickets */}
-        <div
-          onClick={() => setStatusFilter('all')}
-          className={`rounded-[10px] border px-3.5 py-2.5 cursor-pointer transition-all ${
-            statusFilter === 'all'
-              ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-400 dark:border-sky-700 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Tickets</span>
-            <TicketIcon size={14} className="text-blue-500" />
-          </div>
-          <div className="text-lg font-extrabold text-sky-600 dark:text-sky-400 mt-1 leading-tight">
-            {totalCount}
-          </div>
-        </div>
-
-        {/* Closed Tickets */}
-        <div
-          onClick={() => setStatusFilter('closed')}
-          className={`rounded-[10px] border px-3.5 py-2.5 cursor-pointer transition-all ${
-            statusFilter === 'closed'
-              ? 'bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-600 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Closed</span>
-            <TicketIcon size={14} className="text-slate-500" />
-          </div>
-          <div className="text-lg font-extrabold text-slate-600 dark:text-slate-400 mt-1 leading-tight">
-            {closedCount}
-          </div>
-        </div>
-
-        {/* Open Tickets */}
-        <div
-          onClick={() => setStatusFilter('open')}
-          className={`rounded-[10px] border px-3.5 py-2.5 cursor-pointer transition-all ${
-            statusFilter === 'open'
-              ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-400 dark:border-sky-700 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Open</span>
-            <TicketIcon size={14} className="text-sky-600" />
-          </div>
-          <div className="text-lg font-extrabold text-sky-600 dark:text-sky-400 mt-1 leading-tight">
-            {openCount}
-          </div>
-        </div>
-
-        {/* Pending Tickets */}
-        <div
-          onClick={() => setStatusFilter('pending')}
-          className={`rounded-[10px] border px-3.5 py-2.5 cursor-pointer transition-all ${
-            statusFilter === 'pending'
-              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Pending</span>
-            <TicketIcon size={14} className="text-amber-500" />
-          </div>
-          <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-1 leading-tight">
-            {pendingCount}
-          </div>
-        </div>
-
-        {/* Resolved Tickets */}
-        <div
-          onClick={() => setStatusFilter('resolved')}
-          className={`col-span-2 sm:col-span-1 rounded-[10px] border px-3.5 py-2.5 cursor-pointer transition-all ${
-            statusFilter === 'resolved'
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Resolved</span>
-            <TicketIcon size={14} className="text-emerald-500" />
-          </div>
-          <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 leading-tight">
-            {resolvedCount}
-          </div>
-        </div>
+      {/* Compact Ticket Filter Summary Strip */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center gap-2 flex-wrap text-xs">
+        {[
+          { id: 'all', label: 'All', count: totalCount, activeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800' },
+          { id: 'open', label: 'Open', count: openCount, activeCls: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800' },
+          { id: 'pending', label: 'Pending', count: pendingCount, activeCls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800' },
+          { id: 'resolved', label: 'Resolved', count: resolvedCount, activeCls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800' },
+          { id: 'closed', label: 'Closed', count: closedCount, activeCls: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStatusFilter(tab.id)}
+            className={`px-2.5 py-1 rounded-md border text-xs font-semibold cursor-pointer transition-colors ${
+              statusFilter === tab.id
+                ? tab.activeCls
+                : 'bg-transparent border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            {tab.label} <strong className="ml-1">{tab.count}</strong>
+          </button>
+        ))}
       </div>
 
       {/* Filter and Search Bar (Compact & Responsive) */}

@@ -125,55 +125,13 @@ export const ProjectsPage = () => {
         )}
       </div>
 
-      {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-        <div className="bg-white dark:bg-slate-900 rounded-lg p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 shadow-xs">
-          <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <FolderGit2 size={16} />
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Total Projects</div>
-            <div className="text-lg font-extrabold text-slate-900 dark:text-slate-50 leading-tight">
-              {totalProjects}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-lg p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 shadow-xs">
-          <div className="w-8 h-8 rounded-md bg-green-50 dark:bg-green-950 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 size={16} />
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">In Progress</div>
-            <div className="text-lg font-extrabold text-green-600 dark:text-green-400 leading-tight">
-              {inProgressCount}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-lg p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 shadow-xs">
-          <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/40 text-blue-500 flex items-center justify-center shrink-0">
-            <Clock size={16} />
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Completed</div>
-            <div className="text-lg font-extrabold text-blue-600 dark:text-blue-400 leading-tight">
-              {completedCount}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-lg p-2.5 px-3.5 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 shadow-xs">
-          <div className="w-8 h-8 rounded-md bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <AlertCircle size={16} />
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Under Review / Hold</div>
-            <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400 leading-tight">
-              {reviewCount}
-            </div>
-          </div>
-        </div>
+      {/* Compact Project Summary Strip */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex items-center gap-4 flex-wrap text-xs">
+        <span>Total: <strong className="text-slate-900 dark:text-slate-100">{totalProjects}</strong></span>
+        <span className="text-slate-200 dark:text-slate-700">|</span>
+        <span>In Progress: <strong className="text-emerald-600 dark:text-emerald-400">{inProgressCount}</strong></span>
+        <span>Completed: <strong className="text-blue-600 dark:text-blue-400">{completedCount}</strong></span>
+        <span>Review / Hold: <strong className="text-amber-600 dark:text-amber-400">{reviewCount}</strong></span>
       </div>
 
       {/* Filter & Search Bar */}
