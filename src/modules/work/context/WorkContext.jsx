@@ -2097,20 +2097,29 @@ export const WorkProvider = ({ children }) => {
       const activeTimer = getActiveTimerSnapshot();
       const wasActivelyRunning = Boolean(activeTimer && activeTimer.timerRunning);
       const today = getTodayStr();
-      const todaySecs = activeTimer ? Number(activeTimer.todayWorkSeconds || getTaskTodaySeconds(activeTimer, today, Date.now(), false, false)) : 0;
+      const nowMs = Date.now();
 
+      let pausedActive = null;
       if (wasActivelyRunning) {
-        const pausedState = syncTaskPauseState(activeTimer, { nowMs: Date.now(), todayStr: today, wasPausedForClockOut: true });
-        saveActiveTimerSnapshot(pausedState);
+        pausedActive = syncTaskPauseState(activeTimer, { nowMs, todayStr: today, wasPausedForClockOut: true, workerUser: currentUser });
+        saveActiveTimerSnapshot(pausedActive);
       }
 
       const allTasks = getCollection(KEYS.TASKS) || [];
+      let pausedTodaySecs = pausedActive ? Number(pausedActive.todayWorkSeconds || 0) : 0;
       const updatedAll = allTasks.map(t => {
         const matchesActive = activeTimer && (String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
         const matchesMe = isTaskAssignedToMe(t) && isTaskRunningForUser(t, currentUser);
-        if (matchesActive || (matchesMe && t.timerRunning)) {
-          const pausedT = syncTaskPauseState(t, { nowMs: Date.now(), todayStr: today, wasPausedForClockOut: true });
-          return pausedT ? { ...t, ...pausedT, _id: t._id, id: t.id } : { ...t, timerRunning: false, startedAt: null };
+        if (matchesActive || matchesMe) {
+          const pausedT = syncTaskPauseState(t, { nowMs, todayStr: today, wasPausedForClockOut: true, workerUser: currentUser });
+          if (pausedT) {
+            if (matchesActive) {
+              const workerToday = getWorkerDailySessionSeconds(pausedT, currentUser, today);
+              pausedTodaySecs = Math.max(pausedTodaySecs, workerToday || Number(pausedT.todayWorkSeconds || 0));
+            }
+            return { ...t, ...pausedT, _id: t._id, id: t.id };
+          }
+          return { ...t, timerRunning: false, startedAt: null };
         }
         return t;
       });
@@ -2119,21 +2128,22 @@ export const WorkProvider = ({ children }) => {
       setTasks(prev => prev.map(t => {
         const matchesActive = activeTimer && (String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
         const matchesMe = isTaskAssignedToMe(t) && isTaskRunningForUser(t, currentUser);
-        if (matchesActive || (matchesMe && t.timerRunning)) {
-          const pausedT = syncTaskPauseState(t, { nowMs: Date.now(), todayStr: today, wasPausedForClockOut: true });
+        if (matchesActive || matchesMe) {
+          const pausedT = syncTaskPauseState(t, { nowMs, todayStr: today, wasPausedForClockOut: true, workerUser: currentUser });
           return pausedT ? { ...t, ...pausedT, _id: t._id, id: t.id } : { ...t, timerRunning: false, startedAt: null };
         }
         return t;
       }));
 
       // Automatically log today's task session duration to timesheets ONLY if a task timer was actively running
+      const todaySecs = pausedTodaySecs || (activeTimer ? Number(activeTimer.todayWorkSeconds || getTaskTodaySeconds(activeTimer, today, nowMs, false, false)) : 0);
       if (wasActivelyRunning && todaySecs > 0 && !e?.detail?.isRemoteSync) {
         const matchedTask = allTasks.find(t => String(t._id || t.id) === String(activeTimer.taskId) || (activeTimer.taskCode && t.taskCode === activeTimer.taskCode));
         const isTaskForMe = matchedTask ? isTaskAssignedToMe(matchedTask) : true;
         if (isTaskForMe) {
-          const targetEmpId = matchedTask?.assignedToId || (typeof matchedTask?.assignedTo === 'string' ? matchedTask.assignedTo : matchedTask?.assignedTo?._id) || activeTimer.assignedToId || userKey;
-          const targetEmpCode = matchedTask?.assignedToCode || activeTimer.assignedToCode || '';
-          const targetEmpName = matchedTask?.assignedToName || activeTimer.assignedToName || currentUser?.name || 'User';
+          const targetEmpId = currentUser?._id || currentUser?.id || userKey;
+          const targetEmpCode = currentUser?.employeeCode || '';
+          const targetEmpName = currentUser?.name || 'User';
 
           workService.createTimesheet({
             taskId: activeTimer.taskId,

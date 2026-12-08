@@ -769,29 +769,105 @@ export const syncTaskPauseState = (task, {
       ? Math.max(0, (Number(task.todayWorkSeconds) || 0) - sessionElapsed)
       : (Number(task.todayWorkSeconds) || 0);
   }
-  if (workerTimer && workerTimer.sessionDate === today) {
+  if (workerTimer && workerTimer.sessionDate === today && !workerTimer.timerRunning) {
     const workerToday = Number(workerTimer.todayWorkSeconds || 0);
     priorTodaySecs = Math.max(priorTodaySecs, workerToday);
   }
-  const totalTodaySecs = priorTodaySecs + sessionElapsed;
+  const netShiftCap = workerUser ? getLiveNetShiftSeconds(workerUser, nowMs) : 0;
+  const rawTotalTodaySecs = priorTodaySecs + sessionElapsed;
+  const totalTodaySecs = netShiftCap > 0 ? Math.min(rawTotalTodaySecs, netShiftCap) : rawTotalTodaySecs;
   dailySessionsMap[today] = totalTodaySecs;
+
+  let updatedAssigneeSessions = task.assigneeSessions;
+  let updatedAssigneeHours = task.assigneeHours;
+  let updatedAssigneeTimers = task.assigneeTimers;
+  let otherTeammatesRunning = false;
+  let nextStartedAt = null;
+  let nextActiveWorkerId = null;
+  let nextActiveWorkerName = null;
+
+  if (workerUser) {
+    const wKey = String(workerUser.employeeCode || workerUser._id || workerUser.id || '');
+    const wIdStr = String(workerUser._id || workerUser.id || wKey);
+    const wNameStr = String(workerUser.name || 'Team Member');
+    const prevWorkerToday = getWorkerDailySessionSeconds(task, workerUser, today);
+    const rawWorkerTodayTotal = prevWorkerToday + sessionElapsed;
+    const workerTodayTotal = netShiftCap > 0 ? Math.min(rawWorkerTodayTotal, netShiftCap) : rawWorkerTodayTotal;
+
+    updatedAssigneeSessions = { ...(task.assigneeSessions || {}) };
+    if (wKey) updatedAssigneeSessions[wKey] = { ...(updatedAssigneeSessions[wKey] || {}), [today]: workerTodayTotal };
+    if (wIdStr && wIdStr !== wKey) {
+      updatedAssigneeSessions[wIdStr] = { ...(updatedAssigneeSessions[wIdStr] || {}), [today]: workerTodayTotal };
+    }
+
+    updatedAssigneeHours = { ...(task.assigneeHours || {}) };
+    const prevWorkerTotal = Math.max(
+      Number(updatedAssigneeHours[wKey]) || 0,
+      Number(updatedAssigneeHours[wIdStr]) || 0,
+      workerAccum,
+      prevWorkerToday
+    );
+    const workerLifetimeTotal = Math.max(prevWorkerTotal + Math.max(0, workerTodayTotal - prevWorkerToday), workerTodayTotal);
+    if (wKey) updatedAssigneeHours[wKey] = workerLifetimeTotal;
+    if (wIdStr && wIdStr !== wKey) updatedAssigneeHours[wIdStr] = workerLifetimeTotal;
+
+    const workerMatchKeys = new Set(
+      [wKey, wIdStr, workerUser.employeeCode, workerUser._id, workerUser.id, workerUser.email]
+        .filter(Boolean)
+        .map(k => String(k).trim())
+    );
+    const pausedWorkerState = {
+      ...(workerTimer || {}),
+      timerRunning: false,
+      startedAt: null,
+      pausedAt: nowMs,
+      accumulatedSeconds: workerLifetimeTotal,
+      todayWorkSeconds: workerTodayTotal,
+      sessionDate: today,
+      workerId: wIdStr,
+      workerName: wNameStr,
+      wasPausedForClockOut: Boolean(wasPausedForClockOut),
+      wasPausedForBreak: Boolean(wasPausedForBreak),
+      updatedAt: nowMs
+    };
+    updatedAssigneeTimers = { ...(task.assigneeTimers || {}) };
+    for (const existingK of Object.keys(updatedAssigneeTimers)) {
+      if (workerMatchKeys.has(existingK) || [...workerMatchKeys].some(mk => mk.toLowerCase() === existingK.toLowerCase())) {
+        updatedAssigneeTimers[existingK] = { ...(updatedAssigneeTimers[existingK] || {}), ...pausedWorkerState };
+      }
+    }
+    if (wKey) updatedAssigneeTimers[wKey] = { ...pausedWorkerState };
+    if (wIdStr && wIdStr !== wKey) updatedAssigneeTimers[wIdStr] = { ...pausedWorkerState };
+
+    const stillRunning = Object.entries(updatedAssigneeTimers).find(([, v]) => v?.timerRunning);
+    if (stillRunning) {
+      otherTeammatesRunning = true;
+      nextStartedAt = stillRunning[1]?.startedAt || null;
+      nextActiveWorkerId = stillRunning[1]?.workerId || stillRunning[0];
+      nextActiveWorkerName = stillRunning[1]?.workerName || null;
+    }
+  }
 
   return {
     ...task,
-    timerRunning: false,
-    startedAt: null,
-    activeWorkerId: null,
-    activeWorkerName: null,
-    activeWorkerAvatar: null,
-    activeWorkerRole: null,
-    activeUserId: null,
-    activeUserName: null,
+    timerRunning: otherTeammatesRunning,
+    startedAt: nextStartedAt,
+    pausedAt: nowMs,
+    activeWorkerId: nextActiveWorkerId,
+    activeWorkerName: nextActiveWorkerName,
+    activeWorkerAvatar: otherTeammatesRunning ? (task.activeWorkerAvatar || null) : null,
+    activeWorkerRole: otherTeammatesRunning ? (task.activeWorkerRole || null) : null,
+    activeUserId: nextActiveWorkerId,
+    activeUserName: nextActiveWorkerName,
     accumulatedSeconds: totalSecs,
     accumulatedTodaySeconds: totalTodaySecs,
     timerSeconds: totalSecs,
     todayWorkSeconds: totalTodaySecs,
     liveTodaySeconds: totalTodaySecs,
     dailySessions: dailySessionsMap,
+    ...(updatedAssigneeSessions ? { assigneeSessions: updatedAssigneeSessions } : {}),
+    ...(updatedAssigneeHours ? { assigneeHours: updatedAssigneeHours } : {}),
+    ...(updatedAssigneeTimers ? { assigneeTimers: updatedAssigneeTimers } : {}),
     sessionDate: today,
     wasPausedForClockOut: Boolean(wasPausedForClockOut),
     wasPausedForBreak: Boolean(wasPausedForBreak),
@@ -1133,7 +1209,7 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.timerRunning) {
-          const paused = syncTaskPauseState(parsed, { nowMs: nowTs, todayStr: today, wasPausedForClockOut: true });
+          const paused = syncTaskPauseState(parsed, { nowMs: nowTs, todayStr: today, wasPausedForClockOut: true, workerUser: user });
           if (paused) {
             localStorage.setItem(tk, JSON.stringify(paused));
             pausedActiveTimer = paused;
@@ -1158,9 +1234,9 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
           (pausedActiveTimer?.taskId && String(t._id || t.id) === String(pausedActiveTimer.taskId));
 
         const isRunningForUser = isTaskRunningForUser(t, user) || (pausedActiveTimer?.taskId && String(t._id || t.id) === String(pausedActiveTimer.taskId));
-        if (isAssigned && t.timerRunning && isRunningForUser) {
+        if (isAssigned && isRunningForUser) {
           taskChanged = true;
-          const pausedT = syncTaskPauseState(t, { nowMs: nowTs, todayStr: today, wasPausedForClockOut: true });
+          const pausedT = syncTaskPauseState(t, { nowMs: nowTs, todayStr: today, wasPausedForClockOut: true, workerUser: user });
           if (pausedT) {
             pausedTaskRecord = pausedT;
             tasksToUpdateBackend.push(pausedT);
@@ -1181,12 +1257,16 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
             tasksToUpdateBackend.forEach(pt => {
               if (pt && (pt._id || pt.id)) {
                 ws.updateTask(pt._id || pt.id, {
-                  timerRunning: false,
-                  startedAt: null,
+                  timerRunning: Boolean(pt.timerRunning),
+                  startedAt: pt.startedAt || null,
                   accumulatedSeconds: pt.accumulatedSeconds,
                   timerSeconds: pt.timerSeconds,
                   todayWorkSeconds: pt.todayWorkSeconds,
+                  accumulatedTodaySeconds: pt.accumulatedTodaySeconds,
                   dailySessions: pt.dailySessions,
+                  assigneeSessions: pt.assigneeSessions,
+                  assigneeHours: pt.assigneeHours,
+                  assigneeTimers: pt.assigneeTimers,
                   sessionDate: pt.sessionDate,
                   wasPausedForClockOut: true
                 }).catch(() => { });
