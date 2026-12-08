@@ -2457,15 +2457,14 @@ export const CRMProvider = ({ children }) => {
 
     if (changed) {
       currentConvs[idx].unreadCount = 0;
-      saveCollection(KEYS.CONVERSATIONS, currentConvs);
+      saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(currentConvs), { broadcast: false });
       setConversations([...currentConvs]);
-      window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.CONVERSATIONS } }));
 
       // Persist read status to MongoDB Atlas database
       try {
         fetch(`${API_BASE}/conversations/${conversationId}/read`, {
           method: 'PUT',
-          headers: getAuthHeaders(),
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ userId: currentUser?._id || currentUser?.employeeCode })
         }).catch(() => { });
       } catch (err) { }

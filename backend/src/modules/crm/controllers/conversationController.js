@@ -541,6 +541,7 @@ exports.markAsRead = async (req, res) => {
     }
 
     if (updated) {
+      conv.markModified('messages');
       await conv.save();
       emitConversationEvent(conv, 'chat:conversation:updated', { conversation: conv });
     }
