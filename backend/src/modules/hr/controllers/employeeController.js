@@ -203,6 +203,12 @@ const createEmployee = asyncHandler(async (req, res) => {
     }
   }
 
+  // Admins bypass document verification and enter CRM directly
+  if (payload.systemRole === 'admin' || payload.isAdmin === true) {
+    payload.isAdmin = true;
+    payload.onboardingStatus = 'approved';
+  }
+
   // Hash initial password securely using salted scrypt and store encrypted Admin Vault copy
   const rawInitialPass = (payload.password && String(payload.password).trim()) || 'emp12345';
   const alreadyHashed = isPasswordHashed(rawInitialPass) || /^\$2[aby]\$\d{2}\$/.test(rawInitialPass);
@@ -318,6 +324,12 @@ const updateEmployee = asyncHandler(async (req, res) => {
     delete payload.salaryBasis;
     delete payload.employeeCode;
     delete payload.status;
+  }
+
+  // Promoted Admins bypass onboarding document verification
+  if (canGrantPerms && (payload.systemRole === 'admin' || payload.isAdmin === true)) {
+    payload.isAdmin = true;
+    payload.onboardingStatus = 'approved';
   }
 
   // Hash new password securely and maintain AES-256-GCM encrypted Super Admin Vault + history

@@ -15,7 +15,7 @@ import { IncomingScreenShareModal } from '../../../modules/crm/components/messag
 import { ScreenShareModal } from '../../../modules/crm/components/messages/ScreenShareModal';
 import { ringtoneService } from '../../../modules/crm/utils/ringtoneService';
 import { emitSocketEvent } from '../../services/socketService';
-import { canAccessModule } from '../../utils/permissionUtils';
+import { canAccessModule, isAdmin } from '../../utils/permissionUtils';
 import { playTimerChime } from '../../utils/soundUtils';
 import { OnboardingVerificationGate } from '../../../modules/hr/components/documents/OnboardingVerificationGate';
 
@@ -333,6 +333,7 @@ export const Layout = () => {
 
   const needsOnboardingGate = Boolean(
     effectiveUser &&
+    !isAdmin(effectiveUser) &&
     String(effectiveUser.employeeCode || '').toUpperCase() !== 'ADM-001' &&
     ['pending_documents', 'pending_review', 'rejected'].includes(effectiveUser.onboardingStatus)
   );

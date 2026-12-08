@@ -26,6 +26,7 @@ import { getLocalDateString } from '../../utils/timerUtils';
 import { fileToCompressedDataUrl } from '../../utils/imageCompression';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { useModalUX } from '../../hooks/useModalUX';
+import { DEFAULT_MODULE_PERMISSIONS } from '../../utils/permissionUtils';
 
 const PRESET_AVATARS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
@@ -63,6 +64,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
     bio: '',
     workingMode: 'Office',
     employeeCode: 'EMP-001',
+    systemRole: 'team_member',
     address: '',
     bloodGroup: '',
     shiftTiming: companyDefaultShift,
@@ -154,6 +156,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
         bio: targetEmp.bio || 'Core member contributing across sprint deliveries.',
         workingMode: targetEmp.workingMode || localStorage.getItem('ems_working_mode') || 'Office',
         employeeCode: targetEmp.employeeCode || targetEmp._id || 'EMP-001',
+        systemRole: targetEmp.systemRole || (targetEmp.isAdmin ? 'admin' : 'team_member'),
         address: targetEmp.address || '',
         bloodGroup: targetEmp.bloodGroup || '',
         shiftTiming: targetEmp.shiftTiming || defaultShift,
@@ -233,17 +236,27 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
 
     setSubmitting(true);
     try {
-      const isRoleChanged = targetEmp?.role && targetEmp.role !== formData.role;
-      let derivedSystemRole = targetEmp?.systemRole || 'team_member';
-      if (isRoleChanged && formData.role) {
+      const isRoleChanged = (targetEmp?.role && targetEmp.role !== formData.role) || (targetEmp?.systemRole && targetEmp.systemRole !== formData.systemRole);
+      let derivedSystemRole = isActorAdmin ? (formData.systemRole || targetEmp?.systemRole || 'team_member') : (targetEmp?.systemRole || 'team_member');
+      if (!isActorAdmin && isRoleChanged && formData.role) {
         const lower = formData.role.toLowerCase();
-        if (lower.includes('admin')) derivedSystemRole = 'admin';
-        else if (lower.includes('hr') || lower.includes('human resource')) derivedSystemRole = 'hr';
+        if (lower.includes('hr') || lower.includes('human resource')) derivedSystemRole = 'hr';
         else if (lower.includes('leader') || lower.includes('lead') || lower.includes('manager')) derivedSystemRole = 'team_leader';
       }
+      const nextIsAdmin = derivedSystemRole === 'admin';
+      const updatedPermissions = (isActorAdmin && derivedSystemRole !== targetEmp?.systemRole)
+        ? {
+            ...(DEFAULT_MODULE_PERMISSIONS[derivedSystemRole] || DEFAULT_MODULE_PERMISSIONS.team_member),
+            auditMessages: Boolean(targetEmp?.permissions?.auditMessages)
+          }
+        : targetEmp?.permissions;
       const payload = {
         ...(targetEmp || {}),
         ...formData,
+        employeeCode: String(formData.employeeCode || targetEmp?.employeeCode || '').trim().toUpperCase(),
+        isAdmin: nextIsAdmin,
+        ...(nextIsAdmin ? { onboardingStatus: 'approved' } : {}),
+        ...(updatedPermissions ? { permissions: updatedPermissions } : {}),
         emergencyContact: {
           name: formData.emergencyContactName || '',
           relation: formData.emergencyContactRelation || 'Parent',
@@ -511,6 +524,56 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
               )}
             </div>
           </div>
+
+          {/* Admin-Only System Authority Level Switcher (Promote/Convert to Admin/HR/TL/Member + Auto ADM- ID) */}
+          {isActorAdmin && String(targetEmp?.employeeCode || '').toUpperCase() !== 'ADM-001' && (
+            <div className="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <label className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-amber-600" />
+                  <span>System Authority Role (Admin Control)</span>
+                </label>
+                <span className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                  Admin role bypasses document verification
+                </span>
+              </div>
+              <select
+                value={formData.systemRole || 'team_member'}
+                onChange={(e) => {
+                  const nextSys = e.target.value;
+                  const deptLower = String(formData.department || '').toLowerCase();
+                  let targetPrefix = 'EMP';
+                  if (nextSys === 'admin') targetPrefix = 'ADM';
+                  else if (nextSys === 'hr' || deptLower.includes('hr') || deptLower.includes('human')) targetPrefix = 'HR';
+                  else if (deptLower.includes('marketing') || deptLower.includes('seo') || deptLower.includes('growth')) targetPrefix = 'DM';
+                  else if (deptLower.includes('it') || deptLower.includes('dev') || deptLower.includes('software')) targetPrefix = 'DEV';
+
+                  let maxNum = 0;
+                  (employees || []).forEach(emp => {
+                    const code = String(emp.employeeCode || '').trim().toUpperCase();
+                    if (code.startsWith(`${targetPrefix}-`)) {
+                      const num = parseInt(code.split('-')[1], 10);
+                      if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+                    }
+                  });
+                  const suggestedCode = `${targetPrefix}-${String(maxNum + 1).padStart(3, '0')}`;
+                  setFormData(prev => ({
+                    ...prev,
+                    systemRole: nextSys,
+                    department: nextSys === 'admin' ? 'Management & Administration' : prev.department,
+                    role: nextSys === 'admin' ? 'Administrator' : prev.role,
+                    employeeCode: suggestedCode
+                  }));
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-[13px] font-bold text-slate-900 dark:text-slate-100 outline-none cursor-pointer"
+              >
+                <option value="team_member">👤 Team Member (EMP- / DEV- / DM-)</option>
+                <option value="team_leader">🚀 Team Leader</option>
+                <option value="hr">💼 HR Manager (HR-)</option>
+                <option value="admin">👑 Administrator (ADM- • Direct CRM Access)</option>
+              </select>
+            </div>
+          )}
 
           {/* Department & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -822,7 +885,32 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
               <label className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
                 🆔 Employee ID / Code
               </label>
-              {!isActorAdmin && (
+              {isActorAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sys = formData.systemRole || 'team_member';
+                    const deptLower = String(formData.department || '').toLowerCase();
+                    let targetPrefix = 'EMP';
+                    if (sys === 'admin') targetPrefix = 'ADM';
+                    else if (sys === 'hr' || deptLower.includes('hr') || deptLower.includes('human')) targetPrefix = 'HR';
+                    else if (deptLower.includes('marketing') || deptLower.includes('seo') || deptLower.includes('growth')) targetPrefix = 'DM';
+                    else if (deptLower.includes('it') || deptLower.includes('dev') || deptLower.includes('software')) targetPrefix = 'DEV';
+                    let maxNum = 0;
+                    (employees || []).forEach(emp => {
+                      const code = String(emp.employeeCode || '').trim().toUpperCase();
+                      if (code.startsWith(`${targetPrefix}-`)) {
+                        const num = parseInt(code.split('-')[1], 10);
+                        if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+                      }
+                    });
+                    handleChange('employeeCode', `${targetPrefix}-${String(maxNum + 1).padStart(3, '0')}`);
+                  }}
+                  className="text-[11px] font-bold text-blue-600 dark:text-sky-400 bg-transparent border-0 cursor-pointer p-0 hover:underline"
+                >
+                  ✨ Auto-Generate Prefix ID
+                </button>
+              ) : (
                 <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-semibold">
                   🔒 Fixed
                 </span>

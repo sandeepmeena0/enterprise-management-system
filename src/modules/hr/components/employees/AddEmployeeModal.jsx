@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { useHR } from '../../context/HRContext';
+import { useAuth } from '../../../../shared/context/AuthContext';
 import {
   User,
   Briefcase,
@@ -80,7 +81,9 @@ const STEPS = [
 ];
 
 export const AddEmployeeModal = ({ isOpen, onClose }) => {
-  const { addEmployee = () => { }, employees = [], currentUser = null } = useHR() || {};
+  const { addEmployee = () => { }, employees = [], currentUser: hrUser = null } = useHR() || {};
+  const { currentUser: authUser = null } = useAuth() || {};
+  const currentUser = hrUser || authUser;
   const { addToast } = useToast();
   const [availableRoles] = useState(getRoles());
   const [activeStep, setActiveStep] = useState(1);
@@ -224,15 +227,20 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
     });
   };
 
-  const handleTrackSelect = (deptName) => {
-    const nextCode = getNextAvailableCode(formData.systemRole, deptName);
+  const handleTrackSelect = (deptName, forceRole = null) => {
+    const nextRole = forceRole || (formData.systemRole === 'admin' ? 'team_member' : formData.systemRole);
+    const nextCode = getNextAvailableCode(nextRole, deptName);
+    const defaultPerms = DEFAULT_MODULE_PERMISSIONS[nextRole] || DEFAULT_MODULE_PERMISSIONS.team_member;
     setFormData(prev => {
       const curCode = String(prev.employeeCode || '').trim();
       const isAutoPattern = !curCode || /^(EMP|ADM|DEV|DM|HR|SLS|FIN)-\d+$/i.test(curCode);
       return {
         ...prev,
+        systemRole: nextRole,
         department: deptName,
-        employeeCode: isAutoPattern ? nextCode : prev.employeeCode
+        role: forceRole === 'admin' ? 'Administrator' : (prev.role === 'Administrator' ? 'Full Stack Developer' : prev.role),
+        employeeCode: isAutoPattern ? nextCode : prev.employeeCode,
+        permissions: forceRole || prev.systemRole === 'admin' ? { ...defaultPerms } : prev.permissions
       };
     });
   };
@@ -582,14 +590,17 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                 </span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
-                    { label: 'Development (DEV-)', dept: 'IT & Software Development', prefix: 'DEV', activeCls: 'bg-blue-600 text-white border-blue-600' },
-                    { label: 'Digital Marketing (DM-)', dept: 'Digital Marketing', prefix: 'DM', activeCls: 'bg-purple-600 text-white border-purple-600' },
-                    { label: 'HR (HR-)', dept: 'Human Resources', prefix: 'HR', activeCls: 'bg-emerald-600 text-white border-emerald-600' }
+                    { label: 'Development (DEV-)', dept: 'IT & Software Development', prefix: 'DEV', role: null, activeCls: 'bg-blue-600 text-white border-blue-600' },
+                    { label: 'Digital Marketing (DM-)', dept: 'Digital Marketing', prefix: 'DM', role: null, activeCls: 'bg-purple-600 text-white border-purple-600' },
+                    { label: 'HR (HR-)', dept: 'Human Resources', prefix: 'HR', role: null, activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                    ...(checkIsAdmin(currentUser)
+                      ? [{ label: '👑 Admin (ADM-)', dept: 'Management & Administration', prefix: 'ADM', role: 'admin', activeCls: 'bg-amber-600 text-white border-amber-600' }]
+                      : [])
                   ].map(t => (
                     <button
                       key={t.prefix}
                       type="button"
-                      onClick={() => handleTrackSelect(t.dept)}
+                      onClick={() => handleTrackSelect(t.dept, t.role)}
                       className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${getPrefixForTrack(formData.systemRole, formData.department) === t.prefix
                           ? t.activeCls
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-100'
