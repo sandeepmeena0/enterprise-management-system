@@ -796,3 +796,37 @@ exports.togglePinMessage = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+exports.deleteConversation = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const actor = req.user;
+    const isAdminActor = Boolean(
+      actor && (
+        actor.isAdmin ||
+        actor.isSuperAdmin ||
+        String(actor.employeeCode || '').toUpperCase() === 'ADM-001' ||
+        String(actor.systemRole || '').toLowerCase() === 'admin' ||
+        String(actor.role || '').toLowerCase().includes('admin')
+      )
+    );
+    if (!isAdminActor) {
+      return res.status(403).json({ success: false, message: 'Only Admin can delete groups or channels.' });
+    }
+
+    if (id === 'channel_general') {
+      return res.status(400).json({ success: false, message: 'Core #general channel cannot be deleted.' });
+    }
+
+    const conv = await Conversation.findOne({ id });
+    if (!conv) {
+      return res.status(404).json({ success: false, message: 'Group/channel not found.' });
+    }
+
+    await Conversation.deleteOne({ id });
+    emitConversationEvent(conv, 'chat:conversation:deleted', { conversationId: id });
+    res.json({ success: true, id, message: 'Group deleted successfully.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};

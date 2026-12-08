@@ -74,6 +74,7 @@ const defaultCRMContext = {
   deleteMessage: async () => { },
   startConversation: async () => { },
   createChannel: async () => { },
+  deleteChannel: async () => false,
   updateChannelMembers: () => { },
   markConversationAsRead: () => { },
 
@@ -2555,6 +2556,51 @@ export const CRMProvider = ({ children }) => {
     return newChannel.id;
   };
 
+  const deleteChannel = async (channelId) => {
+    if (!channelId || !currentUser) return false;
+    const isAdminActor = Boolean(
+      currentUser.isAdmin ||
+      currentUser.isSuperAdmin ||
+      String(currentUser.employeeCode || '').toUpperCase() === 'ADM-001' ||
+      String(currentUser.systemRole || '').toLowerCase() === 'admin' ||
+      String(currentUser.role || '').toLowerCase().includes('admin')
+    );
+    if (!isAdminActor) {
+      addToast('Only Admin can delete groups or channels.', 'error');
+      return false;
+    }
+    if (channelId === 'channel_general') {
+      addToast('Core #general channel cannot be deleted.', 'error');
+      return false;
+    }
+
+    const stored = getCollection(KEYS.CONVERSATIONS);
+    const updated = (Array.isArray(stored) && stored.length > 0 ? stored : conversations).filter(c => c.id !== channelId);
+    saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(updated));
+    setConversations(updated);
+    if (activeConversationId === channelId) {
+      setActiveConversationId(updated[0]?.id || 'channel_general');
+    }
+    window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.CONVERSATIONS } }));
+
+    try {
+      const res = await fetch(`${API_BASE}/conversations/${encodeURIComponent(channelId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      if (!res.ok && res.status !== 404) {
+        const errData = await res.json().catch(() => ({}));
+        addToast(errData.message || 'Could not delete group on server.', 'error');
+        return false;
+      }
+    } catch (_) {
+      // Offline / local fallback already removed locally
+    }
+
+    addToast('Group deleted successfully!', 'success');
+    return true;
+  };
+
   const updateChannelMembers = (channelId, newMembers = []) => {
     if (!channelId) return;
     const currentConvs = getCollection(KEYS.CONVERSATIONS);
@@ -3117,6 +3163,7 @@ export const CRMProvider = ({ children }) => {
     reactToChatMessage,
     startConversation,
     createChannel,
+    deleteChannel,
     updateChannelMembers,
     markConversationAsRead,
 

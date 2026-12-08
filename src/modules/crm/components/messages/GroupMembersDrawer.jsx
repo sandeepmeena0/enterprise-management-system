@@ -3,11 +3,13 @@ import { X, Users, UserPlus, Search, Trash2, ShieldCheck } from 'lucide-react';
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
 import {
   canCreateChannels,
+  isAdmin,
   isHRorAdmin,
   isTeamLeader,
   isEmployeeArchived
 } from '../../../../shared/utils/permissionUtils';
 import { useToast } from '../../../../shared/context/ToastContext';
+import { useCRM } from '../../../../shared/context/CRMContext';
 
 export const GroupMembersDrawer = ({
   isOpen,
@@ -18,12 +20,16 @@ export const GroupMembersDrawer = ({
   onConversationUpdated
 }) => {
   const { addToast } = useToast();
+  const { deleteChannel } = useCRM();
   const [search, setSearch] = useState('');
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [addSearch, setAddSearch] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
 
   const isChannel = activeConv?.type === 'channel';
+  const canDeleteGroup = Boolean(isChannel && isAdmin(currentUser) && activeConv?.id !== 'channel_general');
 
   const canManage = useMemo(() => {
     if (!currentUser || !activeConv) return false;
@@ -296,6 +302,52 @@ export const GroupMembersDrawer = ({
           })
         )}
       </div>
+
+      {/* Admin-Only Delete Group Footer */}
+      {canDeleteGroup && (
+        <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 shrink-0">
+          {!confirmDeleteGroup ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteGroup(true)}
+              className="w-full py-1.5 px-3 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/70 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Trash2 size={13} />
+              <span>Delete Group</span>
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="text-[11px] font-semibold text-red-600 dark:text-red-400 text-center">
+                Delete {activeConv.channelName || activeConv.name}? All messages will be removed.
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={deletingGroup}
+                  onClick={() => setConfirmDeleteGroup(false)}
+                  className="flex-1 py-1.5 px-2 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingGroup}
+                  onClick={async () => {
+                    setDeletingGroup(true);
+                    const ok = await deleteChannel(activeConv.id);
+                    setDeletingGroup(false);
+                    setConfirmDeleteGroup(false);
+                    if (ok && onClose) onClose();
+                  }}
+                  className="flex-1 py-1.5 px-2 rounded-lg bg-red-600 hover:bg-red-700 text-white border-0 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {deletingGroup ? 'Deleting...' : 'Confirm Delete'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
