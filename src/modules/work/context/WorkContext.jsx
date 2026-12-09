@@ -467,13 +467,43 @@ export const WorkProvider = ({ children }) => {
                 }
               }
             } else {
-              // Not current user's local active timer - check backend / existing
+              // Not current user's local active timer - check if superseded by a newer local action/pause/switch
+              const latestLocalActivityTs = Math.max(
+                Number(activeTimer?.pausedAt || 0),
+                Number(activeTimer?.startedAt || 0),
+                localPausedAt
+              );
               if (existing.timerRunning && !backendRunningFlag && existing.startedAt && Date.now() - Number(existing.startedAt) < 12000) {
                 effectiveRunning = true;
                 effectiveStartedAt = Number(existing.startedAt);
-              } else if (!existing.timerRunning && backendRunningFlag && localPausedAt > 0 && backendStartedAtNum <= localPausedAt + 1000) {
+              } else if (backendRunningFlag && latestLocalActivityTs > 0 && backendStartedAtNum <= latestLocalActivityTs + 1000) {
                 effectiveRunning = false;
                 effectiveStartedAt = null;
+                if (hasIsolatedWorkerTimer && myWorkerTimer?.timerRunning && currentUser?._id) {
+                  const wIdStr = String(currentUser._id || userKey || '');
+                  const wCodeStr = String(currentUser.employeeCode || '');
+                  const otherRun = bt.assigneeTimers && Object.entries(bt.assigneeTimers).some(([k, v]) => {
+                    const lk = String(k).trim().toLowerCase();
+                    return v?.timerRunning && lk !== wIdStr.toLowerCase() && lk !== wCodeStr.toLowerCase();
+                  });
+                  workService.updateTask(id, {
+                    ...(otherRun ? {} : { timerRunning: false, startedAt: null }),
+                    assigneeTimerUpdate: {
+                      workerId: wIdStr,
+                      workerCode: wCodeStr,
+                      timerState: {
+                        ...(myWorkerTimer || {}),
+                        timerRunning: false,
+                        startedAt: null,
+                        pausedAt: latestLocalActivityTs || Date.now(),
+                        sessionDate: todayStr,
+                        workerId: wIdStr,
+                        workerName: currentUser?.name || '',
+                        updatedAt: Date.now()
+                      }
+                    }
+                  }).catch(() => { });
+                }
               } else {
                 const isStartedToday = backendStartedAtNum > 0 && backendStartedAtNum >= todayMidnightMs;
                 effectiveRunning = Boolean(backendRunningFlag && isStartedToday);

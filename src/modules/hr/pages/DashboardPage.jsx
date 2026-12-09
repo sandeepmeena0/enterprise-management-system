@@ -1916,7 +1916,9 @@ export const DashboardPage = () => {
           displayedIsClockedIn &&
           !displayedIsOnBreak &&
           isRunningForTarget &&
-          (wTimer?.timerRunning || task.timerRunning)
+          (isViewingOtherEmployee
+            ? (wTimer?.timerRunning || task.timerRunning)
+            : (activeRunningTask && String(activeRunningTask._id || activeRunningTask.id) === String(task._id || task.id) && activeRunningTask.timerRunning))
         );
         const wStartTs = Number(wTimer?.startedAt || (wRunning ? task.startedAt : 0) || 0);
         const todayMidnightMs = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
