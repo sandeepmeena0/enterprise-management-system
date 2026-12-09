@@ -2142,7 +2142,8 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
   // Task time is STRICTLY independent of Shift Working Time!
   // NEVER clamp or overwrite task durations with live ticking shiftSeconds (otherwise paused tasks tick alongside Shift Clock).
   const rawTotalSecs = tasksWorked.reduce((sum, t) => sum + (Number(t.durationSeconds) || 0), 0);
-  let effectiveTotalSecs = Math.min(86400, rawTotalSecs);
+  const cappedTotalSecs = Math.min(86400, rawTotalSecs);
+  let effectiveTotalSecs = cappedTotalSecs;
   if (!isClockedIn && shiftSeconds === 0 && tasksWorked.length === 0) {
     effectiveTotalSecs = 0;
   }
