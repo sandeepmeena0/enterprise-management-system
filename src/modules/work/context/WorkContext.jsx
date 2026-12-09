@@ -3338,9 +3338,13 @@ export const WorkProvider = ({ children }) => {
         Math.max(0, (Number(prevTaskCandidate.timerSeconds) || 0) - prevLiveElapsed),
         Number(prevWorkerTimer?.accumulatedSeconds || 0)
       );
-      const prevTaskToday = prevTaskCandidate.dailySessions?.[today] !== undefined
-        ? Number(prevTaskCandidate.dailySessions[today])
-        : (prevTaskCandidate.sessionDate === today ? (Number(prevTaskCandidate.accumulatedTodaySeconds ?? prevTaskCandidate.todayWorkSeconds ?? 0)) : 0);
+      const prevIsMultiCand = (Array.isArray(prevTaskCandidate.assignedToIds) && prevTaskCandidate.assignedToIds.length > 1) ||
+        (Array.isArray(prevTaskCandidate.assignees) && prevTaskCandidate.assignees.length > 1);
+      const prevTaskToday = prevIsMultiCand
+        ? getWorkerDailySessionSeconds(prevTaskCandidate, targetWorkerObj, today)
+        : (prevTaskCandidate.dailySessions?.[today] !== undefined
+          ? Number(prevTaskCandidate.dailySessions[today])
+          : (prevTaskCandidate.sessionDate === today ? (Number(prevTaskCandidate.accumulatedTodaySeconds ?? prevTaskCandidate.todayWorkSeconds ?? 0)) : 0));
       const prevWorkerToday = (prevWorkerTimer?.sessionDate === today) ? Number(prevWorkerTimer?.todayWorkSeconds || 0) : 0;
       prevTodayBase = Math.max(prevTodayBase, prevTaskToday, prevWorkerToday);
     }
@@ -3776,8 +3780,9 @@ export const WorkProvider = ({ children }) => {
           }
         }).catch(() => { });
 
-        // AUTO-SAVE TIMESHEET ENTRY: Ensure worked time is immediately logged to KEYS.TIMESHEETS!
-        if (prevToday > 0 && prevTaskCandidate) {
+        // AUTO-SAVE TIMESHEET ENTRY: Ensure worked time is immediately logged to KEYS.TIMESHEETS (strictly this worker's own seconds!)
+        const switchTsSecs = prevIsMulti ? prevWorkerToday : prevToday;
+        if (switchTsSecs > 0 && prevTaskCandidate) {
           const prevWorkerObj = targetWorkerObj || currentUser;
           const prevEmpId = prevWorkerObj?._id || prevWorkerObj?.employeeCode || userKey;
           const prevEmpName = prevWorkerObj?.name || currentUser?.name || 'Employee';
@@ -3791,8 +3796,8 @@ export const WorkProvider = ({ children }) => {
             employeeCode: prevEmpCode,
             employeeName: prevEmpName,
             date: today,
-            totalDurationSeconds: prevToday,
-            totalDurationText: formatSeconds(prevToday),
+            totalDurationSeconds: switchTsSecs,
+            totalDurationText: formatSeconds(switchTsSecs),
             memo: 'Auto-saved session on switching tasks',
             status: 'stopped'
           }).catch(err => console.warn('Auto timesheet save on switch error:', err));
