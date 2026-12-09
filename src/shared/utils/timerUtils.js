@@ -379,7 +379,7 @@ export const calculateShiftWorkSeconds = (userOrEmp, dateStr, nowMs = Date.now()
       });
       todayTaskSecs = Array.from(taskMap.values()).reduce((sum, s) => sum + s, 0);
     }
-  } catch (_) {}
+  } catch (_) { }
 
   try {
     const cKey = getCanonicalTimerKey(userOrEmp);
@@ -395,7 +395,7 @@ export const calculateShiftWorkSeconds = (userOrEmp, dateStr, nowMs = Date.now()
         todayTaskSecs = Math.max(todayTaskSecs, taskBase);
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // If user NEVER clocked in today, their work time is STRICTLY 0!
   if (!hasAnyClockInToday && !storedClockedIn && pastSessionsSecs === 0) {
@@ -435,8 +435,8 @@ export const calculateShiftWorkSeconds = (userOrEmp, dateStr, nowMs = Date.now()
       : 0;
 
     let sessStartTs = Number(readTimerStorage(userOrEmp, 'current_session_start_timestamp')) ||
-                      Number(attRec?.currentSessionStartTimestamp) ||
-                      Number(options.telemetry?.currentSessionStartTimestamp);
+      Number(attRec?.currentSessionStartTimestamp) ||
+      Number(options.telemetry?.currentSessionStartTimestamp);
 
     if (!sessStartTs || sessStartTs < todayMidnightMs) {
       if (validTodaySessions.length > 0) {
@@ -908,7 +908,7 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
       ));
       isAttClockedIn = Boolean(attCheck && attCheck.isClockedIn === true && !attCheck.clockOutTime && (attCheck.clockInTime || attCheck.clockIn));
     }
-  } catch (_) {}
+  } catch (_) { }
 
   if (!isStoredClockedIn && !isAttClockedIn) {
     return;
@@ -1044,7 +1044,7 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
         if (matchesUser) {
           attChanged = true;
           let companyCfg = {};
-          try { companyCfg = JSON.parse(localStorage.getItem('EMS_COMPANY_SETTINGS') || '{}') || {}; } catch (_) {}
+          try { companyCfg = JSON.parse(localStorage.getItem('EMS_COMPANY_SETTINGS') || '{}') || {}; } catch (_) { }
           const stdHours = companyCfg.standardWorkHours !== undefined ? Number(companyCfg.standardWorkHours) : 9;
           const halfDayHrs = companyCfg.halfDayThresholdHours !== undefined ? Number(companyCfg.halfDayThresholdHours) : 4.5;
           const minOtMins = companyCfg.minOvertimeMinutes !== undefined ? Number(companyCfg.minOvertimeMinutes) : 0;
@@ -1091,7 +1091,7 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
       if (!attChanged) {
         // Fallback: Create today's attendance record with First In and Last Out
         let companyCfg = {};
-        try { companyCfg = JSON.parse(localStorage.getItem('EMS_COMPANY_SETTINGS') || '{}') || {}; } catch (_) {}
+        try { companyCfg = JSON.parse(localStorage.getItem('EMS_COMPANY_SETTINGS') || '{}') || {}; } catch (_) { }
         const stdHours = companyCfg.standardWorkHours !== undefined ? Number(companyCfg.standardWorkHours) : 9;
         const halfDayHrs = companyCfg.halfDayThresholdHours !== undefined ? Number(companyCfg.halfDayThresholdHours) : 4.5;
         const minOtMins = companyCfg.minOvertimeMinutes !== undefined ? Number(companyCfg.minOvertimeMinutes) : 0;
@@ -1165,7 +1165,7 @@ export const performShiftClockOut = (user, { reason = 'Clock Out', nowTs = Date.
             auditLogs.unshift(auditEntry);
             localStorage.setItem('ems_attendance_audit_logs', JSON.stringify(auditLogs));
             window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: 'ems_attendance_audit_logs' } }));
-          } catch (_) {}
+          } catch (_) { }
         }
       }
 
@@ -1411,19 +1411,23 @@ export const getWorkerTaskTimer = (task, user) => {
     user.email,
     user.username
   ].filter(Boolean).map(s => String(s).trim());
+  const lowerKeys = new Set(rawKeys.map(k => k.toLowerCase()));
 
-  for (const k of rawKeys) {
-    if (task.assigneeTimers[k] && typeof task.assigneeTimers[k] === 'object') {
-      return task.assigneeTimers[k];
-    }
-  }
-  const lowerKeys = rawKeys.map(k => k.toLowerCase());
+  let best = null;
+  let bestTs = -1;
   for (const [k, val] of Object.entries(task.assigneeTimers)) {
-    if (val && typeof val === 'object' && lowerKeys.includes(String(k).toLowerCase().trim())) {
-      return val;
+    if (!val || typeof val !== 'object') continue;
+    const kLow = String(k).toLowerCase().trim();
+    const vIdLow = String(val.workerId || '').toLowerCase().trim();
+    if (lowerKeys.has(kLow) || (vIdLow && lowerKeys.has(vIdLow))) {
+      const ts = Math.max(Number(val.updatedAt || 0), Number(val.pausedAt || 0), Number(val.startedAt || 0));
+      if (!best || ts > bestTs || (ts === bestTs && val.timerRunning === false && best.timerRunning === true)) {
+        best = val;
+        bestTs = ts;
+      }
     }
   }
-  return null;
+  return best;
 };
 
 export const getWorkerDailySessionSeconds = (task, user, dateStr) => {
@@ -1832,7 +1836,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
     try {
       const raw = localStorage.getItem('ems_tasks');
       if (raw) allTasks = JSON.parse(raw);
-    } catch (_) {}
+    } catch (_) { }
   }
   allTasks = allTasks || [];
 
@@ -1841,7 +1845,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
     try {
       const raw = localStorage.getItem('ems_timesheets');
       if (raw) allTimesheets = JSON.parse(raw);
-    } catch (_) {}
+    } catch (_) { }
   }
   allTimesheets = allTimesheets || [];
 
@@ -1933,7 +1937,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
       // Take the highest recorded duration for that task on that date.
       const best = tsList.reduce((maxT, curT) =>
         (Number(curT.totalDurationSeconds) || 0) > (Number(maxT.totalDurationSeconds) || 0) ? curT : maxT
-      , tsList[0]);
+        , tsList[0]);
 
       // If user logged distinct non-overlapping sessions with separate start/end times:
       const hasDistinctIntervals = tsList.length > 1 && tsList.every(t => t.startTime && t.endTime && t.startTime !== t.endTime);
@@ -2012,7 +2016,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
           localStorage.getItem(`ems_active_task_timer_${empUserKey}`) ||
           localStorage.getItem(`ems_active_task_timer_${targetUser._id}`) || 'null'
         );
-      } catch (_) {}
+      } catch (_) { }
     }
 
     let runningTaskId = null;
@@ -2029,7 +2033,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
         localStorage.removeItem(`ems_active_task_timer_${empUserKey}`);
         localStorage.removeItem(`ems_active_task_timer_${targetUser._id}`);
         if (targetUser.employeeCode) localStorage.removeItem(`ems_active_task_timer_${targetUser.employeeCode}`);
-      } catch (_) {}
+      } catch (_) { }
       empActiveTimer = null;
     }
 
@@ -2044,7 +2048,7 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
           localStorage.removeItem(`ems_active_task_timer_${empUserKey}`);
           localStorage.removeItem(`ems_active_task_timer_${targetUser._id}`);
           if (targetUser.employeeCode) localStorage.removeItem(`ems_active_task_timer_${targetUser.employeeCode}`);
-        } catch (_) {}
+        } catch (_) { }
       } else {
         const isRunningMulti = Boolean(
           targetTaskObj && (
@@ -2123,7 +2127,9 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
         if (!isMyRunning && baseWorkerToday === 0 && tsSecs === 0) {
           return;
         }
-        const wStartTs = Number(workerTimer?.startedAt || pt.startedAt || 0);
+        const wStartTs = isMultiAssignee
+          ? Number(workerTimer?.startedAt || 0)
+          : Number(workerTimer?.startedAt || pt.startedAt || 0);
         const liveSecs = (isMyRunning && wStartTs >= todayMidnightMs && wStartTs <= Date.now())
           ? Math.max(0, Math.floor((Date.now() - wStartTs) / 1000))
           : 0;
@@ -2331,7 +2337,7 @@ export const getLiveNetShiftSeconds = (user, nowMs = Date.now()) => {
         attWork = calculateShiftWorkSeconds(attRec, user, nowMs);
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   return Math.max(0, Math.round(Math.max(storedWork, attWork)));
 };
