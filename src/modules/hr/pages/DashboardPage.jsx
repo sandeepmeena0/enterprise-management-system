@@ -838,11 +838,14 @@ export const DashboardPage = () => {
 
     const activeTaskData = (telem?.activeTask?.taskId ? telem.activeTask : null) ||
       (attRec?.activeTask?.taskId ? attRec.activeTask : null);
-    const isTelemForThisEmp = Boolean(
+    const hasExplicitTelemOwner = Boolean(telem?.employeeId || telem?.employeeCode);
+    const telemMatchesEmp = Boolean(
       (telem?.employeeId && (String(telem.employeeId) === String(empId) || String(telem.employeeId) === String(empKey))) ||
-      (telem?.employeeCode && (String(telem.employeeCode).toLowerCase() === String(empKey).toLowerCase() || String(telem.employeeCode).toLowerCase() === String(emp.employeeCode || '').toLowerCase())) ||
-      isTaskRunningForUser(activeTaskData, emp)
+      (telem?.employeeCode && (String(telem.employeeCode).toLowerCase() === String(empKey).toLowerCase() || String(telem.employeeCode).toLowerCase() === String(emp.employeeCode || '').toLowerCase()))
     );
+    const isTelemForThisEmp = hasExplicitTelemOwner
+      ? telemMatchesEmp
+      : isTaskRunningForUser(activeTaskData, emp);
     if (activeTaskData?.taskId && isClockedIn && !isClockedOut && !isOnLeave && isTelemForThisEmp) {
       const at = activeTaskData;
       const isTaskTimerActuallyRunning = Boolean(at.timerRunning === true && at.startedAt);

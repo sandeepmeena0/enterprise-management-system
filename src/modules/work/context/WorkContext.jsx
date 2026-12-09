@@ -1857,14 +1857,8 @@ export const WorkProvider = ({ children }) => {
             return { ...t, timerRunning: false, startedAt: null };
           }
 
-          let isTaskRunning = false;
-          if (isAssignedToMe) {
-            isTaskRunning = Boolean(isMyActive && isMyRunning && isShiftClockedIn && !isShiftOnBreak);
-          } else {
-            // For other employees' tasks: tick live so Admin / Team members see the time moving in real time!
-            const isStartedToday = t.startedAt && Number(t.startedAt) >= todayMidnightMs;
-            isTaskRunning = Boolean(t.timerRunning && isStartedToday);
-          }
+          // Strictly tick ONLY currentUser's own active running task in timerInterval (never pollute shared task fields for other employees' tasks)
+          const isTaskRunning = Boolean(isAssignedToMe && isMyActive && isMyRunning && isShiftClockedIn && !isShiftOnBreak);
 
           if (isTaskRunning) {
             changed = true;

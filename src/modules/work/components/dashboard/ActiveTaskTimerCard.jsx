@@ -217,12 +217,13 @@ export const ActiveTaskTimerCard = ({
 
             <button
               onClick={() => {
+                const targetOpts = isViewingOtherEmployee && effectiveTargetUser ? { targetEmployee: effectiveTargetUser } : undefined;
                 if (displayActiveTask?.timerRunning) {
                   setActiveSelectedTaskId(displayActiveTask._id);
-                  pauseTaskTimer(displayActiveTask._id);
+                  pauseTaskTimer(displayActiveTask._id, targetOpts);
                 } else {
                   setActiveSelectedTaskId(displayActiveTask._id);
-                  startTaskTimer(displayActiveTask._id);
+                  startTaskTimer(displayActiveTask._id, targetOpts);
                 }
               }}
               className={`col-span-1 sm:flex-1 flex items-center justify-center gap-1 py-2 sm:py-1.5 px-2 rounded-lg text-[11.5px] font-semibold cursor-pointer border transition-colors ${

@@ -33,18 +33,18 @@ export const DashboardTasksSection = ({
   isTaskAssignedToUser = () => false,
   isClockedIn = false,
   isOnBreak = false,
-  handleClockIn = () => {},
-  startTaskTimer = () => {},
-  pauseTaskTimer = () => {},
-  completeTask = () => {},
+  handleClockIn = () => { },
+  startTaskTimer = () => { },
+  pauseTaskTimer = () => { },
+  completeTask = () => { },
   activeSelectedTaskId = null,
-  setActiveSelectedTaskId = () => {},
-  setSelectedTask = () => {},
+  setActiveSelectedTaskId = () => { },
+  setSelectedTask = () => { },
   canDeleteTask = () => false,
-  deleteTask = () => {},
-  addToast = () => {},
-  setIsAddTaskOpen = () => {},
-  navigate = () => {}
+  deleteTask = () => { },
+  addToast = () => { },
+  setIsAddTaskOpen = () => { },
+  navigate = () => { }
 }) => {
   return (
     <div id="dashboard-my-tasks-section" className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 px-5 flex flex-col gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
@@ -188,10 +188,11 @@ export const DashboardTasksSection = ({
                   const isOverdue = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
                   const isDueToday = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate === todayStr;
 
-                  const view = getWorkerTaskView(task, currentUser);
+                  const targetActor = effectiveTargetUser || currentUser;
+                  const view = getWorkerTaskView(task, targetActor);
                   const isMyRunning = view.isRunningByMe;
                   const activeWorkerName = isMyRunning
-                    ? (currentUser?.name || 'You')
+                    ? (targetActor?.name || 'You')
                     : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');
                   const isRunningTask = isMyRunning || view.anyTeammateRunning;
 
@@ -218,11 +219,10 @@ export const DashboardTasksSection = ({
                             </span>
                           )}
                           {isRunningTask && (
-                            <span className={`text-[9px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs ${
-                              isMyRunning
+                            <span className={`text-[9px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs ${isMyRunning
                                 ? 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            }`}>
+                              }`}>
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               {isMyRunning ? 'You working' : `${activeWorkerName.split(' ')[0]} working`}
                             </span>
@@ -258,39 +258,36 @@ export const DashboardTasksSection = ({
                       </td>
                       <td className="py-2 px-1.5 whitespace-nowrap">
                         <span
-                          className={`py-px px-1.5 rounded-[5px] text-[10px] font-bold ${
-                            task.priority === 'urgent'
+                          className={`py-px px-1.5 rounded-[5px] text-[10px] font-bold ${task.priority === 'urgent'
                               ? 'bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400'
                               : task.priority === 'high'
-                              ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400'
-                              : task.priority === 'medium'
-                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                          }`}
+                                ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400'
+                                : task.priority === 'medium'
+                                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            }`}
                         >
                           {task.priority ? task.priority.toUpperCase() : 'NORMAL'}
                         </span>
                       </td>
                       <td className="py-2 px-1.5 whitespace-nowrap">
                         <span
-                          className={`text-[11px] ${isOverdue || isDueToday ? 'font-bold' : 'font-medium'} ${
-                            isOverdue ? 'text-red-600 dark:text-red-400' : isDueToday ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
-                          }`}
+                          className={`text-[11px] ${isOverdue || isDueToday ? 'font-bold' : 'font-medium'} ${isOverdue ? 'text-red-600 dark:text-red-400' : isDueToday ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
+                            }`}
                         >
                           {task.isUntimed ? '⚡ Flexible / Open' : (isOverdue ? `⚠️ ${task.dueDate}` : (isDueToday ? `📅 Today` : (task.hasNoDueDate ? 'No date' : (task.dueDate || 'No date'))))}
                         </span>
                       </td>
                       <td className="py-2 px-1.5 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 py-px px-2 rounded-lg text-[10.5px] font-semibold border ${
-                            isDone
+                          className={`inline-flex items-center gap-1.5 py-px px-2 rounded-lg text-[10.5px] font-semibold border ${isDone
                               ? 'bg-green-50 dark:bg-green-950/60 text-green-600 dark:text-green-300 border-green-200 dark:border-green-800'
                               : isRunningTask
-                              ? isMyRunning
-                                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-bold'
-                                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                          }`}
+                                ? isMyRunning
+                                  ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800 font-bold'
+                                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-bold'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                            }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${isDone ? 'bg-green-600' : (isRunningTask ? (isMyRunning ? 'bg-sky-500 animate-pulse' : 'bg-emerald-500 animate-pulse') : 'bg-slate-400')}`}
@@ -303,24 +300,23 @@ export const DashboardTasksSection = ({
                           {!isDone && (
                             isMyRunning ? (
                               <button
-                                onClick={() => pauseTaskTimer(task._id)}
+                                onClick={() => pauseTaskTimer(task._id, effectiveTargetUser ? { targetEmployee: effectiveTargetUser } : undefined)}
                                 className="flex items-center gap-1 py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors border bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60"
-                                title="Pause my timer"
+                                title="Pause timer"
                               >
                                 <Pause size={10} /> Pause
                               </button>
                             ) : (
                               <button
                                 onClick={() => {
-                                  startTaskTimer(task._id);
+                                  startTaskTimer(task._id, effectiveTargetUser ? { targetEmployee: effectiveTargetUser } : undefined);
                                   setActiveSelectedTaskId(task._id);
                                   setSelectedTask(task);
                                 }}
-                                className={`flex items-center gap-1 text-white border-none py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors ${
-                                  (view.myTodaySeconds > 0 || view.myTotalSeconds > 0)
+                                className={`flex items-center gap-1 text-white border-none py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors ${(view.myTodaySeconds > 0 || view.myTotalSeconds > 0)
                                     ? 'bg-amber-600 hover:bg-amber-700'
                                     : 'bg-sky-600 hover:bg-sky-700'
-                                }`}
+                                  }`}
                                 title={(view.myTodaySeconds > 0 || view.myTotalSeconds > 0) ? 'Resume my timer' : 'Start my timer'}
                               >
                                 <Play size={10} /> {(view.myTodaySeconds > 0 || view.myTotalSeconds > 0) ? 'Resume' : 'Start'}
