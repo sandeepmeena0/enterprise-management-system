@@ -1713,7 +1713,8 @@ export const WorkProvider = ({ children }) => {
         saveActiveTimerSnapshot(pausedTimer);
 
         const allTasks = getCollection(KEYS.TASKS) || [];
-        const updatedAll = allTasks.map(t => {
+        const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
           if (String(t._id || t.id) === String(activeTimer.taskId)) {
             return {
               ...t,
@@ -2046,7 +2047,8 @@ export const WorkProvider = ({ children }) => {
         lastTaskActionRef.current = { taskId: String(activeTimer.taskId), action: 'pause', at: nowMs };
         saveActiveTimerSnapshot(pausedState);
 
-        const updatedAll = allTasks.map(t => {
+        const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
           if (String(t._id || t.id) === String(activeTimer.taskId)) {
             return {
               ...t,
@@ -2267,7 +2269,8 @@ export const WorkProvider = ({ children }) => {
       const allTasks = getCollection(KEYS.TASKS) || [];
       let pausedTodaySecs = pausedActive ? Number(pausedActive.todayWorkSeconds || 0) : 0;
       const tasksToSyncBackend = [];
-      const updatedAll = allTasks.map(t => {
+      const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
         const matchesActive = activeTimer && (String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
         const matchesMe = isTaskAssignedToMe(t) && isTaskRunningForUser(t, currentUser);
         if (matchesActive || matchesMe) {
@@ -3435,6 +3438,7 @@ export const WorkProvider = ({ children }) => {
       const lk = String(k).toLowerCase();
       return v?.timerRunning && lk !== String(currentWorkerId).toLowerCase() && lk !== String(targetWorkerObj?.employeeCode || '').toLowerCase();
     });
+    const extraPausedTaskIds = [];
     const updatedAll = allTasks.map(t => {
       const tId = String(t._id || t.id);
       if (tId === String(taskId)) {
@@ -3537,6 +3541,7 @@ export const WorkProvider = ({ children }) => {
         Boolean(getWorkerTaskTimer(t, targetWorkerObj)?.timerRunning) ||
         (activeTimer && String(activeTimer.taskId) === tId && !isForOtherEmployee);
       if ((t.timerRunning || getWorkerTaskTimer(t, targetWorkerObj)?.timerRunning) && isMyRunningTask) {
+        extraPausedTaskIds.push(tId);
         const pausedPrev = syncTaskPauseState(t, { nowMs: now, todayStr: today, workerUser: targetWorkerObj });
         return pausedPrev ? { ...t, ...pausedPrev, _id: t._id, id: t.id } : { ...t, timerRunning: false, startedAt: null };
       }
@@ -3579,6 +3584,49 @@ export const WorkProvider = ({ children }) => {
           seconds: existingTodaySecs
         }
       }).catch(err => console.warn('Sync task timer start to backend notice:', err));
+
+      extraPausedTaskIds.forEach(extraId => {
+        const pausedExtra = updatedAll.find(t => String(t._id || t.id) === String(extraId));
+        if (!pausedExtra) return;
+        const exWT = getWorkerTaskTimer(pausedExtra, targetWorkerObj);
+        const exWorkerToday = exWT?.sessionDate === today ? (Number(exWT.todayWorkSeconds) || 0) : getWorkerDailySessionSeconds(pausedExtra, targetWorkerObj, today);
+        const exWorkerAccum = Math.max(Number(exWT?.accumulatedSeconds) || 0, exWorkerToday);
+        const exOtherRunning = pausedExtra.assigneeTimers && Object.entries(pausedExtra.assigneeTimers).some(([k, v]) => {
+          const lk = String(k).toLowerCase();
+          return v?.timerRunning && lk !== String(currentWorkerId).toLowerCase() && lk !== String(targetWorkerObj?.employeeCode || '').toLowerCase();
+        });
+        workService.updateTask(extraId, {
+          ...(exOtherRunning ? {} : {
+            timerRunning: false,
+            startedAt: null,
+            activeWorkerId: null,
+            activeWorkerName: null,
+            activeUserId: null,
+            activeUserName: null
+          }),
+          sessionDate: today,
+          assigneeTimerUpdate: {
+            workerId: currentWorkerId,
+            workerCode: targetWorkerObj?.employeeCode || '',
+            timerState: {
+              timerRunning: false,
+              startedAt: null,
+              pausedAt: now,
+              accumulatedSeconds: exWorkerAccum,
+              todayWorkSeconds: exWorkerToday,
+              sessionDate: today,
+              workerId: currentWorkerId,
+              workerName: currentWorkerName,
+              updatedAt: now
+            }
+          },
+          assigneeSessionUpdate: {
+            workerId: currentWorkerId,
+            date: today,
+            seconds: exWorkerToday
+          }
+        }).catch(() => { });
+      });
 
       if (previousTaskId) {
         const pausedPrevObj = updatedAll.find(t => String(t._id || t.id) === String(previousTaskId));
@@ -4157,6 +4205,7 @@ export const WorkProvider = ({ children }) => {
     } catch (_) { }
 
     // Save in storage collection
+    const extraPausedTaskIds = [];
     const updatedAll = allTasks.map(t => {
       if (String(t._id || t.id) === String(taskId)) {
         return {
@@ -4876,7 +4925,8 @@ export const WorkProvider = ({ children }) => {
         details: `Task completed by ${actorLabel}${isForOtherEmployee ? ` (for ${assignedEmpName})` : ''}. Final duration logged: ${hoursLoggedFormatted} (${durationSecs}s)`
       };
 
-      const updatedAll = allTasks.map(t => {
+      const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
         if (String(t._id || t.id) === String(taskId)) {
           const hist = Array.isArray(t.history) ? [...t.history, completionHistory] : [completionHistory];
           return {
@@ -5120,7 +5170,8 @@ export const WorkProvider = ({ children }) => {
 
       // Save collection update
       const allTasks = getCollection(KEYS.TASKS) || [];
-      const updatedAll = allTasks.map(t => {
+      const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
         if (String(t._id || t.id) === String(taskId) || t.taskCode === taskId) {
           return { ...t, ...updatePayload };
         }
@@ -5178,7 +5229,8 @@ export const WorkProvider = ({ children }) => {
       await workService.updateTask(taskId, updatePayload);
 
       const allTasks = getCollection(KEYS.TASKS) || [];
-      const updatedAll = allTasks.map(t => {
+      const extraPausedTaskIds = [];
+    const updatedAll = allTasks.map(t => {
         if (t._id === taskId) {
           return { ...t, ...updatePayload };
         }
