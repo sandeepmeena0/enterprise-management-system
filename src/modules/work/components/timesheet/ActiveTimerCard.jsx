@@ -54,6 +54,37 @@ export const ActiveTimerCard = ({ onSelectTask }) => {
     setMemo('');
   };
 
+  const todayDateObj = new Date();
+  const todayStr = `${todayDateObj.getFullYear()}-${String(todayDateObj.getMonth() + 1).padStart(2, '0')}-${String(todayDateObj.getDate()).padStart(2, '0')}`;
+  todayDateObj.setHours(0, 0, 0, 0);
+  const todayMidnightMs = todayDateObj.getTime();
+
+  const assignedNamesList = (Array.isArray(activeRunningTask.assignees) && activeRunningTask.assignees.length > 0)
+    ? Array.from(new Set(activeRunningTask.assignees.map(a => a?.name).filter(Boolean)))
+    : (activeRunningTask.assignedToName ? [activeRunningTask.assignedToName] : []);
+
+  const activeWorkerNamesList = (() => {
+    const names = [];
+    const seen = new Set();
+    if (activeRunningTask.assigneeTimers && typeof activeRunningTask.assigneeTimers === 'object') {
+      Object.values(activeRunningTask.assigneeTimers).forEach((wt) => {
+        if (!wt || typeof wt !== 'object' || !wt.timerRunning) return;
+        const wtStart = Number(wt.startedAt || 0);
+        if (wt.sessionDate && wt.sessionDate !== todayStr) return;
+        if (wtStart > 0 && wtStart < todayMidnightMs) return;
+        const wName = (wt.workerName || '').trim();
+        if (wName && !seen.has(wName.toLowerCase())) {
+          seen.add(wName.toLowerCase());
+          names.push(wName);
+        }
+      });
+    }
+    if (names.length === 0 && activeRunningTask.activeWorkerName) {
+      names.push(activeRunningTask.activeWorkerName);
+    }
+    return names;
+  })();
+
   return (
     <div className="bg-gradient-to-r from-sky-600 to-sky-700 rounded-xl p-2.5 px-3.5 text-white flex items-center justify-between flex-wrap gap-3 shadow-md shadow-sky-600/30">
       {/* Left Details */}
@@ -77,13 +108,15 @@ export const ActiveTimerCard = ({ onSelectTask }) => {
           </h3>
 
           <div className="flex items-center gap-2 text-[11px] text-sky-200 mt-0.5 flex-wrap">
-            <span>👤 {activeRunningTask.assignedToName}</span>
-            {activeRunningTask.activeWorkerName && (
+            <span title={assignedNamesList.join(', ')}>
+              {assignedNamesList.length > 1 ? '👥' : '👤'} {assignedNamesList.length > 0 ? assignedNamesList.join(', ') : (activeRunningTask.assignedToName || 'Assigned')}
+            </span>
+            {activeWorkerNamesList.length > 0 && (
               <>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1 text-white font-bold bg-white/20 px-1.5 py-0.5 rounded text-[10px]">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Working: {activeRunningTask.activeWorkerName}</span>
+                  <span>Working: {activeWorkerNamesList.join(', ')}</span>
                 </span>
               </>
             )}
