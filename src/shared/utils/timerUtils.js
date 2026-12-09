@@ -1596,6 +1596,10 @@ export const isTaskRunningForUser = (task, user) => {
   todayMidnight.setHours(0, 0, 0, 0);
   const todayMidnightMs = todayMidnight.getTime();
 
+  const isMultiAssignee = (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
+    (Array.isArray(task.assignees) && task.assignees.length > 1) ||
+    (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1);
+
   // 0. Per-assignee isolated timer map (multi-assignee safe!)
   const workerTimer = getWorkerTaskTimer(task, user);
   if (workerTimer && typeof workerTimer.timerRunning === 'boolean') {
@@ -1603,6 +1607,10 @@ export const isTaskRunningForUser = (task, user) => {
     if (workerTimer.sessionDate && workerTimer.sessionDate !== todayStr) return false;
     if (workerTimer.startedAt && Number(workerTimer.startedAt) < todayMidnightMs) return false;
     return true;
+  }
+  // Strict multi-assignee isolation: if task uses assigneeTimers map and THIS user has no running entry in it, strictly false!
+  if (isMultiAssignee && task.assigneeTimers && typeof task.assigneeTimers === 'object' && Object.keys(task.assigneeTimers).length > 0) {
+    return false;
   }
 
   if (!task.timerRunning) return false;
@@ -1643,17 +1651,45 @@ export const isTaskRunningForUser = (task, user) => {
     return false;
   }
 
-  // 2. Multi-assignee task with no explicit active worker -> false (prevents blind leakage to all members)
-  const isMultiAssignee = (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
-    (Array.isArray(task.assignees) && task.assignees.length > 1) ||
-    (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1);
-
   if (isMultiAssignee) {
     return false;
   }
 
   // 3. Single assignee fallback
   return isTaskAssignedToUser(task, user);
+};
+
+export const getWorkerTaskStatus = (task, user) => {
+  if (!task || !user || !task.assigneeStatuses || typeof task.assigneeStatuses !== 'object') return null;
+  const rawKeys = [
+    user._id,
+    user.id,
+    user.employeeCode,
+    user.email,
+    user.username
+  ].filter(Boolean).map(s => String(s).trim().toLowerCase());
+  const keySet = new Set(rawKeys);
+  for (const [k, val] of Object.entries(task.assigneeStatuses)) {
+    if (!val || typeof val !== 'object') continue;
+    const kLow = String(k).toLowerCase().trim();
+    const wIdLow = String(val.workerId || '').toLowerCase().trim();
+    if (keySet.has(kLow) || (wIdLow && keySet.has(wIdLow))) {
+      return val;
+    }
+  }
+  return null;
+};
+
+export const isTaskCompletedForUser = (task, user) => {
+  if (!task) return false;
+  if (task.status === 'completed' || Boolean(task.completedAt)) return true;
+  if (!user) return false;
+  const isMulti = (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
+    (Array.isArray(task.assignees) && task.assignees.length > 1) ||
+    (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1);
+  if (!isMulti) return false;
+  const ws = getWorkerTaskStatus(task, user);
+  return Boolean(ws && (ws.status === 'completed' || ws.completedAt));
 };
 
 /**
@@ -1675,11 +1711,29 @@ export const getWorkerTaskView = (task, user, nowMs = Date.now()) => {
   }
 
   const isDone = task.status === 'completed' || Boolean(task.completedAt);
+  const isCompletedByMe = user ? isTaskCompletedForUser(task, user) : isDone;
   const isMulti = Boolean(
     (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
     (Array.isArray(task.assignees) && task.assignees.length > 1) ||
     (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1)
   );
+  const totalAssignees = isMulti
+    ? (Array.isArray(task.assignees) && task.assignees.length > 0 ? task.assignees.length : (task.assignedToIds?.length || 1))
+    : 1;
+  let completedCount = isDone ? totalAssignees : 0;
+  if (!isDone && isMulti && task.assigneeStatuses && typeof task.assigneeStatuses === 'object') {
+    const doneSet = new Set();
+    if (Array.isArray(task.assignees) && task.assignees.length > 0) {
+      task.assignees.forEach((a, idx) => {
+        if (isTaskCompletedForUser(task, a)) doneSet.add(String(a._id || a.employeeCode || idx));
+      });
+    } else if (Array.isArray(task.assignedToIds)) {
+      task.assignedToIds.forEach(id => {
+        if (isTaskCompletedForUser(task, { _id: id, employeeCode: id })) doneSet.add(String(id));
+      });
+    }
+    completedCount = doneSet.size;
+  }
   const todayStr = getLocalDateString(new Date(nowMs));
   const todayMidnight = new Date(nowMs);
   todayMidnight.setHours(0, 0, 0, 0);
@@ -1749,7 +1803,10 @@ export const getWorkerTaskView = (task, user, nowMs = Date.now()) => {
   return {
     isMulti,
     isDone,
-    isRunningByMe,
+    isCompletedByMe,
+    completedCount,
+    totalAssignees,
+    isRunningByMe: isCompletedByMe ? false : isRunningByMe,
     myTodaySeconds,
     myTotalSeconds,
     activeTeammates,

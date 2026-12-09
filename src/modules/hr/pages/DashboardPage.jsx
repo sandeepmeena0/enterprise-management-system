@@ -50,7 +50,7 @@ import { getCollection, saveCollection, KEYS } from '../../../shared/services/st
 import { hrService } from '../services/hrService';
 import { workService } from '../../work/services/workService';
 import { broadcastSyncEvent, SYNC_EVENTS } from '../../../shared/services/realtimeSyncService';
-import { readTimerStorage, writeTimerStorage, removeTimerStorage, calculateShiftWorkSeconds, getTaskTodaySeconds, normalizePunchSessions, performShiftClockOut, isTaskAssignedToUser, isTaskRunningForUser, getUserDailyTaskBreakdown, getLocalDateString, getIstTimeString, parseTimeToSeconds, syncTaskPauseState, getWorkerTaskTimer, getWorkerDailySessionSeconds } from '../../../shared/utils/timerUtils';
+import { readTimerStorage, writeTimerStorage, removeTimerStorage, calculateShiftWorkSeconds, getTaskTodaySeconds, normalizePunchSessions, performShiftClockOut, isTaskAssignedToUser, isTaskRunningForUser, isTaskCompletedForUser, getWorkerTaskView, getUserDailyTaskBreakdown, getLocalDateString, getIstTimeString, parseTimeToSeconds, syncTaskPauseState, getWorkerTaskTimer, getWorkerDailySessionSeconds } from '../../../shared/utils/timerUtils';
 
 // Modals
 import { BreakModal } from '../../../shared/components/modals/BreakModal';
@@ -528,8 +528,9 @@ export const DashboardPage = () => {
   };
 
   // Helper to ensure incomplete/pending tasks are never misclassified as completed
-  const isTaskActuallyCompleted = (t) => {
+  const isTaskActuallyCompleted = (t, targetUser = null) => {
     if (!t) return false;
+    if (targetUser) return isTaskCompletedForUser(t, targetUser);
     const s = String(t.status || '').toLowerCase().trim();
     return s === 'completed';
   };
@@ -905,8 +906,8 @@ export const DashboardPage = () => {
       } catch { }
 
       const isTimerTaskCompleted = (tasks || []).some(t =>
-        (String(t._id || t.id) === String(activeTimer?.taskId || activeTimer?._id)) && isTaskActuallyCompleted(t)
-      ) || isTaskActuallyCompleted(activeTimer);
+        (String(t._id || t.id) === String(activeTimer?.taskId || activeTimer?._id)) && isTaskActuallyCompleted(t, emp)
+      ) || isTaskActuallyCompleted(activeTimer, emp);
 
       if (isTimerTaskCompleted && activeTimer) {
         try { localStorage.removeItem(`ems_active_task_timer_${empKey}`); } catch { }
@@ -914,15 +915,18 @@ export const DashboardPage = () => {
       }
 
       const baseRunningTask = (isClockedIn && !isClockedOut && !isOnLeave)
-        ? ((activeTimer?.timerRunning && !isTimerTaskCompleted && !isTaskActuallyCompleted(activeTimer) && isTaskRunningForUser(activeTimer, emp) ? activeTimer : null) ||
+        ? ((activeTimer?.timerRunning && !isTimerTaskCompleted && !isTaskActuallyCompleted(activeTimer, emp) && isTaskRunningForUser(activeTimer, emp) ? activeTimer : null) ||
           empTasks.find(t =>
-            !isTaskActuallyCompleted(t) &&
+            !isTaskActuallyCompleted(t, emp) &&
             isTaskRunningForUser(t, emp)
           ))
         : null;
 
-      if (baseRunningTask && isClockedIn && !isClockedOut && !isOnLeave && !isTaskActuallyCompleted(baseRunningTask)) {
-        let liveTaskSecs = getTaskTodaySeconds(baseRunningTask, todayStr, Date.now(), isClockedIn, effectiveOnBreak);
+      if (baseRunningTask && isClockedIn && !isClockedOut && !isOnLeave && !isTaskActuallyCompleted(baseRunningTask, emp)) {
+        const empTaskView = getWorkerTaskView(baseRunningTask, emp);
+        let liveTaskSecs = empTaskView.isMulti
+          ? empTaskView.myTodaySeconds
+          : getTaskTodaySeconds(baseRunningTask, todayStr, Date.now(), isClockedIn, effectiveOnBreak);
         if (workSecs > 0) liveTaskSecs = Math.min(liveTaskSecs, workSecs);
         runningTask = {
           ...baseRunningTask,
@@ -934,7 +938,7 @@ export const DashboardPage = () => {
     }
 
     // Completed tasks today
-    const completedTasksToday = empTasks.filter(t => isTaskActuallyCompleted(t) && (t.completedAt?.startsWith(todayStr) || t.completedOn?.startsWith(todayStr)));
+    const completedTasksToday = empTasks.filter(t => isTaskActuallyCompleted(t, emp) && (t.completedAt?.startsWith(todayStr) || t.completedOn?.startsWith(todayStr)));
 
     const isPresent = !isOnLeave && Boolean(isClockedIn || isClockedOut || (attRec && ['present', 'late', 'half_day'].includes(attRec.status)));
     const isMarkedAbsent = !isOnLeave && attRec?.status === 'absent';
@@ -1765,8 +1769,8 @@ export const DashboardPage = () => {
     return cleanTasks.filter(t => isTaskAssignedToUser(t, effectiveTargetUser));
   }, [cleanTasks, effectiveTargetUser]);
 
-  const myPendingTasks = React.useMemo(() => myTasks.filter(t => !isTaskActuallyCompleted(t)), [myTasks]);
-  const myCompletedTasks = React.useMemo(() => myTasks.filter(t => isTaskActuallyCompleted(t)), [myTasks]);
+  const myPendingTasks = React.useMemo(() => myTasks.filter(t => !isTaskActuallyCompleted(t, effectiveTargetUser)), [myTasks, effectiveTargetUser]);
+  const myCompletedTasks = React.useMemo(() => myTasks.filter(t => isTaskActuallyCompleted(t, effectiveTargetUser)), [myTasks, effectiveTargetUser]);
   const pendingTasksCount = myPendingTasks.length;
   const overdueTasksCount = React.useMemo(() => myPendingTasks.filter(t => t?.dueDate && t?.dueDate < todayStr).length, [myPendingTasks, todayStr]);
   const myInProgressTasksCount = React.useMemo(() => myPendingTasks.filter(t => t.status === 'in_progress' || t.timerRunning).length, [myPendingTasks]);
@@ -1875,12 +1879,12 @@ export const DashboardPage = () => {
         const found = myTasks.find(t => String(t._id || t.id) === String(activeSelectedTaskId) && !isTaskActuallyCompleted(t));
         if (found) task = found;
       } else {
-        const pausedTodayTask = myTasks.find(t => !isTaskActuallyCompleted(t) && !t.snoozed && (Number(t.todayWorkSeconds) > 0 || Number(t.dailySessions?.[todayStr]) > 0));
-        task = pausedTodayTask || myPendingTasks.find(t => !t.snoozed && !isTaskActuallyCompleted(t)) || myTasks.find(t => !isTaskActuallyCompleted(t)) || null;
+        const pausedTodayTask = myTasks.find(t => !isTaskActuallyCompleted(t, effectiveTargetUser) && !t.snoozed && (Number(t.todayWorkSeconds) > 0 || Number(t.dailySessions?.[todayStr]) > 0));
+        task = pausedTodayTask || myPendingTasks.find(t => !t.snoozed && !isTaskActuallyCompleted(t, effectiveTargetUser)) || myTasks.find(t => !isTaskActuallyCompleted(t, effectiveTargetUser)) || null;
       }
-    } else if (activeEmpState?.runningTask && !isTaskActuallyCompleted(activeEmpState.runningTask) && isTaskRunningForUser(activeEmpState.runningTask, effectiveTargetUser)) {
+    } else if (activeEmpState?.runningTask && !isTaskActuallyCompleted(activeEmpState.runningTask, effectiveTargetUser) && isTaskRunningForUser(activeEmpState.runningTask, effectiveTargetUser)) {
       const match = cleanTasks.find(t => String(t._id || t.id) === String(activeEmpState.runningTask._id || activeEmpState.runningTask.taskId));
-      if (!match || !isTaskActuallyCompleted(match)) {
+      if (!match || !isTaskActuallyCompleted(match, effectiveTargetUser)) {
         const liveSecs = Number(activeEmpState.runningTask.liveTaskSecs) || Number(activeEmpState.runningTask.todayWorkSeconds) || 0;
         const isActuallyRunning = Boolean(activeEmpState.runningTask.timerRunning === true);
         task = {
@@ -1895,10 +1899,10 @@ export const DashboardPage = () => {
         };
       }
     } else if (activeSelectedTaskId) {
-      const found = myTasks.find(t => String(t._id || t.id) === String(activeSelectedTaskId) && !isTaskActuallyCompleted(t));
+      const found = myTasks.find(t => String(t._id || t.id) === String(activeSelectedTaskId) && !isTaskActuallyCompleted(t, effectiveTargetUser));
       if (found) task = found;
     } else {
-      task = myPendingTasks.find(t => !t.snoozed && !isTaskActuallyCompleted(t)) || myTasks.find(t => !isTaskActuallyCompleted(t)) || null;
+      task = myPendingTasks.find(t => !t.snoozed && !isTaskActuallyCompleted(t, effectiveTargetUser)) || myTasks.find(t => !isTaskActuallyCompleted(t, effectiveTargetUser)) || null;
     }
 
     if (task) {
@@ -1908,7 +1912,7 @@ export const DashboardPage = () => {
         (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1);
 
       if (isMulti) {
-        const isDone = isTaskActuallyCompleted(task);
+        const isDone = isTaskActuallyCompleted(task, effectiveTargetUser);
         const wTimer = getWorkerTaskTimer(task, effectiveTargetUser);
         const wBaseToday = getWorkerDailySessionSeconds(task, effectiveTargetUser, todayStr);
         const wRunning = Boolean(
@@ -3285,12 +3289,19 @@ export const DashboardPage = () => {
                       );
                     }
                     return list.slice(0, 6).map(task => {
-                      const isDone = isTaskActuallyCompleted(task);
-                      const isRunning = Boolean(!isDone && displayActiveTask && String(displayActiveTask._id) === String(task._id) && displayActiveTask.timerRunning);
+                      const view = getWorkerTaskView(task, effectiveTargetUser);
+                      const isDone = view.isDone;
+                      const isRunning = view.isMulti
+                        ? (!isDone && view.isRunningByMe)
+                        : Boolean(!isDone && displayActiveTask && String(displayActiveTask._id) === String(task._id) && displayActiveTask.timerRunning);
                       const isOverdue = !isDone && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
-                      const rawLiveSecs = isRunning ? (displayActiveTask.liveTodaySeconds ?? getTaskTodaySeconds(task, todayStr)) : 0;
+                      const rawLiveSecs = isRunning
+                        ? (view.isMulti ? view.myTodaySeconds : (displayActiveTask.liveTodaySeconds ?? getTaskTodaySeconds(task, todayStr)))
+                        : 0;
                       const liveSecs = (isRunning && currentShiftSecs > 0) ? Math.min(rawLiveSecs, currentShiftSecs) : rawLiveSecs;
-                      const statusLabel = isDone ? 'Completed' : (isRunning ? 'Running' : (task.status === 'in_progress' ? 'In Progress' : (task.status === 'on_hold' ? 'On Hold' : 'Incomplete')));
+                      const statusLabel = isDone
+                        ? (view.isMulti ? `Completed (${view.completedCount}/${view.totalAssignees})` : 'Completed')
+                        : (isRunning ? 'Running' : (task.status === 'in_progress' ? 'In Progress' : (task.status === 'on_hold' ? 'On Hold' : 'Incomplete')));
                       return (
                         <tr
                           key={task._id}

@@ -160,11 +160,12 @@ export const DashboardTasksSection = ({
           <tbody>
             {currentScopePool
               .filter(t => {
-                if (dashboardTaskTab === 'pending') return !isTaskActuallyCompleted(t);
-                if (dashboardTaskTab === 'leftover') return !isTaskActuallyCompleted(t) && !t.isUntimed && !t.hasNoDueDate && ((t.dueDate && t.dueDate < todayStr) || (!t.dueDate && t.startDate && t.startDate < todayStr));
-                if (dashboardTaskTab === 'future') return !isTaskActuallyCompleted(t) && ((t.startDate && t.startDate > todayStr) || (t.dueDate && t.dueDate > todayStr));
-                if (dashboardTaskTab === 'in_progress') return !isTaskActuallyCompleted(t) && (t.status === 'in_progress' || t.timerRunning);
-                if (dashboardTaskTab === 'completed') return isTaskActuallyCompleted(t);
+                const doneForTarget = getWorkerTaskView(t, effectiveTargetUser || currentUser).isDone;
+                if (dashboardTaskTab === 'pending') return !doneForTarget;
+                if (dashboardTaskTab === 'leftover') return !doneForTarget && !t.isUntimed && !t.hasNoDueDate && ((t.dueDate && t.dueDate < todayStr) || (!t.dueDate && t.startDate && t.startDate < todayStr));
+                if (dashboardTaskTab === 'future') return !doneForTarget && ((t.startDate && t.startDate > todayStr) || (t.dueDate && t.dueDate > todayStr));
+                if (dashboardTaskTab === 'in_progress') return !doneForTarget && (t.status === 'in_progress' || t.timerRunning);
+                if (dashboardTaskTab === 'completed') return doneForTarget;
                 return true;
               })
               .length === 0 ? (
@@ -176,21 +177,22 @@ export const DashboardTasksSection = ({
             ) : (
               currentScopePool
                 .filter(t => {
-                  if (dashboardTaskTab === 'pending') return !isTaskActuallyCompleted(t);
-                  if (dashboardTaskTab === 'leftover') return !isTaskActuallyCompleted(t) && !t.isUntimed && !t.hasNoDueDate && ((t.dueDate && t.dueDate < todayStr) || (!t.dueDate && t.startDate && t.startDate < todayStr));
-                  if (dashboardTaskTab === 'future') return !isTaskActuallyCompleted(t) && ((t.startDate && t.startDate > todayStr) || (t.dueDate && t.dueDate > todayStr));
-                  if (dashboardTaskTab === 'in_progress') return !isTaskActuallyCompleted(t) && (t.status === 'in_progress' || t.timerRunning);
-                  if (dashboardTaskTab === 'completed') return isTaskActuallyCompleted(t);
+                  const doneForTarget = getWorkerTaskView(t, effectiveTargetUser || currentUser).isDone;
+                  if (dashboardTaskTab === 'pending') return !doneForTarget;
+                  if (dashboardTaskTab === 'leftover') return !doneForTarget && !t.isUntimed && !t.hasNoDueDate && ((t.dueDate && t.dueDate < todayStr) || (!t.dueDate && t.startDate && t.startDate < todayStr));
+                  if (dashboardTaskTab === 'future') return !doneForTarget && ((t.startDate && t.startDate > todayStr) || (t.dueDate && t.dueDate > todayStr));
+                  if (dashboardTaskTab === 'in_progress') return !doneForTarget && (t.status === 'in_progress' || t.timerRunning);
+                  if (dashboardTaskTab === 'completed') return doneForTarget;
                   return true;
                 })
                 .map(task => {
-                  const isDone = isTaskActuallyCompleted(task);
+                  const targetActor = effectiveTargetUser || currentUser;
+                  const view = getWorkerTaskView(task, targetActor);
+                  const isDone = view.isDone;
                   const isOverdue = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
                   const isDueToday = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate === todayStr;
 
-                  const targetActor = effectiveTargetUser || currentUser;
-                  const view = getWorkerTaskView(task, targetActor);
-                  const isMyRunning = view.isRunningByMe;
+                  const isMyRunning = !isDone && view.isRunningByMe;
                   const activeWorkerName = isMyRunning
                     ? (targetActor?.name || 'You')
                     : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');

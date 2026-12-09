@@ -17,7 +17,7 @@ import { OverdueTaskModal } from '../components/tasks/OverdueTaskModal';
 import { broadcastSyncEvent, subscribeToSyncEvents, SYNC_EVENTS } from '../../../shared/services/realtimeSyncService';
 import { isSocketConnected } from '../../../shared/services/socketService';
 import { isHRorAdmin, isLeaderOrAbove, canDeleteTask, canDeleteProject, isAdmin } from '../../../shared/utils/permissionUtils';
-import { readTimerStorage, getTimerMirrorKeys, getTaskTodaySeconds, syncTaskPauseState, calculateShiftWorkSeconds, getLiveNetShiftSeconds, sanitizeTaskDailySessions, getLocalDateString, isTaskAssignedToUser, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds } from '../../../shared/utils/timerUtils';
+import { readTimerStorage, getTimerMirrorKeys, getTaskTodaySeconds, syncTaskPauseState, calculateShiftWorkSeconds, getLiveNetShiftSeconds, sanitizeTaskDailySessions, getLocalDateString, isTaskAssignedToUser, isTaskRunningForUser, isTaskCompletedForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds } from '../../../shared/utils/timerUtils';
 
 const defaultWorkContext = {
   projects: [],
@@ -4650,7 +4650,7 @@ export const WorkProvider = ({ children }) => {
   // =========================================================================
   // 🚀 COMPLETE TASK & ADVANCE TO NEXT TASK (Auto duration addition)
   // =========================================================================
-  const completeTask = async (taskId, customMemo = '', autoStartNext = false) => {
+  const completeTask = async (taskId, customMemo = '', autoStartNext = false, options = {}) => {
     try {
       const todayStr = getTodayStr();
       const todayMidnight = new Date();
@@ -4840,42 +4840,46 @@ export const WorkProvider = ({ children }) => {
         durationToLogForCompleter = durationToLogToday;
       }
 
+      const isCompletingForAll = !isMultiAssignee || Boolean(options?.completeForAll);
       const updatedAssigneeTimers = { ...(targetTask.assigneeTimers || {}) };
       const updatedAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
       const updatedAssigneeHours = { ...(targetTask.assigneeHours || {}) };
+      const updatedAssigneeStatuses = { ...(targetTask.assigneeStatuses || {}) };
       const completerMatchKeys = new Set([String(workerKey), String(workerId), String(workerCode)].filter(Boolean).map(s => s.toLowerCase()));
       const flushedTeammateLogs = [];
-      for (const [k, v] of Object.entries(updatedAssigneeTimers)) {
-        if (v && typeof v === 'object') {
-          let extraElapsed = 0;
-          if (v.timerRunning && v.startedAt && Number(v.startedAt) >= todayMidnightMs && Number(v.startedAt) <= now) {
-            extraElapsed = Math.max(0, Math.floor((now - Number(v.startedAt)) / 1000));
-          }
-          const isCompleterKey = completerMatchKeys.has(String(k).toLowerCase());
-          const prevToday = (v.sessionDate === todayStr ? Number(v.todayWorkSeconds) || 0 : 0);
-          const flushedToday = prevToday + extraElapsed;
-          const flushedAccum = Math.max((Number(v.accumulatedSeconds) || 0) + extraElapsed, flushedToday);
-          updatedAssigneeTimers[k] = {
-            ...v,
-            timerRunning: false,
-            startedAt: null,
-            pausedAt: v.timerRunning ? now : v.pausedAt,
-            accumulatedSeconds: isCompleterKey ? v.accumulatedSeconds : flushedAccum,
-            todayWorkSeconds: isCompleterKey ? v.todayWorkSeconds : flushedToday,
-            sessionDate: v.timerRunning ? todayStr : v.sessionDate,
-            updatedAt: now
-          };
-          if (isMultiAssignee && !isCompleterKey && extraElapsed > 0) {
-            updatedAssigneeSessions[k] = { ...(updatedAssigneeSessions[k] || {}), [todayStr]: flushedToday };
-            updatedAssigneeHours[k] = Math.max(Number(updatedAssigneeHours[k]) || 0, flushedAccum);
-            const dedupId = String(v.workerId || k).toLowerCase();
-            if (!flushedTeammateLogs.some(item => item.dedupId === dedupId)) {
-              flushedTeammateLogs.push({
-                dedupId,
-                employeeId: v.workerId || k,
-                employeeName: v.workerName || 'Team Member',
-                totalDurationSeconds: flushedToday
-              });
+      if (isCompletingForAll) {
+        for (const [k, v] of Object.entries(updatedAssigneeTimers)) {
+          if (v && typeof v === 'object') {
+            let extraElapsed = 0;
+            if (v.timerRunning && v.startedAt && Number(v.startedAt) >= todayMidnightMs && Number(v.startedAt) <= now) {
+              extraElapsed = Math.max(0, Math.floor((now - Number(v.startedAt)) / 1000));
+            }
+            const isCompleterKey = completerMatchKeys.has(String(k).toLowerCase());
+            const prevToday = (v.sessionDate === todayStr ? Number(v.todayWorkSeconds) || 0 : 0);
+            const flushedToday = prevToday + extraElapsed;
+            const flushedAccum = Math.max((Number(v.accumulatedSeconds) || 0) + extraElapsed, flushedToday);
+            updatedAssigneeTimers[k] = {
+              ...v,
+              timerRunning: false,
+              startedAt: null,
+              pausedAt: v.timerRunning ? now : v.pausedAt,
+              accumulatedSeconds: isCompleterKey ? v.accumulatedSeconds : flushedAccum,
+              todayWorkSeconds: isCompleterKey ? v.todayWorkSeconds : flushedToday,
+              sessionDate: v.timerRunning ? todayStr : v.sessionDate,
+              updatedAt: now
+            };
+            if (isMultiAssignee && !isCompleterKey && extraElapsed > 0) {
+              updatedAssigneeSessions[k] = { ...(updatedAssigneeSessions[k] || {}), [todayStr]: flushedToday };
+              updatedAssigneeHours[k] = Math.max(Number(updatedAssigneeHours[k]) || 0, flushedAccum);
+              const dedupId = String(v.workerId || k).toLowerCase();
+              if (!flushedTeammateLogs.some(item => item.dedupId === dedupId)) {
+                flushedTeammateLogs.push({
+                  dedupId,
+                  employeeId: v.workerId || k,
+                  employeeName: v.workerName || 'Team Member',
+                  totalDurationSeconds: flushedToday
+                });
+              }
             }
           }
         }
@@ -4921,6 +4925,37 @@ export const WorkProvider = ({ children }) => {
         updatedAssigneeHours[workerKey] = workerLifetimeFinal;
         if (workerId && String(workerId) !== workerKey) {
           updatedAssigneeHours[String(workerId)] = workerLifetimeFinal;
+        }
+        const doneStatusObj = {
+          status: 'completed',
+          completedAt: completedIso,
+          completedBy: workerName,
+          completedById: String(currentUser?._id || workerId || ''),
+          durationSeconds: durationToLogForCompleter,
+          workerId: String(workerId),
+          workerCode: String(workerCode || '')
+        };
+        if (isCompletingForAll) {
+          const allAssigneesList = Array.isArray(targetTask.assignees) && targetTask.assignees.length > 0
+            ? targetTask.assignees
+            : (Array.isArray(targetTask.assignedToIds) ? targetTask.assignedToIds.map(id => ({ _id: id })) : []);
+          allAssigneesList.forEach(a => {
+            const aId = String(a?._id || a?.id || a || '').trim();
+            const aCode = String(a?.employeeCode || '').trim();
+            if (aId && !updatedAssigneeStatuses[aId]) {
+              updatedAssigneeStatuses[aId] = { ...doneStatusObj, workerId: aId, workerCode: aCode };
+            }
+            if (aCode && aCode !== aId && !updatedAssigneeStatuses[aCode]) {
+              updatedAssigneeStatuses[aCode] = { ...doneStatusObj, workerId: aId || aCode, workerCode: aCode };
+            }
+          });
+        }
+        updatedAssigneeStatuses[workerKey] = doneStatusObj;
+        if (workerId && String(workerId) !== workerKey) {
+          updatedAssigneeStatuses[String(workerId)] = doneStatusObj;
+        }
+        if (workerCode && String(workerCode) !== workerKey && String(workerCode) !== String(workerId)) {
+          updatedAssigneeStatuses[String(workerCode)] = doneStatusObj;
         }
       }
 
@@ -5004,50 +5039,90 @@ export const WorkProvider = ({ children }) => {
           ));
       const hoursLoggedNum = +(finalTaskDuration / 3600).toFixed(2);
       const hoursLoggedFormatted = formatSeconds(finalTaskDuration);
+      let allAssigneesDone = true;
+      let completedAssigneesCount = 1;
+      let totalAssigneesCount = 1;
+      if (isMultiAssignee && !isCompletingForAll) {
+        const rawList = Array.isArray(targetTask.assignees) && targetTask.assignees.length > 0
+          ? targetTask.assignees
+          : (Array.isArray(targetTask.assignedToIds) ? targetTask.assignedToIds.map(id => ({ _id: id })) : []);
+        const seenAssigneeKeys = new Set();
+        const uniqueAssignees = [];
+        rawList.forEach(a => {
+          const k = String(a?._id || a?.id || a?.employeeCode || a || '').trim().toLowerCase();
+          if (k && !seenAssigneeKeys.has(k)) {
+            seenAssigneeKeys.add(k);
+            uniqueAssignees.push(typeof a === 'object' ? a : { _id: a });
+          }
+        });
+        totalAssigneesCount = Math.max(uniqueAssignees.length, 1);
+        const previewTask = { ...targetTask, assigneeStatuses: updatedAssigneeStatuses };
+        completedAssigneesCount = uniqueAssignees.filter(a => isTaskCompletedForUser(previewTask, a)).length;
+        allAssigneesDone = completedAssigneesCount >= totalAssigneesCount;
+      }
+
+      const runningTeammateEntry = (!allAssigneesDone && isMultiAssignee)
+        ? Object.entries(updatedAssigneeTimers).find(([k, v]) =>
+          !completerMatchKeys.has(String(k).toLowerCase()) && v && typeof v === 'object' && v.timerRunning === true
+        )
+        : null;
+      const anyTeammateStillRunning = Boolean(runningTeammateEntry);
+      const nextParentStatus = allAssigneesDone ? 'completed' : 'in_progress';
+      const nextParentProgress = allAssigneesDone
+        ? 100
+        : Math.min(95, Math.max(10, Math.round((completedAssigneesCount / totalAssigneesCount) * 100)));
+      const nextParentCompletedAt = allAssigneesDone ? completedIso : null;
+      const nextParentCompletedOn = allAssigneesDone ? todayStr : null;
+
       const completionHistory = {
         id: `hist_${Date.now()}_complete`,
-        action: 'completed',
-        title: 'Task Completed & Time Logged',
+        action: allAssigneesDone ? 'completed' : 'assignee_completed',
+        title: allAssigneesDone
+          ? 'Task Completed & Time Logged'
+          : `Part Completed by ${workerName} (${completedAssigneesCount}/${totalAssigneesCount})`,
         timestamp: completedIso,
         performedBy: actorLabel,
         performedById: currentUser?._id,
         performedByCode: actorCode,
-        details: `Task completed by ${actorLabel}${isForOtherEmployee ? ` (for ${assignedEmpName})` : ''}. Final duration logged: ${hoursLoggedFormatted} (${durationSecs}s)`
+        details: allAssigneesDone
+          ? `Task completed by ${actorLabel}${isForOtherEmployee ? ` (for ${assignedEmpName})` : ''}. Final duration logged: ${hoursLoggedFormatted} (${durationSecs}s)`
+          : `${workerName} completed their part (${completedAssigneesCount}/${totalAssigneesCount} done). Logged: ${formatSeconds(durationToLogForCompleter)}`
       };
 
       const extraPausedTaskIds = [];
-    const updatedAll = allTasks.map(t => {
+      const updatedAll = allTasks.map(t => {
         if (String(t._id || t.id) === String(taskId)) {
           const hist = Array.isArray(t.history) ? [...t.history, completionHistory] : [completionHistory];
           return {
             ...t,
-            status: 'completed',
-            progress: 100,
-            timerRunning: false,
-            startedAt: null,
-            activeWorkerId: null,
-            activeWorkerName: null,
-            activeWorkerAvatar: null,
-            activeWorkerRole: null,
-            activeUserId: null,
-            activeUserName: null,
+            status: nextParentStatus,
+            progress: nextParentProgress,
+            timerRunning: anyTeammateStillRunning ? true : false,
+            startedAt: anyTeammateStillRunning ? (t.startedAt || runningTeammateEntry?.[1]?.startedAt || now) : null,
+            activeWorkerId: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerId || t.activeWorkerId) : null,
+            activeWorkerName: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerName || t.activeWorkerName) : null,
+            activeWorkerAvatar: anyTeammateStillRunning ? t.activeWorkerAvatar : null,
+            activeWorkerRole: anyTeammateStillRunning ? t.activeWorkerRole : null,
+            activeUserId: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerId || t.activeUserId) : null,
+            activeUserName: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerName || t.activeUserName) : null,
             timerSeconds: finalTaskDuration,
             durationSeconds: finalTaskDuration,
             accumulatedSeconds: finalTaskDuration,
-            todayWorkSeconds: durationToLogForCompleter,
-            accumulatedTodaySeconds: durationToLogForCompleter,
+            todayWorkSeconds: anyTeammateStillRunning ? t.todayWorkSeconds : durationToLogForCompleter,
+            accumulatedTodaySeconds: anyTeammateStillRunning ? t.accumulatedTodaySeconds : durationToLogForCompleter,
             dailySessions: updatedDailySessions,
             assigneeTimers: updatedAssigneeTimers,
             assigneeSessions: updatedAssigneeSessions,
             assigneeHours: updatedAssigneeHours,
+            assigneeStatuses: updatedAssigneeStatuses,
             hoursLogged: hoursLoggedNum,
             hoursLoggedText: hoursLoggedFormatted,
-            completedAt: completedIso,
-            completedOn: todayStr,
-            completedBy: actorLabel,
-            completedByName: actorName,
-            completedByCode: actorCode,
-            completedById: currentUser?._id,
+            completedAt: nextParentCompletedAt,
+            completedOn: nextParentCompletedOn,
+            completedBy: allAssigneesDone ? actorLabel : t.completedBy,
+            completedByName: allAssigneesDone ? actorName : t.completedByName,
+            completedByCode: allAssigneesDone ? actorCode : t.completedByCode,
+            completedById: allAssigneesDone ? currentUser?._id : t.completedById,
             lastActionBy: actorLabel,
             sessionDate: todayStr,
             history: hist
@@ -5060,44 +5135,50 @@ export const WorkProvider = ({ children }) => {
       try {
         const currentTarget = tasks.find(t => String(t._id || t.id) === String(taskId));
         const fullHist = Array.isArray(currentTarget?.history) ? [...currentTarget.history, completionHistory] : [completionHistory];
-        await workService.updateTask(taskId, {
-          status: 'completed',
-          progress: 100,
-          timerRunning: false,
-          startedAt: null,
-          activeWorkerId: null,
-          activeWorkerName: null,
-          activeWorkerAvatar: null,
-          activeWorkerRole: null,
-          activeUserId: null,
-          activeUserName: null,
-          timerSeconds: finalTaskDuration,
-          durationSeconds: finalTaskDuration,
-          accumulatedSeconds: finalTaskDuration,
-          todayWorkSeconds: durationToLogForCompleter,
-          dailySessions: updatedDailySessions,
-          assigneeTimers: updatedAssigneeTimers,
-          assigneeSessions: updatedAssigneeSessions,
-          assigneeHours: updatedAssigneeHours,
-          hoursLogged: hoursLoggedNum,
-          hoursLoggedText: hoursLoggedFormatted,
-          completedAt: completedIso,
-          completedOn: todayStr,
-          completedBy: actorLabel,
-          completedByName: actorName,
-          completedByCode: actorCode,
-          completedById: currentUser?._id,
-          lastActionBy: actorLabel,
-          sessionDate: todayStr,
-          history: fullHist
-        });
-      } catch (svcErr) { }
-
-      setTasks(prev => prev.map(t => {
-        if (String(t._id || t.id) === String(taskId)) {
-          const hist = Array.isArray(t.history) ? [...t.history, completionHistory] : [completionHistory];
-          return {
-            ...t,
+        const completerTimerObj = updatedAssigneeTimers[workerKey] || updatedAssigneeTimers[String(workerId)];
+        const completerStatusObj = updatedAssigneeStatuses[workerKey] || updatedAssigneeStatuses[String(workerId)];
+        const svcPayload = (!allAssigneesDone && isMultiAssignee)
+          ? {
+            status: nextParentStatus,
+            progress: nextParentProgress,
+            hoursLogged: hoursLoggedNum,
+            hoursLoggedText: hoursLoggedFormatted,
+            timerSeconds: finalTaskDuration,
+            durationSeconds: finalTaskDuration,
+            accumulatedSeconds: finalTaskDuration,
+            lastActionBy: actorLabel,
+            sessionDate: todayStr,
+            history: fullHist,
+            assigneeStatusUpdate: {
+              workerId: String(workerId),
+              workerCode: String(workerCode || ''),
+              status: 'completed',
+              state: completerStatusObj
+            },
+            ...(completerTimerObj ? {
+              assigneeTimerUpdate: {
+                workerId: String(workerId),
+                workerCode: String(workerCode || ''),
+                timerState: completerTimerObj
+              },
+              assigneeSessionUpdate: {
+                workerId: String(workerId),
+                workerCode: String(workerCode || ''),
+                date: todayStr,
+                seconds: durationToLogForCompleter,
+                totalHours: Number(updatedAssigneeHours[workerKey] || 0)
+              }
+            } : {}),
+            ...(anyTeammateStillRunning ? {} : {
+              timerRunning: false,
+              startedAt: null,
+              activeWorkerId: null,
+              activeWorkerName: null,
+              activeUserId: null,
+              activeUserName: null
+            })
+          }
+          : {
             status: 'completed',
             progress: 100,
             timerRunning: false,
@@ -5112,11 +5193,11 @@ export const WorkProvider = ({ children }) => {
             durationSeconds: finalTaskDuration,
             accumulatedSeconds: finalTaskDuration,
             todayWorkSeconds: durationToLogForCompleter,
-            accumulatedTodaySeconds: durationToLogForCompleter,
             dailySessions: updatedDailySessions,
             assigneeTimers: updatedAssigneeTimers,
             assigneeSessions: updatedAssigneeSessions,
             assigneeHours: updatedAssigneeHours,
+            assigneeStatuses: updatedAssigneeStatuses,
             hoursLogged: hoursLoggedNum,
             hoursLoggedText: hoursLoggedFormatted,
             completedAt: completedIso,
@@ -5125,6 +5206,46 @@ export const WorkProvider = ({ children }) => {
             completedByName: actorName,
             completedByCode: actorCode,
             completedById: currentUser?._id,
+            lastActionBy: actorLabel,
+            sessionDate: todayStr,
+            history: fullHist
+          };
+        await workService.updateTask(taskId, svcPayload);
+      } catch (svcErr) { }
+
+      setTasks(prev => prev.map(t => {
+        if (String(t._id || t.id) === String(taskId)) {
+          const hist = Array.isArray(t.history) ? [...t.history, completionHistory] : [completionHistory];
+          return {
+            ...t,
+            status: nextParentStatus,
+            progress: nextParentProgress,
+            timerRunning: anyTeammateStillRunning ? true : false,
+            startedAt: anyTeammateStillRunning ? (t.startedAt || runningTeammateEntry?.[1]?.startedAt || now) : null,
+            activeWorkerId: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerId || t.activeWorkerId) : null,
+            activeWorkerName: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerName || t.activeWorkerName) : null,
+            activeWorkerAvatar: anyTeammateStillRunning ? t.activeWorkerAvatar : null,
+            activeWorkerRole: anyTeammateStillRunning ? t.activeWorkerRole : null,
+            activeUserId: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerId || t.activeUserId) : null,
+            activeUserName: anyTeammateStillRunning ? (runningTeammateEntry?.[1]?.workerName || t.activeUserName) : null,
+            timerSeconds: finalTaskDuration,
+            durationSeconds: finalTaskDuration,
+            accumulatedSeconds: finalTaskDuration,
+            todayWorkSeconds: anyTeammateStillRunning ? t.todayWorkSeconds : durationToLogForCompleter,
+            accumulatedTodaySeconds: anyTeammateStillRunning ? t.accumulatedTodaySeconds : durationToLogForCompleter,
+            dailySessions: updatedDailySessions,
+            assigneeTimers: updatedAssigneeTimers,
+            assigneeSessions: updatedAssigneeSessions,
+            assigneeHours: updatedAssigneeHours,
+            assigneeStatuses: updatedAssigneeStatuses,
+            hoursLogged: hoursLoggedNum,
+            hoursLoggedText: hoursLoggedFormatted,
+            completedAt: nextParentCompletedAt,
+            completedOn: nextParentCompletedOn,
+            completedBy: allAssigneesDone ? actorLabel : t.completedBy,
+            completedByName: allAssigneesDone ? actorName : t.completedByName,
+            completedByCode: allAssigneesDone ? actorCode : t.completedByCode,
+            completedById: allAssigneesDone ? currentUser?._id : t.completedById,
             lastActionBy: actorLabel,
             sessionDate: todayStr,
             history: hist

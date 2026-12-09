@@ -226,6 +226,10 @@ const TaskSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {}
     },
+    assigneeStatuses: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    },
     startedAt: {
       type: Number,
       default: null

@@ -229,7 +229,7 @@ exports.createTask = async (req, res, next) => {
 // @route   PUT /api/tasks/:id
 exports.updateTask = async (req, res, next) => {
   try {
-    const { assigneeTimerUpdate, assigneeSessionUpdate, ...restBody } = req.body;
+    const { assigneeTimerUpdate, assigneeSessionUpdate, assigneeStatusUpdate, ...restBody } = req.body;
     const updateData = { ...restBody };
     if (updateData.assignedTo !== undefined && (!updateData.assignedTo || !mongoose.Types.ObjectId.isValid(updateData.assignedTo))) {
       updateData.assignedToId = updateData.assignedToId || (updateData.assignedTo ? String(updateData.assignedTo) : '');
@@ -256,6 +256,12 @@ exports.updateTask = async (req, res, next) => {
       const wId = String(assigneeSessionUpdate.workerId).trim();
       const dStr = String(assigneeSessionUpdate.date).trim();
       if (wId && dStr) setOps[`assigneeSessions.${wId}.${dStr}`] = Number(assigneeSessionUpdate.seconds) || 0;
+    }
+    if (assigneeStatusUpdate && assigneeStatusUpdate.workerId && assigneeStatusUpdate.statusState) {
+      const wId = String(assigneeStatusUpdate.workerId).trim();
+      if (wId) setOps[`assigneeStatuses.${wId}`] = assigneeStatusUpdate.statusState;
+      const wCode = assigneeStatusUpdate.workerCode ? String(assigneeStatusUpdate.workerCode).trim() : '';
+      if (wCode && wCode !== wId) setOps[`assigneeStatuses.${wCode}`] = assigneeStatusUpdate.statusState;
     }
 
     let task = null;
