@@ -35,7 +35,8 @@ export const TimesheetPage = () => {
     projects,
     tasks,
     employees,
-    activeRunningTask
+    activeRunningTask,
+    pauseTaskTimer
   } = useWork();
   const { currentUser } = useAuth();
   const isPrivileged = React.useMemo(() => isHRorAdmin(currentUser) || canViewAllTimesheets(currentUser), [currentUser]);
@@ -305,7 +306,30 @@ export const TimesheetPage = () => {
       }
     });
 
-    return Array.from(dedupeMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const rawDeduped = Array.from(dedupeMap.values());
+    // Industry-standard 1-worker = max 1 active task rule: if any employee has >1 active row (stale ghost), keep ONLY the newest started/updated active row
+    const latestActiveByEmp = new Map();
+    rawDeduped.forEach(ts => {
+      if (ts.status !== 'active') return;
+      const empMeta = resolveCanonicalEmp(ts.employeeId || ts.employee, ts.employeeCode, ts.employeeName);
+      const tsTime = Number(ts.updatedAt || ts.startedAt || 0);
+      const prev = latestActiveByEmp.get(empMeta.canonicalKey);
+      if (!prev || tsTime >= prev.tsTime) {
+        latestActiveByEmp.set(empMeta.canonicalKey, { id: ts._id, tsTime });
+      }
+    });
+
+    return rawDeduped
+      .map(ts => {
+        if (ts.status !== 'active') return ts;
+        const empMeta = resolveCanonicalEmp(ts.employeeId || ts.employee, ts.employeeCode, ts.employeeName);
+        const winner = latestActiveByEmp.get(empMeta.canonicalKey);
+        if (winner && winner.id !== ts._id) {
+          return { ...ts, status: 'stopped', memo: ts.memo === 'Active Timer Running' ? 'Paused task session' : ts.memo };
+        }
+        return ts;
+      })
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [timesheets, tasks, employees, isPrivileged, isTLScoped, currentUser, timesheetFilter, liveTick]);
 
   // Live Active Team Workers: exact real-time view of WHO is working on WHICH task right now
@@ -435,25 +459,45 @@ export const TimesheetPage = () => {
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {liveActiveWorkers.map(w => (
-              <button
+              <div
                 key={w._id}
-                type="button"
-                onClick={() => {
-                  const matched = (tasks || []).find(t => String(t._id || t.id) === String(w.taskId) || (w.taskCode && t.taskCode === w.taskCode));
-                  if (matched) setSelectedTask(matched);
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-slate-800 dark:text-slate-100 border border-emerald-200/80 dark:border-emerald-800/70 cursor-pointer hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-slate-800 dark:text-slate-100 border border-emerald-200/80 dark:border-emerald-800/70"
               >
-                <span className="font-bold text-emerald-700 dark:text-emerald-300">{w.employeeName}</span>
-                <span className="text-slate-400">→</span>
-                <span className="font-mono text-[10.5px] px-1 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-bold">
-                  {w.taskCode || 'TSK'}
-                </span>
-                <span className="truncate max-w-[140px]">{w.taskTitle}</span>
-                <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums">
-                  {w.totalDurationText}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const matched = (tasks || []).find(t => String(t._id || t.id) === String(w.taskId) || (w.taskCode && t.taskCode === w.taskCode));
+                    if (matched) setSelectedTask(matched);
+                  }}
+                  className="inline-flex items-center gap-1.5 bg-transparent border-none p-0 text-inherit font-inherit cursor-pointer hover:underline"
+                >
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">{w.employeeName}</span>
+                  <span className="text-slate-400">→</span>
+                  <span className="font-mono text-[10.5px] px-1 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-bold">
+                    {w.taskCode || 'TSK'}
+                  </span>
+                  <span className="truncate max-w-[140px]">{w.taskTitle}</span>
+                  <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+                    {w.totalDurationText}
+                  </span>
+                </button>
+                {(isPrivileged || isTLScoped) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const matchedEmp = (employees || []).find(e =>
+                        (w.employeeId && String(e._id) === String(w.employeeId)) ||
+                        (w.employeeCode && String(e.employeeCode).toUpperCase() === String(w.employeeCode).toUpperCase())
+                      ) || { _id: w.employeeId, employeeCode: w.employeeCode, name: w.employeeName };
+                      pauseTaskTimer(w.taskId, { targetEmployee: matchedEmp });
+                    }}
+                    title={`Pause ${w.taskCode || 'task'} for ${w.employeeName}`}
+                    className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-800/80 text-amber-800 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700 text-[10px] font-bold cursor-pointer"
+                  >
+                    ⏸
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </div>

@@ -436,6 +436,35 @@ export const WorkProvider = ({ children }) => {
               } else {
                 effectiveRunning = false;
                 effectiveStartedAt = null;
+                // Self-heal stale MongoDB running flag when local timer is already paused after backend start!
+                if (backendRunningFlag && currentUser?._id) {
+                  const wIdStr = String(currentUser._id || userKey || '');
+                  const wCodeStr = String(currentUser.employeeCode || '');
+                  const otherRun = bt.assigneeTimers && Object.entries(bt.assigneeTimers).some(([k, v]) => {
+                    const lk = String(k).trim().toLowerCase();
+                    return v?.timerRunning && lk !== wIdStr.toLowerCase() && lk !== wCodeStr.toLowerCase();
+                  });
+                  const healState = {
+                    ...(myWorkerTimer || {}),
+                    timerRunning: false,
+                    startedAt: null,
+                    pausedAt: localPausedAt || Date.now(),
+                    todayWorkSeconds: Math.max(Number(activeTimer?.todayWorkSeconds || 0), Number(myWorkerTimer?.todayWorkSeconds || 0)),
+                    accumulatedSeconds: Math.max(Number(activeTimer?.accumulatedSeconds || 0), Number(myWorkerTimer?.accumulatedSeconds || 0)),
+                    sessionDate: todayStr,
+                    workerId: wIdStr,
+                    workerName: currentUser?.name || '',
+                    updatedAt: Date.now()
+                  };
+                  workService.updateTask(id, {
+                    ...(otherRun ? {} : { timerRunning: false, startedAt: null }),
+                    assigneeTimerUpdate: {
+                      workerId: wIdStr,
+                      workerCode: wCodeStr,
+                      timerState: healState
+                    }
+                  }).catch(() => { });
+                }
               }
             } else {
               // Not current user's local active timer - check backend / existing
@@ -602,7 +631,8 @@ export const WorkProvider = ({ children }) => {
             const nowMergeMs = Date.now();
             const todayMidMerge = new Date(nowMergeMs);
             todayMidMerge.setHours(0, 0, 0, 0);
-            const mergeElapsed = (effectiveRunning && effectiveStartedAt && Number(effectiveStartedAt) >= todayMidMerge.getTime() && Number(effectiveStartedAt) <= nowMergeMs)
+            const isRunningForSelf = isMultiTask ? Boolean(myWorkerTimer?.timerRunning || isLocalTimerRunning) : effectiveRunning;
+            const mergeElapsed = (isRunningForSelf && effectiveStartedAt && Number(effectiveStartedAt) >= todayMidMerge.getTime() && Number(effectiveStartedAt) <= nowMergeMs)
               ? Math.max(0, Math.floor((nowMergeMs - Number(effectiveStartedAt)) / 1000))
               : 0;
             const liveMergeToday = effectiveTodaySecs + mergeElapsed;

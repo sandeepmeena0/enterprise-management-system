@@ -275,6 +275,28 @@ exports.updateTask = async (req, res, next) => {
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found' });
     }
+
+    // Ensure no stale alias keys (e.g., _id vs employeeCode) remain timerRunning: true when this worker paused
+    if (assigneeTimerUpdate?.timerState?.timerRunning === false && task.assigneeTimers && typeof task.assigneeTimers === 'object') {
+      const wIdLow = String(assigneeTimerUpdate.workerId || '').trim().toLowerCase();
+      const wCodeLow = String(assigneeTimerUpdate.workerCode || '').trim().toLowerCase();
+      const extraClearOps = {};
+      for (const [k, v] of Object.entries(task.assigneeTimers)) {
+        if (!v || typeof v !== 'object' || !v.timerRunning) continue;
+        const kLow = String(k).trim().toLowerCase();
+        const vIdLow = String(v.workerId || '').trim().toLowerCase();
+        if ((wIdLow && (kLow === wIdLow || vIdLow === wIdLow)) || (wCodeLow && (kLow === wCodeLow || vIdLow === wCodeLow))) {
+          extraClearOps[`assigneeTimers.${k}.timerRunning`] = false;
+          extraClearOps[`assigneeTimers.${k}.startedAt`] = null;
+          extraClearOps[`assigneeTimers.${k}.pausedAt`] = assigneeTimerUpdate.timerState.pausedAt || Date.now();
+          extraClearOps[`assigneeTimers.${k}.updatedAt`] = Date.now();
+        }
+      }
+      if (Object.keys(extraClearOps).length > 0) {
+        task = await Task.findByIdAndUpdate(task._id, { $set: extraClearOps }, { new: true });
+      }
+    }
+
     try {
       const { emitToAll } = require('../../../shared/socket/socketManager');
       emitToAll('task:updated', task);
