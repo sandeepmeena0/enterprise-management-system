@@ -570,6 +570,8 @@ export const TeamOperationsPage = () => {
       );
       // 2. Fallback to WorkContext tasks strictly isolated to THIS specific employee (never match teammate's timer!)
       const liveRunningFromWork = empTasks.find(t => !isTaskCompletedForUser(t, emp) && isTaskRunningForUser(t, emp));
+      const liveWorkWorkerTimer = liveRunningFromWork ? getWorkerTaskTimer(liveRunningFromWork, emp) : null;
+      const liveWorkStartedAt = Number(liveWorkWorkerTimer?.startedAt || liveRunningFromWork?.startedAt || 0);
 
       const matchedWorkerTimer = matchedWorkTaskForTelem ? getWorkerTaskTimer(matchedWorkTaskForTelem, emp) : null;
       const isTelemSupersededByPause = Boolean(
@@ -579,8 +581,14 @@ export const TeamOperationsPage = () => {
         matchedWorkerTimer.timerRunning === false &&
         Number(matchedWorkerTimer.pausedAt || matchedWorkerTimer.updatedAt || 0) >= Number(telemAt.startedAt || 0)
       );
+      const isTelemSupersededByNewerTask = Boolean(
+        liveRunningFromWork &&
+        telemAt &&
+        String(telemAt.taskId || '') !== String(liveRunningFromWork._id || liveRunningFromWork.id || '') &&
+        liveWorkStartedAt >= Number(telemAt.startedAt || 0)
+      );
 
-      if (telemAt && !isTelemTaskCompleted && telemAt.timerRunning === true && telemAt.startedAt && !isTelemSupersededByPause) {
+      if (telemAt && !isTelemTaskCompleted && telemAt.timerRunning === true && telemAt.startedAt && !isTelemSupersededByPause && !isTelemSupersededByNewerTask) {
         const startedAtMs = Number(matchedWorkerTimer?.timerRunning && matchedWorkerTimer?.startedAt ? matchedWorkerTimer.startedAt : telemAt.startedAt) || nowMs;
         const todayMidMs = new Date(new Date(nowMs).setHours(0, 0, 0, 0)).getTime();
         const elapsed = (!effectiveOnBreak && startedAtMs >= todayMidMs && startedAtMs <= nowMs)
