@@ -1096,13 +1096,16 @@ export const WorkProvider = ({ children }) => {
 
     const scheduleDebouncedLoad = (silent = true) => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      // Stagger background reloads with jitter so simultaneous team actions don't thundering-herd the backend
+      const delayMs = silent ? (450 + Math.floor(Math.random() * 850)) : 400;
       debounceTimerRef.current = setTimeout(() => {
         loadWorkData(silent);
-      }, 400);
+      }, delayMs);
     };
 
     const handleStorageUpdate = (e) => {
       if (isFetchingRef.current) return;
+      if (e?.detail?.fromSocketMutation) return;
       const changedKey = e?.key || e?.detail?.key;
       if (
         !changedKey ||

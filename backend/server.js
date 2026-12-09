@@ -13,6 +13,7 @@ try {
 const connectDB = require('./src/shared/config/database');
 const { errorHandler, notFound } = require('./src/shared/middleware/errorHandler');
 const { authenticateUser } = require('./src/shared/middleware/authMiddleware');
+const { apiBurstLimiter, actionSpikeGuard } = require('./src/shared/middleware/burstProtection');
 const { initSocket } = require('./src/shared/socket/socketManager');
 
 // Load environment variables
@@ -132,8 +133,10 @@ app.post('/api/seed', async (req, res) => {
 app.use('/api/auth', require('./src/modules/auth/routes/authRoutes'));
 app.get('/api/company-settings', require('./src/modules/settings/controllers/companySettingsController').getCompanySettings);
 
-// Authenticate user & tenant scoping middleware
+// Authenticate user, tenant scoping, and burst/spike protection middleware
+app.use('/api', apiBurstLimiter);
 app.use('/api', authenticateUser);
+app.use('/api', actionSpikeGuard);
 
 // ─── Mount Module Routes ────────────────────────────────────────────────────
 // HR Module
@@ -174,7 +177,18 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.requestTimeout = 30000;
 initSocket(server);
+
+process.on('unhandledRejection', (reason) => {
+  console.error('⚠️ Unhandled Promise Rejection (prevented crash):', reason?.message || reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('⚠️ Uncaught Exception (prevented crash):', err?.message || err);
+});
 
 server.listen(PORT, () => {
   console.log(`🚀 Enterprise Management System (EMS) Backend Server running on port ${PORT}`);

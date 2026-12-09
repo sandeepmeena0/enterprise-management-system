@@ -257,9 +257,11 @@ export const HRProvider = ({ children }) => {
 
     const scheduleDebouncedLoad = () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      // Stagger reloads with jitter to avoid simultaneous team-wide GET bursts after socket broadcasts
+      const delayMs = 500 + Math.floor(Math.random() * 800);
       debounceTimerRef.current = setTimeout(() => {
         loadData();
-      }, 500);
+      }, delayMs);
     };
 
     // Listen for storage events across tabs, remote socket updates, or reconnects

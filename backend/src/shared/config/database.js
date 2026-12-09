@@ -12,8 +12,11 @@ const connectDB = async () => {
 
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI, {
-      maxPoolSize: 5,
-      minPoolSize: 1,
+      maxPoolSize: 25,
+      minPoolSize: 2,
+      maxIdleTimeMS: 30000,
+      waitQueueTimeoutMS: 10000,
+      socketTimeoutMS: 20000,
       serverSelectionTimeoutMS: 5000
     });
 

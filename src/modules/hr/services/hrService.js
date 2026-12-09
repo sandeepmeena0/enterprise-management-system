@@ -88,6 +88,9 @@ async function checkHrBackendOnline() {
   return await healthCheckPromise;
 }
 
+const inFlightGetRequests = new Map();
+const recentClientHeartbeats = new Map();
+
 /**
  * Safe fetch helper that attempts backend API first, falling back to local storage
  */
@@ -106,57 +109,77 @@ async function fetchWithFallback(url, options, fallbackFn) {
     }
   }
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+  // Coalesce identical concurrent GET requests in the same browser tab
+  if (isReadOp && inFlightGetRequests.has(url)) {
+    return inFlightGetRequests.get(url);
+  }
 
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeaders(),
-        ...(options?.headers || {})
-      },
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
+  const execPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-    const ct = res.headers.get('content-type') || '';
-    const isJson = ct.includes('application/json');
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+          ...(options?.headers || {})
+        },
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
 
-    if (res.ok && isJson) {
-      hrBackendOnline = true;
-      lastHrCheckTime = Date.now();
-      const json = await res.json().catch(() => null);
-      if (json !== null) {
-        return json.data !== undefined ? json.data : json;
-      }
-    } else {
-      const errJson = isJson ? await res.json().catch(() => null) : null;
-      // For mutation requests (POST/PUT/DELETE), propagate auth/validation/conflict errors to user
-      if (!isReadOp && errJson?.message) {
-        if ([400, 401, 403, 409, 422].includes(res.status)) {
-          throw new Error(errJson.message);
+      const ct = res.headers.get('content-type') || '';
+      const isJson = ct.includes('application/json');
+
+      if (res.ok && isJson) {
+        hrBackendOnline = true;
+        lastHrCheckTime = Date.now();
+        const json = await res.json().catch(() => null);
+        if (json !== null) {
+          return json.data !== undefined ? json.data : json;
         }
+      } else {
+        const errJson = isJson ? await res.json().catch(() => null) : null;
+        // For mutation requests (POST/PUT/DELETE), propagate auth/validation/conflict errors to user
+        if (!isReadOp && errJson?.message) {
+          if ([400, 401, 403, 409, 422].includes(res.status)) {
+            throw new Error(errJson.message);
+          }
+        }
+        if (res.status !== 429) {
+          hrBackendOnline = false;
+          lastHrCheckTime = Date.now();
+        }
+      }
+    } catch (err) {
+      // Only rethrow validation/conflict errors on explicit write operations (POST/PUT/DELETE)
+      if (!isReadOp && err?.message && !err.message.includes('fetch') && !err.message.includes('abort') && !err.message.includes('network') && !err.message.includes('Failed to fetch')) {
+        throw err;
       }
       hrBackendOnline = false;
       lastHrCheckTime = Date.now();
     }
-  } catch (err) {
-    // Only rethrow validation/conflict errors on explicit write operations (POST/PUT/DELETE)
-    if (!isReadOp && err?.message && !err.message.includes('fetch') && !err.message.includes('abort') && !err.message.includes('network') && !err.message.includes('Failed to fetch')) {
-      throw err;
+
+    try {
+      return await fallbackFn();
+    } catch (fbErr) {
+      console.warn('Fallback error in fetchWithFallback:', fbErr);
+      return [];
     }
-    hrBackendOnline = false;
-    lastHrCheckTime = Date.now();
+  })();
+
+  if (isReadOp) {
+    inFlightGetRequests.set(url, execPromise);
+    execPromise.finally(() => {
+      if (inFlightGetRequests.get(url) === execPromise) {
+        inFlightGetRequests.delete(url);
+      }
+    });
   }
 
-  try {
-    return await fallbackFn();
-  } catch (fbErr) {
-    console.warn('Fallback error in fetchWithFallback:', fbErr);
-    return [];
-  }
+  return execPromise;
 }
 
 export const hrService = {
@@ -1339,6 +1362,16 @@ export const hrService = {
       const cacheKey = `ems_live_telemetry_${payload.employeeCode || payload.employeeId}`;
       localStorage.setItem(cacheKey, JSON.stringify({ ...payload, timestamp: Date.now() }));
     } catch (_) {}
+
+    // Client-side coalesce: avoid firing identical back-to-back heartbeats within 1.2s
+    const hbKey = String(payload.employeeCode || payload.employeeId || 'self').toLowerCase();
+    const hbSig = `${Boolean(payload.isClockedIn)}|${Boolean(payload.isOnBreak)}|${payload.breakType || ''}|${payload.activeTask?.taskId || ''}|${Boolean(payload.activeTask?.timerRunning)}`;
+    const prevHb = recentClientHeartbeats.get(hbKey);
+    const nowHb = Date.now();
+    if (prevHb && prevHb.sig === hbSig && (nowHb - prevHb.ts) < 1200) {
+      return { success: true, coalesced: true };
+    }
+    recentClientHeartbeats.set(hbKey, { ts: nowHb, sig: hbSig });
 
     // Transmit to backend
     return fetchWithFallback(`${API_BASE}/attendance/heartbeat`, {
