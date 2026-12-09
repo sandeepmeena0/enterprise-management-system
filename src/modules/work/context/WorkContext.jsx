@@ -1846,11 +1846,8 @@ export const WorkProvider = ({ children }) => {
               baseToday = Math.max(0, Number(t.todayWorkSeconds) - elapsed);
             }
 
-            const rawLiveTodaySecs = baseToday + elapsed;
-            const netShiftSecs = getLiveNetShiftSeconds(currentUser, now);
-            const liveTodaySecs = netShiftSecs > 0 ? Math.min(rawLiveTodaySecs, netShiftSecs) : rawLiveTodaySecs;
-            const cappedElapsed = Math.max(0, liveTodaySecs - baseToday);
-            const workerLifetimeSecs = baseLifetime + cappedElapsed;
+            const liveTodaySecs = Math.max(0, baseToday + elapsed);
+            const workerLifetimeSecs = baseLifetime + elapsed;
             const liveLifetimeSecs = isMulti
               ? Math.max(
                 workerLifetimeSecs,
