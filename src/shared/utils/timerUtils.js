@@ -1865,18 +1865,35 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
   // Construct tasksWorked entries from deduped timesheets (strictly actual tasks only)
   let tasksWorked = dedupedTimesheetEntries
     .filter(ts => !ts.isShiftSync && ts.taskTitle !== 'Daily Shift / Office Work')
-    .map(ts => ({
-    taskId: ts.taskId || ts._id,
-    taskCode: ts.taskCode || 'TSK',
-    taskTitle: ts.taskTitle || 'Assigned Work',
-    projectName: ts.projectName || 'General Work',
-    durationText: ts.totalDurationText || formatSecondsToDigital(Number(ts.totalDurationSeconds) || 0),
-    durationSeconds: Number(ts.totalDurationSeconds) || 0,
-    status: 'completed',
-    isCompleted: true,
-    timerRunning: false,
-    memo: ts.notes || ts.memo || 'Completed Task Timesheet'
-  }));
+    .map(ts => {
+      const refTask = allTasks.find(t =>
+        (ts.taskId && String(t._id || t.id) === String(ts.taskId)) ||
+        (ts.taskCode && t.taskCode && String(t.taskCode).trim().toLowerCase() === String(ts.taskCode).trim().toLowerCase())
+      );
+      const isActuallyCompleted = refTask
+        ? Boolean(refTask.status === 'completed' || refTask.completedAt)
+        : Boolean(ts.status === 'completed' && !/(paused|switching|clock-out|auto-save)/i.test(`${ts.memo || ''} ${ts.notes || ''}`));
+      const isMyRunning = Boolean(
+        !isActuallyCompleted &&
+        refTask &&
+        isToday &&
+        isClockedIn &&
+        !isOnBreak &&
+        isTaskRunningForUser(refTask, targetUser)
+      );
+      return {
+        taskId: ts.taskId || ts._id,
+        taskCode: ts.taskCode || 'TSK',
+        taskTitle: ts.taskTitle || 'Assigned Work',
+        projectName: ts.projectName || 'General Work',
+        durationText: ts.totalDurationText || formatSecondsToDigital(Number(ts.totalDurationSeconds) || 0),
+        durationSeconds: Number(ts.totalDurationSeconds) || 0,
+        status: isActuallyCompleted ? 'completed' : (isMyRunning ? 'in_progress' : 'on_hold'),
+        isCompleted: isActuallyCompleted,
+        timerRunning: isMyRunning,
+        memo: ts.notes || ts.memo || (isActuallyCompleted ? 'Completed Task Timesheet' : 'Paused / Worked Session')
+      };
+    });
 
   const empTasks = allTasks.filter(t =>
     isTaskAssignedToUser(t, targetUser) ||
