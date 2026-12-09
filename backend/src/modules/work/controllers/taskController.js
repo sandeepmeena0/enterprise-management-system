@@ -281,6 +281,7 @@ exports.updateTask = async (req, res, next) => {
       const wIdLow = String(assigneeTimerUpdate.workerId || '').trim().toLowerCase();
       const wCodeLow = String(assigneeTimerUpdate.workerCode || '').trim().toLowerCase();
       const extraClearOps = {};
+      let anyOtherTeammateRunning = false;
       for (const [k, v] of Object.entries(task.assigneeTimers)) {
         if (!v || typeof v !== 'object' || !v.timerRunning) continue;
         const kLow = String(k).trim().toLowerCase();
@@ -290,10 +291,59 @@ exports.updateTask = async (req, res, next) => {
           extraClearOps[`assigneeTimers.${k}.startedAt`] = null;
           extraClearOps[`assigneeTimers.${k}.pausedAt`] = assigneeTimerUpdate.timerState.pausedAt || Date.now();
           extraClearOps[`assigneeTimers.${k}.updatedAt`] = Date.now();
+        } else {
+          anyOtherTeammateRunning = true;
         }
+      }
+      if (anyOtherTeammateRunning && task.timerRunning === false) {
+        extraClearOps.timerRunning = true;
       }
       if (Object.keys(extraClearOps).length > 0) {
         task = await Task.findByIdAndUpdate(task._id, { $set: extraClearOps }, { new: true });
+      }
+    }
+
+    // Industry-standard 1 worker = max 1 active task: auto-pause any other running task for this worker in MongoDB
+    if (assigneeTimerUpdate?.timerState?.timerRunning === true && assigneeTimerUpdate.workerId) {
+      try {
+        const wId = String(assigneeTimerUpdate.workerId).trim();
+        const wCode = assigneeTimerUpdate.workerCode ? String(assigneeTimerUpdate.workerCode).trim() : '';
+        const orClauses = [{ [`assigneeTimers.${wId}.timerRunning`]: true }];
+        if (wCode && wCode !== wId) orClauses.push({ [`assigneeTimers.${wCode}.timerRunning`]: true });
+        const otherRunningTasks = await Task.find({ _id: { $ne: task._id }, $or: orClauses });
+        const nowPause = Date.now();
+        for (const ot of otherRunningTasks) {
+          const otOps = {};
+          let otherWorkerStillOnOt = false;
+          if (ot.assigneeTimers && typeof ot.assigneeTimers === 'object') {
+            for (const [k, v] of Object.entries(ot.assigneeTimers)) {
+              if (!v || typeof v !== 'object' || !v.timerRunning) continue;
+              const kLow = String(k).trim().toLowerCase();
+              const vIdLow = String(v.workerId || '').trim().toLowerCase();
+              if (kLow === wId.toLowerCase() || vIdLow === wId.toLowerCase() || (wCode && (kLow === wCode.toLowerCase() || vIdLow === wCode.toLowerCase()))) {
+                otOps[`assigneeTimers.${k}.timerRunning`] = false;
+                otOps[`assigneeTimers.${k}.startedAt`] = null;
+                otOps[`assigneeTimers.${k}.pausedAt`] = nowPause;
+                otOps[`assigneeTimers.${k}.updatedAt`] = nowPause;
+              } else {
+                otherWorkerStillOnOt = true;
+              }
+            }
+          }
+          if (!otherWorkerStillOnOt && ot.timerRunning) {
+            otOps.timerRunning = false;
+            otOps.startedAt = null;
+          }
+          if (Object.keys(otOps).length > 0) {
+            const updatedOt = await Task.findByIdAndUpdate(ot._id, { $set: otOps }, { new: true });
+            try {
+              const { emitToAll } = require('../../../shared/socket/socketManager');
+              if (updatedOt) emitToAll('task:updated', updatedOt);
+            } catch (_) {}
+          }
+        }
+      } catch (autoPauseErr) {
+        console.warn('Auto-pause other worker tasks notice:', autoPauseErr.message);
       }
     }
 

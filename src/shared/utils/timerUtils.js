@@ -1653,6 +1653,107 @@ export const isTaskRunningForUser = (task, user) => {
 };
 
 /**
+ * Canonical Single Source of Truth view of a task's timer strictly scoped to `user`.
+ * Separates MY timer (`isRunningByMe`, `myTodaySeconds`, `myTotalSeconds`) from `activeTeammates`
+ * so one worker starting/pausing a shared task NEVER hijacks or blocks another worker's UI.
+ */
+export const getWorkerTaskView = (task, user, nowMs = Date.now()) => {
+  if (!task) {
+    return {
+      isMulti: false,
+      isDone: false,
+      isRunningByMe: false,
+      myTodaySeconds: 0,
+      myTotalSeconds: 0,
+      activeTeammates: [],
+      anyTeammateRunning: false
+    };
+  }
+
+  const isDone = task.status === 'completed' || Boolean(task.completedAt);
+  const isMulti = Boolean(
+    (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
+    (Array.isArray(task.assignees) && task.assignees.length > 1) ||
+    (Array.isArray(task.assignedMembers) && task.assignedMembers.length > 1)
+  );
+  const todayStr = getLocalDateString(new Date(nowMs));
+  const todayMidnight = new Date(nowMs);
+  todayMidnight.setHours(0, 0, 0, 0);
+  const todayMidnightMs = todayMidnight.getTime();
+
+  const myIds = new Set(
+    [user?._id, user?.id, user?.employeeCode, user?.email, user?.username]
+      .filter(Boolean)
+      .map(s => String(s).trim().toLowerCase())
+  );
+
+  const isRunningByMe = Boolean(!isDone && user && isTaskRunningForUser(task, user));
+
+  let myTodaySeconds = 0;
+  let myTotalSeconds = 0;
+
+  if (user) {
+    if (isMulti) {
+      const wt = getWorkerTaskTimer(task, user);
+      const baseToday = getWorkerDailySessionSeconds(task, user, todayStr);
+      const startTs = Number(wt?.startedAt || task.startedAt || 0);
+      const liveElapsed = (isRunningByMe && startTs >= todayMidnightMs && startTs <= nowMs)
+        ? Math.max(0, Math.floor((nowMs - startTs) / 1000))
+        : 0;
+      // Avoid double-counting if task object already has liveTodaySeconds from WorkContext ticker for this user
+      const isAlreadyLiveForMe = Boolean(isRunningByMe && wt?.todayWorkSeconds !== undefined && baseToday === Number(wt.todayWorkSeconds));
+      myTodaySeconds = isRunningByMe
+        ? Math.max(baseToday + liveElapsed, isAlreadyLiveForMe ? (Number(task.liveTodaySeconds) || 0) : 0)
+        : baseToday;
+      myTotalSeconds = getWorkerTotalSeconds(task, user, nowMs);
+    } else {
+      myTodaySeconds = getTaskTodaySeconds(task, todayStr, nowMs, true, false);
+      const baseAccum = Number(task.accumulatedSeconds ?? task.timerSeconds ?? 0);
+      const startTs = Number(task.startedAt || 0);
+      const liveElapsed = (isRunningByMe && startTs >= todayMidnightMs && startTs <= nowMs)
+        ? Math.max(0, Math.floor((nowMs - startTs) / 1000))
+        : 0;
+      myTotalSeconds = Math.max(baseAccum + (isRunningByMe && task.accumulatedSeconds !== undefined ? liveElapsed : 0), myTodaySeconds);
+    }
+  }
+
+  const activeTeammates = [];
+  const seenNames = new Set();
+  if (!isDone && task.assigneeTimers && typeof task.assigneeTimers === 'object') {
+    for (const [k, wt] of Object.entries(task.assigneeTimers)) {
+      if (!wt || typeof wt !== 'object' || !wt.timerRunning) continue;
+      if (wt.sessionDate && wt.sessionDate !== todayStr) continue;
+      const wtStart = Number(wt.startedAt || 0);
+      if (wtStart > 0 && wtStart < todayMidnightMs) continue;
+      const kLow = String(k).trim().toLowerCase();
+      const wIdLow = String(wt.workerId || '').trim().toLowerCase();
+      if (myIds.has(kLow) || (wIdLow && myIds.has(wIdLow))) continue;
+      const wName = String(wt.workerName || 'Teammate').trim();
+      const dedupeKey = (wIdLow || wName.toLowerCase());
+      if (seenNames.has(dedupeKey)) continue;
+      seenNames.add(dedupeKey);
+      const elapsed = (wtStart >= todayMidnightMs && wtStart <= nowMs) ? Math.max(0, Math.floor((nowMs - wtStart) / 1000)) : 0;
+      activeTeammates.push({
+        workerId: wt.workerId || k,
+        workerName: wName,
+        startedAt: wtStart,
+        todaySeconds: (wt.sessionDate === todayStr ? (Number(wt.todayWorkSeconds) || 0) : 0) + elapsed
+      });
+    }
+  }
+
+  return {
+    isMulti,
+    isDone,
+    isRunningByMe,
+    myTodaySeconds,
+    myTotalSeconds,
+    activeTeammates,
+    anyTeammateRunning: activeTeammates.length > 0
+  };
+};
+
+/**
  * Canonical Single Source of Truth (SSOT) Task Time Engine.
  * Accurately calculates a user's daily task duration and breaks down the tasks worked on a target date.
  * Guarantees:

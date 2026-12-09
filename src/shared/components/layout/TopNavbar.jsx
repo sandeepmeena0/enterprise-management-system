@@ -85,35 +85,14 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
   const theme = darkMode ? 'dark' : 'light';
   const { tasks, projects, activeRunningTask, formatSeconds } = useWork();
 
-  // Resolves effective running task with immediate snapshot fallback so header never stays blank
+  // Authoritative SSOT active running task strictly from WorkContext
   const effectiveRunningTask = useMemo(() => {
     if (!currentUser || !isClockedIn || isOnBreak) return null;
     if (activeRunningTask && activeRunningTask.status !== 'completed' && !activeRunningTask.completedAt && isTaskRunningForUser(activeRunningTask, currentUser)) {
       return activeRunningTask;
     }
-    const userKeys = [currentUser.employeeCode, currentUser._id, currentUser.id].filter(Boolean);
-    try {
-      for (const uk of userKeys) {
-        const raw = localStorage.getItem(`ems_active_task_timer_${uk}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.timerRunning && parsed.status !== 'completed' && !parsed.completedAt) {
-            return parsed;
-          }
-        }
-      }
-    } catch (_) { }
-
-    // Fallback 2: Check tasks list from useWork to guarantee header and table never desync
-    if (Array.isArray(tasks) && tasks.length > 0) {
-      const runningFromList = tasks.find(t =>
-        t.status !== 'completed' && !t.completedAt && isTaskRunningForUser(t, currentUser)
-      );
-      if (runningFromList) return runningFromList;
-    }
-
     return null;
-  }, [activeRunningTask, tasks, currentUser, isClockedIn, isOnBreak]);
+  }, [activeRunningTask, currentUser, isClockedIn, isOnBreak]);
 
   // Active Task Live Ticker strictly scoped to running task
   const [taskTick, setTaskTick] = useState(0);

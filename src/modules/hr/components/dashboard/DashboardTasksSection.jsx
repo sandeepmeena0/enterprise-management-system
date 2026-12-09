@@ -8,7 +8,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
-import { isTaskRunningForUser, getWorkerTaskTimer } from '../../../../shared/utils/timerUtils';
+import { getWorkerTaskView } from '../../../../shared/utils/timerUtils';
 
 export const DashboardTasksSection = ({
   dashboardTaskScope = 'assigned_to_me',
@@ -187,21 +187,13 @@ export const DashboardTasksSection = ({
                   const isDone = isTaskActuallyCompleted(task);
                   const isOverdue = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate && task.dueDate < todayStr;
                   const isDueToday = !isDone && !task.isUntimed && !task.hasNoDueDate && task.dueDate === todayStr;
-                  const isRunningTask = task.timerRunning;
 
-                  const myWorkerTimer = getWorkerTaskTimer(task, currentUser);
-                  const isMyRunning = Boolean(
-                    myWorkerTimer?.timerRunning || (task.timerRunning && isTaskRunningForUser(task, currentUser))
-                  );
-                  let activeWorkerName = task.activeWorkerName || task.activeUserName || task.assignedToName || 'Team Member';
-                  if (isMyRunning) {
-                    activeWorkerName = currentUser?.name || 'You';
-                  } else if (task.assigneeTimers && typeof task.assigneeTimers === 'object') {
-                    const runningEntry = Object.values(task.assigneeTimers).find(wt => wt && wt.timerRunning);
-                    if (runningEntry?.workerName) {
-                      activeWorkerName = runningEntry.workerName;
-                    }
-                  }
+                  const view = getWorkerTaskView(task, currentUser);
+                  const isMyRunning = view.isRunningByMe;
+                  const activeWorkerName = isMyRunning
+                    ? (currentUser?.name || 'You')
+                    : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');
+                  const isRunningTask = isMyRunning || view.anyTeammateRunning;
 
                   return (
                     <tr
@@ -309,17 +301,13 @@ export const DashboardTasksSection = ({
                       <td className="py-2 px-1.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           {!isDone && (
-                            isRunningTask ? (
+                            isMyRunning ? (
                               <button
                                 onClick={() => pauseTaskTimer(task._id)}
-                                className={`flex items-center gap-1 py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors border ${
-                                  isMyRunning
-                                    ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-                                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                }`}
-                                title={isMyRunning ? "Pause timer" : `Pause ${activeWorkerName}'s session`}
+                                className="flex items-center gap-1 py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors border bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60"
+                                title="Pause my timer"
                               >
-                                <Pause size={10} /> {isMyRunning ? 'Pause' : `Pause (${activeWorkerName.split(' ')[0]})`}
+                                <Pause size={10} /> Pause
                               </button>
                             ) : (
                               <button
@@ -329,13 +317,13 @@ export const DashboardTasksSection = ({
                                   setSelectedTask(task);
                                 }}
                                 className={`flex items-center gap-1 text-white border-none py-[3px] px-[7px] rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors ${
-                                  (Number(task.todayWorkSeconds) > 0 || Number(task.timerSeconds) > 0)
+                                  (view.myTodaySeconds > 0 || view.myTotalSeconds > 0)
                                     ? 'bg-amber-600 hover:bg-amber-700'
                                     : 'bg-sky-600 hover:bg-sky-700'
                                 }`}
-                                title={(Number(task.todayWorkSeconds) > 0 || Number(task.timerSeconds) > 0) ? 'Resume timer for this task' : 'Start timer for this task'}
+                                title={(view.myTodaySeconds > 0 || view.myTotalSeconds > 0) ? 'Resume my timer' : 'Start my timer'}
                               >
-                                <Play size={10} /> {(Number(task.todayWorkSeconds) > 0 || Number(task.timerSeconds) > 0) ? 'Resume' : 'Start'}
+                                <Play size={10} /> {(view.myTodaySeconds > 0 || view.myTotalSeconds > 0) ? 'Resume' : 'Start'}
                               </button>
                             )
                           )}

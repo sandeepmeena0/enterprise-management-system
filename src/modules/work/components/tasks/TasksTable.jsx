@@ -24,7 +24,7 @@ import { canDeleteTask } from '../../../../shared/utils/permissionUtils';
 import { useConfirm, confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { SnoozeTaskModal } from './SnoozeTaskModal';
 import { Pagination } from '../../../../shared/components/common/Pagination';
-import { getLocalDateString, isTaskRunningForUser, getWorkerDailySessionSeconds, getWorkerTotalSeconds, getMultiAssigneeCombinedSeconds, getWorkerTaskTimer } from '../../../../shared/utils/timerUtils';
+import { getLocalDateString, getMultiAssigneeCombinedSeconds, getWorkerTaskView } from '../../../../shared/utils/timerUtils';
 
 const STATUS_CONFIG = {
   incomplete: { label: 'Incomplete', color: '#dc2626', bg: '#fef2f2', dot: '#ef4444' },
@@ -168,23 +168,16 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
               const isMenuOpen = activeMenuId === task._id;
               const isSelected = selectedTaskIds.includes(task._id);
               const isOnLeave = isEmployeeOnLeave(task.assignedToId || task.assignedTo);
-              const isMulti = (Array.isArray(task.assignedToIds) && task.assignedToIds.length > 1) ||
-                (Array.isArray(task.assignees) && task.assignees.length > 1);
-              const isMyRunning = isTaskRunningForUser(task, currentUser);
-              const activeWorkerEntry = task.assigneeTimers && Object.values(task.assigneeTimers).find(v => v?.timerRunning);
+              const view = getWorkerTaskView(task, currentUser);
+              const isMulti = view.isMulti;
+              const isMyRunning = view.isRunningByMe;
               const activeWorkerName = isMyRunning
                 ? (currentUser?.name || 'You')
-                : (activeWorkerEntry?.workerName || task.activeWorkerName || task.activeUserName || task.assignedToName || 'Team Member');
-              const myWorkerTimer = isMulti ? getWorkerTaskTimer(task, currentUser) : null;
-              const myBaseTodaySecs = isMulti ? getWorkerDailySessionSeconds(task, currentUser, todayStr) : (Number(task.todayWorkSeconds) || 0);
-              const todayMidnightMs = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-              const myLiveElapsed = (isMulti && isMyRunning && myWorkerTimer?.startedAt && Number(myWorkerTimer.startedAt) >= todayMidnightMs)
-                ? Math.max(0, Math.floor((Date.now() - Number(myWorkerTimer.startedAt)) / 1000))
-                : 0;
-              const myTodaySecs = isMulti ? (myBaseTodaySecs + myLiveElapsed) : (Number(task.todayWorkSeconds) || 0);
-              const myTotalSecs = isMulti ? getWorkerTotalSeconds(task, currentUser) : (Number(task.timerSeconds) || 0);
-              const teamTotalSecs = isMulti ? getMultiAssigneeCombinedSeconds(task) : (Number(task.timerSeconds) || 0);
-              const myLiveText = isMulti ? formatSeconds(myTodaySecs) : (task.liveDurationText || formatSeconds(task.todayWorkSeconds || 0));
+                : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');
+              const myTodaySecs = view.myTodaySeconds;
+              const myTotalSecs = view.myTotalSeconds;
+              const teamTotalSecs = isMulti ? getMultiAssigneeCombinedSeconds(task) : myTotalSecs;
+              const myLiveText = formatSeconds(myTodaySecs);
 
               return (
                 <tr
@@ -215,7 +208,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         <CheckCircle2 size={12} className="text-green-600" />
                         <span>Done ({task.hoursLoggedText || formatSeconds(task.timerSeconds || 0)})</span>
                       </span>
-                    ) : (isMulti ? isMyRunning : task.timerRunning) ? (
+                    ) : isMyRunning ? (
                       <div className={`inline-flex items-center gap-1.5 text-white py-0.5 px-2 rounded-full text-[11px] font-bold shadow-xs ${
                         isMyRunning ? 'bg-sky-600 shadow-[0_2px_5px_rgba(2,132,199,0.35)]' : 'bg-emerald-600 shadow-[0_2px_5px_rgba(5,150,105,0.35)]'
                       }`}>

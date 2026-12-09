@@ -18,7 +18,7 @@ import { useWork } from '../../context/WorkContext';
 import { useAuth } from '../../../../shared/context/AuthContext';
 import { confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { canDeleteTask as checkCanDeleteTask } from '../../../../shared/utils/permissionUtils';
-import { isTaskRunningForUser } from '../../../../shared/utils/timerUtils';
+import { getWorkerTaskView } from '../../../../shared/utils/timerUtils';
 
 const COLUMNS = [
   {
@@ -91,8 +91,11 @@ export const TasksKanban = ({ tasks: propTasks, onSelectTask }) => {
             {/* Task Cards */}
             <div className="flex flex-col gap-2.5">
               {colTasks.map((task) => {
-                const isMyRunning = isTaskRunningForUser(task, currentUser);
-                const activeWorkerName = task.activeWorkerName || task.activeUserName || task.assignedToName || 'Team Member';
+                const view = getWorkerTaskView(task, currentUser);
+                const isMyRunning = view.isRunningByMe;
+                const activeWorkerName = isMyRunning
+                  ? (currentUser?.name || 'You')
+                  : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');
 
                 return (
                 <div
@@ -146,7 +149,7 @@ export const TasksKanban = ({ tasks: propTasks, onSelectTask }) => {
                   </div>
 
                   {/* Live Worker Presence Pill */}
-                  {task.timerRunning && (
+                  {(isMyRunning || view.anyTeammateRunning) && (
                     <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border shadow-xs ${
                       isMyRunning
                         ? 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300'
@@ -167,22 +170,17 @@ export const TasksKanban = ({ tasks: propTasks, onSelectTask }) => {
 
                   {/* Action Bar (Timer Controls + Complete Button) */}
                   <div className="flex items-center justify-between gap-1.5">
-                    {(task.timerRunning && task.status !== 'completed' && !task.completedAt) ? (
-                      <div className={`flex items-center gap-1.5 text-white px-2 py-1 rounded-md text-[11px] font-bold shadow-xs ${
-                        isMyRunning ? 'bg-sky-600' : 'bg-emerald-600'
-                      }`}>
+                    {isMyRunning ? (
+                      <div className="flex items-center gap-1.5 text-white px-2 py-1 rounded-md text-[11px] font-bold shadow-xs bg-sky-600">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse inline-block" />
                         <span>⏱️ {task.liveDurationText || task.hoursLoggedText}</span>
-                        {!isMyRunning && (
-                          <span className="text-[10px] opacity-90 font-medium">({activeWorkerName.split(' ')[0]})</span>
-                        )}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             pauseTaskTimer(task._id);
                           }}
                           className="bg-white/25 hover:bg-white/35 border-none text-white px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-colors"
-                          title={isMyRunning ? "Pause Timer" : `Pause ${activeWorkerName}'s session`}
+                          title="Pause Timer"
                         >
                           Pause
                         </button>
