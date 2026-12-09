@@ -1173,7 +1173,6 @@ export const WorkProvider = ({ children }) => {
     };
 
     const handleStorageUpdate = (e) => {
-      if (isFetchingRef.current) return;
       const changedKey = e?.key || e?.detail?.key;
       if (e?.detail?.fromSocketMutation) {
         if (!changedKey || changedKey === KEYS.TASKS) {
@@ -1187,6 +1186,7 @@ export const WorkProvider = ({ children }) => {
         }
         return;
       }
+      if (isFetchingRef.current) return;
       if (
         !changedKey ||
         ['ems_auth_session', 'all', 'ems_projects', 'ems_tasks', 'ems_timesheets', activeTimerKey, 'ems_active_task_timer'].includes(changedKey) ||
@@ -1202,6 +1202,14 @@ export const WorkProvider = ({ children }) => {
     // Cross-tab & Cross-Browser real-time event subscription for 0ms latency sync
     const unsubscribeSync = subscribeToSyncEvents((ev) => {
       if (!ev) return;
+
+      if (ev.type === SYNC_EVENTS.STORAGE_MUTATION && ev.payload) {
+        const mutKey = ev.payload.key;
+        if (mutKey === KEYS.TASKS) setTasks(getCollection(KEYS.TASKS) || []);
+        if (mutKey === KEYS.PROJECTS) setProjects(getCollection(KEYS.PROJECTS) || []);
+        if (mutKey === KEYS.TIMESHEETS) setTimesheets(getCollection(KEYS.TIMESHEETS) || []);
+        return;
+      }
 
       if (ev.type === SYNC_EVENTS.TASK_TIMER_STARTED && ev.payload) {
         const { taskId: syncTaskId, empKey: syncEmpKey, startedAt: syncStartedAt, accumulatedSeconds: syncAccum, taskTitle: syncTitle } = ev.payload;
@@ -2831,7 +2839,15 @@ export const WorkProvider = ({ children }) => {
   const createTask = async (taskData) => {
     try {
       const created = await workService.createTask(taskData);
-      await loadWorkData();
+      if (created && (created._id || created.id)) {
+        setTasks(prev => {
+          const cid = String(created._id || created.id);
+          const exists = (prev || []).some(t => String(t._id || t.id) === cid);
+          return exists ? prev.map(t => (String(t._id || t.id) === cid ? { ...t, ...created } : t)) : [created, ...(prev || [])];
+        });
+        broadcastSyncEvent(SYNC_EVENTS.STORAGE_MUTATION, { key: KEYS.TASKS });
+      }
+      await loadWorkData(true);
       return created;
     } catch (err) {
       addToast('Failed to create task', 'error');
