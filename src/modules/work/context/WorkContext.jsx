@@ -2909,10 +2909,11 @@ export const WorkProvider = ({ children }) => {
         saveActiveTimerSnapshot(null);
       }
       await workService.deleteTask(id);
+      setTasks(prev => (prev || []).filter(t => String(t._id || t.id) !== String(id) && t.taskCode !== id));
       addToast('Task deleted successfully', 'info');
       await loadWorkData();
     } catch (err) {
-      addToast('Failed to delete task', 'error');
+      addToast(err?.message || 'Failed to delete task', 'error');
     }
   };
 

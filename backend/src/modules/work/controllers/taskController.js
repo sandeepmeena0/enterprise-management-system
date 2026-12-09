@@ -466,10 +466,27 @@ exports.updateTaskStatus = async (req, res, next) => {
 // @route   DELETE /api/tasks/:id
 exports.deleteTask = async (req, res, next) => {
   try {
-    if (req.user && !req.user.isAdmin && req.user.systemRole !== 'admin') {
-      const perms = req.user.permissions || {};
-      if (!perms.deleteTasks && !perms.allAccess) {
-        return res.status(403).json({ success: false, message: 'Access Denied: Missing deleteTasks authority' });
+    if (req.user) {
+      const roleLower = String(req.user.role || '').trim().toLowerCase();
+      const empCodeUpper = String(req.user.employeeCode || '').trim().toUpperCase();
+      const del = req.user.delegatedAdmin;
+      const isDelegated = Boolean(
+        del?.enabled &&
+        (!del.expiresAt || new Date(del.expiresAt).getTime() >= Date.now())
+      );
+      const isUserAdmin =
+        req.user.isAdmin ||
+        req.user.systemRole === 'admin' ||
+        roleLower === 'administrator' ||
+        roleLower === 'admin' ||
+        roleLower === 'super admin' ||
+        empCodeUpper === 'ADM-001' ||
+        isDelegated;
+      if (!isUserAdmin) {
+        const perms = req.user.permissions || {};
+        if (!perms.deleteTasks && !perms.canDeleteTasks && !perms.allAccess) {
+          return res.status(403).json({ success: false, message: 'Access Denied: Missing deleteTasks authority' });
+        }
       }
     }
 
