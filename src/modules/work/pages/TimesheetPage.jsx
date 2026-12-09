@@ -21,7 +21,6 @@ import { useWork } from '../context/WorkContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { isHRorAdmin, isTeamLeader, isEmployeeInLeaderTeam, canExportData, canViewAllTimesheets } from '../../../shared/utils/permissionUtils';
 import { matchesFilter, matchesProject, matchesDateRange, matchesSearch } from '../../../shared/utils/filterUtils';
-import { ActiveTimerCard } from '../components/timesheet/ActiveTimerCard';
 import { TimesheetTable } from '../components/timesheet/TimesheetTable';
 import { LogTimeModal } from '../components/timesheet/LogTimeModal';
 import { TaskDetailModal } from '../components/tasks/TaskDetailModal';
@@ -116,8 +115,8 @@ export const TimesheetPage = () => {
       const isMulti = (Array.isArray(t.assignedToIds) && t.assignedToIds.length > 1) ||
         (Array.isArray(t.assignees) && t.assignees.length > 1);
 
-      const perWorkerDates = new Map(); // canonicalKey -> Map<dateStr, { secs, isRunning, empMeta }>
-      const addWorkerDay = (rawKey, dateStr, secs, isRunning = false) => {
+      const perWorkerDates = new Map(); // canonicalKey -> Map<dateStr, { secs, isRunning, timerTs, hasTimerState, empMeta }>
+      const addWorkerDay = (rawKey, dateStr, secs, isRunning = false, timerTs = 0, fromTimer = false) => {
         if (!dateStr || (secs <= 0 && !isRunning)) return;
         const empMeta = resolveCanonicalEmp(rawKey, rawKey, '');
         if (!perWorkerDates.has(empMeta.canonicalKey)) {
@@ -125,9 +124,25 @@ export const TimesheetPage = () => {
         }
         const dMap = perWorkerDates.get(empMeta.canonicalKey);
         const prev = dMap.get(dateStr);
+        let nextRunning = prev?.isRunning || false;
+        let nextTimerTs = prev?.timerTs || 0;
+        let nextHasTimer = prev?.hasTimerState || false;
+
+        if (fromTimer) {
+          if (!prev?.hasTimerState || timerTs >= (prev?.timerTs || 0)) {
+            nextRunning = isRunning;
+            nextTimerTs = timerTs;
+            nextHasTimer = true;
+          }
+        } else if (!prev?.hasTimerState) {
+          nextRunning = isRunning;
+        }
+
         dMap.set(dateStr, {
           secs: Math.max(prev?.secs || 0, Math.round(secs)),
-          isRunning: Boolean(prev?.isRunning || isRunning),
+          isRunning: nextRunning,
+          timerTs: nextTimerTs,
+          hasTimerState: nextHasTimer,
           empMeta
         });
       };
@@ -136,7 +151,7 @@ export const TimesheetPage = () => {
         Object.entries(t.assigneeSessions).forEach(([wKey, dateObj]) => {
           if (!dateObj || typeof dateObj !== 'object') return;
           Object.entries(dateObj).forEach(([dStr, val]) => {
-            addWorkerDay(wKey, dStr, Number(val) || 0, false);
+            addWorkerDay(wKey, dStr, Number(val) || 0, false, 0, false);
           });
         });
       }
@@ -146,10 +161,11 @@ export const TimesheetPage = () => {
           if (!wt || typeof wt !== 'object') return;
           const wtDate = wt.sessionDate || todayStr;
           const startTs = Number(wt.startedAt || 0);
+          const wtUpdatedTs = Number(wt.updatedAt || wt.pausedAt || wt.startedAt || 0);
           const isWTActiveToday = Boolean(!isDone && wt.timerRunning && wtDate === todayStr && startTs >= todayMidnightMs && startTs <= nowMs);
           const liveElapsed = isWTActiveToday ? Math.max(0, Math.floor((nowMs - startTs) / 1000)) : 0;
           const baseToday = wtDate === todayStr ? (Number(wt.todayWorkSeconds) || 0) : (Number(wt.todayWorkSeconds) || 0);
-          addWorkerDay(wt.workerId || wKey, wtDate, baseToday + liveElapsed, isWTActiveToday);
+          addWorkerDay(wt.workerId || wKey, wtDate, baseToday + liveElapsed, isWTActiveToday, wtUpdatedTs, true);
         });
       }
 
@@ -410,11 +426,8 @@ export const TimesheetPage = () => {
         </div>
       </div>
 
-      {/* Active Running Task Banner */}
-      <ActiveTimerCard onSelectTask={(task) => setSelectedTask(task)} />
-
-      {/* Live Team Activity Strip (Admin/HR/TL): Exact 1:1 view of who is working on which task right now */}
-      {(isPrivileged || isTLScoped) && liveActiveWorkers.length > 0 && (
+      {/* Live Team Activity Strip: Exact 1:1 view of who is working on which task right now */}
+      {liveActiveWorkers.length > 0 && (
         <div className="bg-white dark:bg-slate-900 rounded-xl px-4 py-2.5 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-2.5 flex-wrap shadow-2xs">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 shrink-0">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -422,9 +435,14 @@ export const TimesheetPage = () => {
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {liveActiveWorkers.map(w => (
-              <span
+              <button
                 key={w._id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-slate-800 dark:text-slate-100 border border-emerald-200/80 dark:border-emerald-800/70"
+                type="button"
+                onClick={() => {
+                  const matched = (tasks || []).find(t => String(t._id || t.id) === String(w.taskId) || (w.taskCode && t.taskCode === w.taskCode));
+                  if (matched) setSelectedTask(matched);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-slate-800 dark:text-slate-100 border border-emerald-200/80 dark:border-emerald-800/70 cursor-pointer hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 transition-colors"
               >
                 <span className="font-bold text-emerald-700 dark:text-emerald-300">{w.employeeName}</span>
                 <span className="text-slate-400">→</span>
@@ -435,7 +453,7 @@ export const TimesheetPage = () => {
                 <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums">
                   {w.totalDurationText}
                 </span>
-              </span>
+              </button>
             ))}
           </div>
         </div>
