@@ -1174,8 +1174,19 @@ export const WorkProvider = ({ children }) => {
 
     const handleStorageUpdate = (e) => {
       if (isFetchingRef.current) return;
-      if (e?.detail?.fromSocketMutation) return;
       const changedKey = e?.key || e?.detail?.key;
+      if (e?.detail?.fromSocketMutation) {
+        if (!changedKey || changedKey === KEYS.TASKS) {
+          setTasks(getCollection(KEYS.TASKS) || []);
+        }
+        if (!changedKey || changedKey === KEYS.PROJECTS) {
+          setProjects(getCollection(KEYS.PROJECTS) || []);
+        }
+        if (!changedKey || changedKey === KEYS.TIMESHEETS) {
+          setTimesheets(getCollection(KEYS.TIMESHEETS) || []);
+        }
+        return;
+      }
       if (
         !changedKey ||
         ['ems_auth_session', 'all', 'ems_projects', 'ems_tasks', 'ems_timesheets', activeTimerKey, 'ems_active_task_timer'].includes(changedKey) ||

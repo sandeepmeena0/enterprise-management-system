@@ -1619,10 +1619,17 @@ export const DashboardPage = () => {
         return false;
       }
       if (taskMemberFilter !== 'all') {
+        const mf = String(taskMemberFilter).toLowerCase();
         return (
-          t.assignedToId === taskMemberFilter ||
-          t.assignedTo === taskMemberFilter ||
-          t.assignedToName === taskMemberFilter
+          String(t.assignedToId || '').toLowerCase() === mf ||
+          String(t.assignedTo || '').toLowerCase() === mf ||
+          String(t.assignedToName || '').toLowerCase() === mf ||
+          (Array.isArray(t.assignedToIds) && t.assignedToIds.some(id => String(id).toLowerCase() === mf)) ||
+          (Array.isArray(t.assignees) && t.assignees.some(a =>
+            String(a._id || a.id || '').toLowerCase() === mf ||
+            String(a.employeeCode || '').toLowerCase() === mf ||
+            String(a.name || '').toLowerCase() === mf
+          ))
         );
       }
       if (taskScopeFilter === 'my') {

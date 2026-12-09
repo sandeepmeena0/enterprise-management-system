@@ -171,10 +171,22 @@ exports.getTaskById = async (req, res, next) => {
 // @route   POST /api/tasks
 exports.createTask = async (req, res, next) => {
   try {
-    const count = await Task.countDocuments();
+    let nextTaskCode = req.body.taskCode;
+    if (!nextTaskCode) {
+      const existingCodes = await Task.find({ taskCode: /^TSK-\d+$/i }).select('taskCode').lean();
+      let maxNum = 0;
+      for (const doc of existingCodes) {
+        const m = String(doc.taskCode || '').match(/^TSK-(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+      nextTaskCode = `TSK-${maxNum + 1}`;
+    }
     const taskData = {
       ...req.body,
-      taskCode: req.body.taskCode || `TSK-${count + 1}`
+      taskCode: nextTaskCode
     };
 
     // Sanitize ObjectId fields while preserving string IDs
