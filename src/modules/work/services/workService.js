@@ -14,6 +14,7 @@ let lastCheckTime = 0;
 let backendCheckPromise = null;
 const ONLINE_TTL_MS = 120000; // 2m cache when online
 const OFFLINE_TTL_MS = 8000;  // 8s quick retry when offline
+const syncedLocalTaskIds = new Set();
 
 const isBackendAvailable = async () => {
   const now = Date.now();
@@ -387,8 +388,10 @@ export const workService = {
               );
               if (id.startsWith('tsk_') && !remoteIds.has(id) && !alreadyHasCode && !alreadyHasSameTitleAndProject) {
                 merged.push(lt);
-                if (lt.needsSync && !lt._syncing) {
-                  lt._syncing = true;
+                const codeUpper = String(lt.taskCode || '').toUpperCase().trim();
+                const isLegacyStub = id === 'tsk_003' || codeUpper === 'CPC-0' || codeUpper.startsWith('MOCK');
+                if (!isLegacyStub && lt.title && !syncedLocalTaskIds.has(id)) {
+                  syncedLocalTaskIds.add(id);
                   const { _id, id: _dropId, needsSync, _syncing, taskCode: _oldCode, ...syncPayload } = lt;
                   fetch(`${API_BASE_URL}/tasks`, {
                     method: 'POST',
@@ -403,8 +406,10 @@ export const workService = {
                         saveCollection(KEYS.TASKS, next);
                         window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.TASKS } }));
                       }
+                    } else {
+                      syncedLocalTaskIds.delete(id);
                     }
-                  }).catch(() => { lt._syncing = false; });
+                  }).catch(() => { syncedLocalTaskIds.delete(id); });
                 }
               }
             });
