@@ -387,15 +387,38 @@ export const workService = {
               );
               if (id.startsWith('tsk_') && !remoteIds.has(id) && !alreadyHasCode && !alreadyHasSameTitleAndProject) {
                 merged.push(lt);
+                if (lt.needsSync && !lt._syncing) {
+                  lt._syncing = true;
+                  const { _id, id: _dropId, needsSync, _syncing, taskCode: _oldCode, ...syncPayload } = lt;
+                  fetch(`${API_BASE_URL}/tasks`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                    body: JSON.stringify(syncPayload)
+                  }).then(async (syncRes) => {
+                    if (syncRes.ok) {
+                      const sj = await syncRes.json().catch(() => null);
+                      if (sj?.data) {
+                        const cur = getCollection(KEYS.TASKS) || [];
+                        const next = cur.map(item => (String(item._id || item.id) === id ? sj.data : item));
+                        saveCollection(KEYS.TASKS, next);
+                        window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.TASKS } }));
+                      }
+                    }
+                  }).catch(() => { lt._syncing = false; });
+                }
               }
             });
 
-            // Canonical task deduplication: ensure each task is unique by taskCode or ID
+            // Canonical task deduplication: key real MongoDB tasks by _id, offline stubs by taskCode
             const taskDedupeMap = new Map();
             merged.forEach(t => {
-              const cKey = (t.taskCode && t.taskCode.trim())
-                ? `code_${t.taskCode.trim().toLowerCase()}`
-                : `id_${t._id || t.id}`;
+              const rawId = String(t._id || t.id || '').trim();
+              const isRealId = rawId && !rawId.startsWith('tsk_');
+              const cKey = isRealId
+                ? `id_${rawId}`
+                : ((t.taskCode && t.taskCode.trim())
+                  ? `code_${t.taskCode.trim().toLowerCase()}`
+                  : `id_${rawId}`);
               if (!taskDedupeMap.has(cKey)) {
                 taskDedupeMap.set(cKey, t);
               } else {
@@ -526,7 +549,7 @@ export const workService = {
           ...getAuthHeaders()
         },
         body: JSON.stringify(taskData),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(15000)
       });
       if (res.ok) {
         backendOnlineCache = true;
@@ -581,6 +604,7 @@ export const workService = {
       _id: `tsk_${Date.now()}`,
       ...taskData,
       taskCode: code,
+      needsSync: true,
       hoursLogged: taskData.hoursLogged || 0,
       hoursLoggedText: taskData.hoursLoggedText || '0s',
       timerRunning: false,
