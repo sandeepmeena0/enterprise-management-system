@@ -1635,9 +1635,39 @@ export const WorkProvider = ({ children }) => {
         setTasks(prev => prev.map(t => {
           const tId = String(t._id || t.id);
           if (tId === targetId) {
+            const mergedAssigneeTimers = {
+              ...(t.assigneeTimers && typeof t.assigneeTimers === 'object' ? t.assigneeTimers : {}),
+              ...(detail.assigneeTimers && typeof detail.assigneeTimers === 'object' ? detail.assigneeTimers : {})
+            };
+            const mergedAssigneeSessions = {
+              ...(t.assigneeSessions && typeof t.assigneeSessions === 'object' ? t.assigneeSessions : {}),
+              ...(detail.assigneeSessions && typeof detail.assigneeSessions === 'object' ? detail.assigneeSessions : {})
+            };
+            const mergedAssigneeStatuses = {
+              ...(t.assigneeStatuses && typeof t.assigneeStatuses === 'object' ? t.assigneeStatuses : {}),
+              ...(detail.assigneeStatuses && typeof detail.assigneeStatuses === 'object' ? detail.assigneeStatuses : {})
+            };
+            if (isMultiDetail && !isActuallyForMe) {
+              return {
+                ...t,
+                ...detail,
+                assigneeTimers: mergedAssigneeTimers,
+                assigneeSessions: mergedAssigneeSessions,
+                assigneeStatuses: mergedAssigneeStatuses,
+                startedAt: t.startedAt || null,
+                accumulatedSeconds: Math.max(Number(t.accumulatedSeconds) || 0, baseAccum),
+                accumulatedTodaySeconds: t.accumulatedTodaySeconds ?? baseToday,
+                todayWorkSeconds: t.todayWorkSeconds ?? baseToday,
+                liveTodaySeconds: t.liveTodaySeconds ?? baseToday,
+                dailySessions: t.dailySessions || detail.dailySessions
+              };
+            }
             return {
               ...t,
               ...detail,
+              assigneeTimers: mergedAssigneeTimers,
+              assigneeSessions: mergedAssigneeSessions,
+              assigneeStatuses: mergedAssigneeStatuses,
               timerRunning: true,
               startedAt: startTs,
               accumulatedSeconds: baseAccum,
@@ -1648,7 +1678,7 @@ export const WorkProvider = ({ children }) => {
               sessionDate: todayDate
             };
           }
-          if (isActuallyForMe && isTaskAssignedToMe(t) && t.timerRunning) {
+          if (isActuallyForMe && isTaskAssignedToMe(t) && isTaskRunningForUser(t, currentUser)) {
             return { ...t, timerRunning: false, startedAt: null };
           }
           return t;

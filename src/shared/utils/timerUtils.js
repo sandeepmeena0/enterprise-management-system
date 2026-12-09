@@ -2219,15 +2219,23 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
         return;
       }
 
-      const hasSessionToday = (pt.dailySessions && Number(pt.dailySessions[actualToday]) > 0) ||
-        (pt.sessionDate === actualToday && (Number(pt.todayWorkSeconds) > 0 || Number(pt.accumulatedTodaySeconds) > 0)) ||
-        baseWorkerToday > 0 ||
-        tsSecs > 0;
-      const isRunningToday = Boolean(!isDone && pt.timerRunning && isClockedIn && isTaskRunningForUser(pt, targetUser));
+      const isRunningToday = Boolean(!isDone && isClockedIn && isTaskRunningForUser(pt, targetUser));
+      const hasSessionToday = isMultiAssignee
+        ? (baseWorkerToday > 0 || tsSecs > 0 || isRunningToday)
+        : ((pt.dailySessions && Number(pt.dailySessions[actualToday]) > 0) ||
+          (pt.sessionDate === actualToday && (Number(pt.todayWorkSeconds) > 0 || Number(pt.accumulatedTodaySeconds) > 0)) ||
+          baseWorkerToday > 0 ||
+          tsSecs > 0);
       if (!hasSessionToday && !isRunningToday) return;
 
-      const baseTaskSecs = getTaskTodaySeconds(pt, actualToday, Date.now(), isClockedIn, isOnBreak);
-      const todaySecs = Math.max(baseTaskSecs, baseWorkerToday, tsSecs);
+      let todaySecs = 0;
+      if (isMultiAssignee) {
+        const wView = getWorkerTaskView(pt, targetUser);
+        todaySecs = Math.max(wView.myTodaySeconds, baseWorkerToday, tsSecs);
+      } else {
+        const baseTaskSecs = getTaskTodaySeconds(pt, actualToday, Date.now(), isClockedIn, isOnBreak);
+        todaySecs = Math.max(baseTaskSecs, baseWorkerToday, tsSecs);
+      }
       if (todaySecs > 0) {
         const rowIdx = tasksWorked.findIndex(t =>
           String(t.taskId) === ptId ||
@@ -2247,9 +2255,9 @@ export const getUserDailyTaskBreakdown = (targetUser, targetDate, options = {}) 
             projectName: pt.projectName || 'General Work',
             durationText: formatSecondsToDigital(todaySecs),
             durationSeconds: todaySecs,
-            status: isDone ? 'completed' : (pt.timerRunning ? 'in_progress' : 'on_hold'),
+            status: isDone ? 'completed' : (isRunningToday ? 'in_progress' : 'on_hold'),
             isCompleted: isDone,
-            timerRunning: isDone ? false : Boolean(pt.timerRunning && isClockedIn && isTaskRunningForUser(pt, targetUser)),
+            timerRunning: isDone ? false : isRunningToday,
             memo: isDone ? 'Completed Today' : `Work session (${formatSecondsToDigital(todaySecs)} logged)`
           });
         }

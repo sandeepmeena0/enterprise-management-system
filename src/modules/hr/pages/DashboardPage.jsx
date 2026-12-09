@@ -1128,12 +1128,17 @@ export const DashboardPage = () => {
         details: `Task paused remotely by Administrator ${actorLabel}`
       };
 
+      const targetEmp = (employees || []).find(e =>
+        (empKey && (String(e.employeeCode || '') === String(empKey) || String(e._id || '') === String(empKey))) ||
+        (empName && e.name && e.name.trim().toLowerCase() === String(empName).trim().toLowerCase())
+      ) || { _id: empKey, employeeCode: empKey, name: empName };
+
       const updatedTasks = allTasks.map(t => {
         const isMatch = String(t._id || t.id) === String(taskId) ||
-          (empKey && (t.assignedToId === empKey || t.assignedTo === empKey || (Array.isArray(t.assignedToIds) && t.assignedToIds.includes(empKey))) && t.timerRunning);
+          (empKey && isTaskAssignedToUser(t, targetEmp) && isTaskRunningForUser(t, targetEmp));
         if (isMatch) {
           matchedTaskId = t._id || t.id;
-          const pausedTask = syncTaskPauseState(t, { nowMs: now, todayStr });
+          const pausedTask = syncTaskPauseState(t, { nowMs: now, todayStr, targetUser: targetEmp });
           currentSecs = pausedTask.accumulatedSeconds;
           const currentHist = Array.isArray(t.history) ? [...t.history, pauseHistory] : [pauseHistory];
           return {
@@ -1784,7 +1789,7 @@ export const DashboardPage = () => {
   const myCompletedTasks = React.useMemo(() => myTasks.filter(t => isTaskActuallyCompleted(t, effectiveTargetUser)), [myTasks, effectiveTargetUser]);
   const pendingTasksCount = myPendingTasks.length;
   const overdueTasksCount = React.useMemo(() => myPendingTasks.filter(t => t?.dueDate && t?.dueDate < todayStr).length, [myPendingTasks, todayStr]);
-  const myInProgressTasksCount = React.useMemo(() => myPendingTasks.filter(t => t.status === 'in_progress' || t.timerRunning).length, [myPendingTasks]);
+  const myInProgressTasksCount = React.useMemo(() => myPendingTasks.filter(t => t.status === 'in_progress' || isTaskRunningForUser(t, effectiveTargetUser)).length, [myPendingTasks, effectiveTargetUser]);
   const myDueTodayTasksCount = React.useMemo(() => myPendingTasks.filter(t => t.dueDate === todayStr).length, [myPendingTasks, todayStr]);
   const myCompletedTodayCount = React.useMemo(() => myCompletedTasks.filter(t => t.completedAt?.startsWith(todayStr) || t.updatedAt?.startsWith(todayStr)).length, [myCompletedTasks, todayStr]);
 
@@ -1932,10 +1937,10 @@ export const DashboardPage = () => {
           !displayedIsOnBreak &&
           isRunningForTarget &&
           (isViewingOtherEmployee
-            ? (wTimer?.timerRunning || task.timerRunning)
+            ? Boolean(wTimer?.timerRunning)
             : (activeRunningTask && String(activeRunningTask._id || activeRunningTask.id) === String(task._id || task.id) && activeRunningTask.timerRunning))
         );
-        const wStartTs = Number(wTimer?.startedAt || (wRunning ? task.startedAt : 0) || 0);
+        const wStartTs = Number(wTimer?.startedAt || 0);
         const todayMidnightMs = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
         const wElapsed = (wRunning && wStartTs >= todayMidnightMs && wStartTs <= Date.now())
           ? Math.max(0, Math.floor((Date.now() - wStartTs) / 1000))
