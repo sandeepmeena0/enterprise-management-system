@@ -62,7 +62,7 @@ export const TeamOperationsPage = () => {
   } = useTimer();
   const { employees, attendance, leaves, auditLogs, loadHRData, loadData } = useHR();
   const refreshData = loadHRData || loadData || (() => { });
-  const { tasks, completeTask, formatSeconds, startTaskTimer, pauseTaskTimer } = useWork();
+  const { tasks, completeTask, formatSeconds, startTaskTimer, pauseTaskTimer, refreshWorkData } = useWork();
   const { startConversation } = useCRM();
   const { addToast } = useToast();
 
@@ -190,10 +190,21 @@ export const TeamOperationsPage = () => {
     };
 
     fetchTelemetry();
+    if (refreshWorkData) refreshWorkData(true);
+    let pollCounter = 0;
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchTelemetry();
+      if (document.visibilityState === 'visible') {
+        fetchTelemetry();
+        pollCounter += 1;
+        if (pollCounter % 2 === 0 && refreshWorkData) {
+          refreshWorkData(true);
+        }
+      }
     }, 15000);
-    const handleFocus = () => fetchTelemetry();
+    const handleFocus = () => {
+      fetchTelemetry();
+      if (refreshWorkData) refreshWorkData(true);
+    };
 
     // Instant Socket.IO telemetry reception for 0ms cross-device updates (anti-flicker monotonic merge + client receivedAt)
     const handleTelemUpdate = (e) => {

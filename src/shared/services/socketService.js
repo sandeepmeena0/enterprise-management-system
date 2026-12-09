@@ -54,7 +54,7 @@ export function getSocket() {
     const serverUrl = getSocketServerUrl();
     try {
       socket = io(serverUrl, {
-        transports: ['websocket', 'polling'],
+        transports: ['polling', 'websocket'],
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 2000,

@@ -1459,9 +1459,9 @@ export const WorkProvider = ({ children }) => {
     const syncInterval = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       pollTick += 1;
-      if (isSocketConnected() && pollTick % 5 !== 0) return;
+      if (isSocketConnected() && pollTick % 2 !== 0) return;
       scheduleDebouncedLoad(true);
-    }, 60000);
+    }, 30000);
 
     const handleTelemetryUpdate = (e) => {
       const data = e?.detail;
@@ -1748,7 +1748,7 @@ export const WorkProvider = ({ children }) => {
     let lastFocusLoadTs = 0;
     const handleFocus = () => {
       const now = Date.now();
-      const cooldown = isSocketConnected() ? 300000 : 30000;
+      const cooldown = isSocketConnected() ? 30000 : 15000;
       if (now - lastFocusLoadTs < cooldown) return;
       lastFocusLoadTs = now;
       scheduleDebouncedLoad(true);
