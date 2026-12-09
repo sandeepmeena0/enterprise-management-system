@@ -30,39 +30,17 @@ exports.authenticateUser = async (req, res, next) => {
       });
     }
 
-    const userIdHeader = (req.headers['x-user-id'] || '').trim();
-    const userEmailHeader = (req.headers['x-user-email'] || '').trim();
-    const userCodeHeader = (req.headers['x-user-code'] || '').trim();
-
     let user = null;
 
     if (mongoose.connection.readyState === 1) {
-      // 1. Primary (authoritative): Signed JWT subject lookup
+      // 1. Strictly authenticate ONLY via cryptographically signed JWT Bearer token
+      // NEVER trust unverified x-user-id / x-user-code / x-user-email headers!
       if (jwtPayload?.sub) {
         if (mongoose.Types.ObjectId.isValid(jwtPayload.sub)) {
           user = await Employee.findById(jwtPayload.sub);
         }
         if (!user && jwtPayload.employeeCode) {
           user = await Employee.findOne({ employeeCode: String(jwtPayload.employeeCode).toUpperCase() });
-        }
-      }
-
-      // 2. Fallback lookup by real DB employee identifier (only when Bearer token is missing, e.g. transitional sessions)
-      if (!user && (userIdHeader || userEmailHeader || userCodeHeader)) {
-        if (userIdHeader && mongoose.Types.ObjectId.isValid(userIdHeader)) {
-          user = await Employee.findById(userIdHeader);
-        }
-        if (!user && userIdHeader) {
-          user = await Employee.findOne({ employeeCode: userIdHeader.toUpperCase() });
-        }
-        if (!user && userIdHeader) {
-          user = await Employee.findOne({ email: new RegExp(`^${userIdHeader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
-        }
-        if (!user && userEmailHeader) {
-          user = await Employee.findOne({ email: new RegExp(`^${userEmailHeader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
-        }
-        if (!user && userCodeHeader) {
-          user = await Employee.findOne({ employeeCode: userCodeHeader.toUpperCase() });
         }
       }
     }
