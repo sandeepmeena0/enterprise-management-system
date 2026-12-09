@@ -12,11 +12,13 @@ import { matchesFilter, matchesAssignee, matchesProject, matchesSearch, matchesD
 let backendOnlineCache = null;
 let lastCheckTime = 0;
 let backendCheckPromise = null;
-const CACHE_TTL_MS = 120000; // 2m cache to avoid repeated /health pings on Render
+const ONLINE_TTL_MS = 120000; // 2m cache when online
+const OFFLINE_TTL_MS = 8000;  // 8s quick retry when offline
 
 const isBackendAvailable = async () => {
   const now = Date.now();
-  if (backendOnlineCache !== null && (now - lastCheckTime < CACHE_TTL_MS)) {
+  const ttl = backendOnlineCache === false ? OFFLINE_TTL_MS : ONLINE_TTL_MS;
+  if (backendOnlineCache !== null && (now - lastCheckTime < ttl)) {
     return backendOnlineCache;
   }
   if (backendCheckPromise) {
@@ -24,7 +26,7 @@ const isBackendAvailable = async () => {
   }
   backendCheckPromise = (async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/health`, { method: 'GET', signal: AbortSignal.timeout(3000) });
+      const res = await fetch(`${API_BASE_URL}/health`, { method: 'GET', signal: AbortSignal.timeout(5000) });
       backendOnlineCache = res.ok;
     } catch {
       backendOnlineCache = false;
@@ -516,34 +518,38 @@ export const workService = {
   },
 
   async createTask(taskData) {
-    if (await isBackendAvailable()) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/tasks`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeaders()
-          },
-          body: JSON.stringify(taskData)
-        });
-        if (res.ok) {
-          const json = await res.json();
-          const createdTask = json.data;
-          // Synchronize to local collection mirror immediately
-          const tasks = getCollection(KEYS.TASKS) || [];
-          const existingIdx = tasks.findIndex(t => t._id === createdTask._id || (t.taskCode && t.taskCode === createdTask.taskCode));
-          if (existingIdx >= 0) {
-            tasks[existingIdx] = createdTask;
-          } else {
-            tasks.unshift(createdTask);
-          }
-          saveCollection(KEYS.TASKS, tasks);
-          window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.TASKS } }));
-          return createdTask;
+    try {
+      const res = await fetch(`${API_BASE_URL}/tasks`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
+        body: JSON.stringify(taskData),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) {
+        backendOnlineCache = true;
+        lastCheckTime = Date.now();
+        const json = await res.json();
+        const createdTask = json.data;
+        // Synchronize to local collection mirror immediately
+        const tasks = getCollection(KEYS.TASKS) || [];
+        const existingIdx = tasks.findIndex(t => t._id === createdTask._id || (t.taskCode && t.taskCode === createdTask.taskCode));
+        if (existingIdx >= 0) {
+          tasks[existingIdx] = createdTask;
+        } else {
+          tasks.unshift(createdTask);
         }
-      } catch (err) {
-        console.warn('Backend task creation failed, using local storage:', err);
+        saveCollection(KEYS.TASKS, tasks);
+        window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.TASKS } }));
+        return createdTask;
+      } else {
+        const errText = await res.text().catch(() => '');
+        console.warn(`Backend task creation returned ${res.status}:`, errText);
       }
+    } catch (err) {
+      console.warn('Backend task creation failed, using local storage:', err);
     }
 
     const tasks = getCollection(KEYS.TASKS) || [];
@@ -589,7 +595,8 @@ export const workService = {
   },
 
   async updateTask(id, updateData) {
-    if (await isBackendAvailable()) {
+    const isRealId = id && !String(id).startsWith('tsk_');
+    if (isRealId || await isBackendAvailable()) {
       try {
         const res = await fetch(`${API_BASE_URL}/tasks/${id}`, {
           method: 'PUT',
@@ -597,9 +604,12 @@ export const workService = {
             'Content-Type': 'application/json',
             ...getAuthHeaders()
           },
-          body: JSON.stringify(updateData)
+          body: JSON.stringify(updateData),
+          signal: AbortSignal.timeout(8000)
         });
         if (res.ok) {
+          backendOnlineCache = true;
+          lastCheckTime = Date.now();
           const json = await res.json();
           const updatedTask = json.data;
           const tasks = getCollection(KEYS.TASKS) || [];
