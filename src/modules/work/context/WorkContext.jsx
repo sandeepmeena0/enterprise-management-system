@@ -1565,8 +1565,15 @@ export const WorkProvider = ({ children }) => {
           ? getWorkerDailySessionSeconds(detail, currentUser, todayDate)
           : Number(detail.dailySessions?.[todayDate] ?? detail.accumulatedTodaySeconds ?? (detail.sessionDate === todayDate ? detail.todayWorkSeconds : 0) ?? 0);
         const baseAccum = Number(detail.accumulatedSeconds ?? detail.timerSeconds ?? 0);
+        const myIds = [userKey, currentUser?._id, currentUser?.id, currentUser?.employeeCode, currentUser?.email]
+          .filter(Boolean).map(s => String(s).trim().toLowerCase());
+        const detailActiveIds = [detail.activeWorkerId, detail.activeUserId, detail.activeWorkerCode]
+          .filter(Boolean).map(s => String(s).trim().toLowerCase());
+        const startedByTeammateOnMulti = Boolean(
+          isMultiDetail && detailActiveIds.length > 0 && !myIds.some(id => detailActiveIds.includes(id))
+        );
         const alreadyRunningDifferentTask = Boolean(curSnapshot && curSnapshot.timerRunning && String(curSnapshot.taskId) !== targetId);
-        const isActuallyForMe = !alreadyRunningDifferentTask && isTaskAssignedToMe(detail) && isTaskRunningForUser(detail, currentUser);
+        const isActuallyForMe = !startedByTeammateOnMulti && !alreadyRunningDifferentTask && isTaskAssignedToMe(detail) && isTaskRunningForUser(detail, currentUser);
         if (isActuallyForMe) {
           saveActiveTimerSnapshot({
             taskId: targetId,
@@ -1607,7 +1614,16 @@ export const WorkProvider = ({ children }) => {
         }));
       } else if (detail.timerRunning === false) {
         const pausedAtNow = Date.now();
-        const baseToday = Number(detail.dailySessions?.[todayDate] ?? detail.accumulatedTodaySeconds ?? (detail.sessionDate === todayDate ? detail.todayWorkSeconds : 0) ?? 0);
+        const isMultiDetail = (Array.isArray(detail.assignedToIds) && detail.assignedToIds.length > 1) ||
+          (Array.isArray(detail.assignees) && detail.assignees.length > 1);
+        const stillRunningForMeOnMulti = Boolean(isMultiDetail && isTaskRunningForUser(detail, currentUser));
+        if (stillRunningForMeOnMulti) {
+          setTasks(prev => prev.map(t => (String(t._id || t.id) === targetId ? { ...t, assigneeTimers: detail.assigneeTimers || t.assigneeTimers } : t)));
+          return;
+        }
+        const baseToday = isMultiDetail
+          ? getWorkerDailySessionSeconds(detail, currentUser, todayDate)
+          : Number(detail.dailySessions?.[todayDate] ?? detail.accumulatedTodaySeconds ?? (detail.sessionDate === todayDate ? detail.todayWorkSeconds : 0) ?? 0);
         const baseAccum = Number(detail.accumulatedSeconds ?? detail.timerSeconds ?? 0);
         if (curSnapshot && String(curSnapshot.taskId) === targetId) {
           saveActiveTimerSnapshot({
