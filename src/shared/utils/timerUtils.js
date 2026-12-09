@@ -1586,13 +1586,24 @@ export const getMultiAssigneeCombinedSeconds = (task, nowMs = Date.now()) => {
 export const isTaskRunningForUser = (task, user) => {
   if (!task || !user) return false;
 
+  const nowMs = Date.now();
+  const todayStr = getLocalDateString(new Date(nowMs));
+  const todayMidnight = new Date(nowMs);
+  todayMidnight.setHours(0, 0, 0, 0);
+  const todayMidnightMs = todayMidnight.getTime();
+
   // 0. Per-assignee isolated timer map (multi-assignee safe!)
   const workerTimer = getWorkerTaskTimer(task, user);
   if (workerTimer && typeof workerTimer.timerRunning === 'boolean') {
-    return workerTimer.timerRunning;
+    if (!workerTimer.timerRunning) return false;
+    if (workerTimer.sessionDate && workerTimer.sessionDate !== todayStr) return false;
+    if (workerTimer.startedAt && Number(workerTimer.startedAt) < todayMidnightMs) return false;
+    return true;
   }
 
   if (!task.timerRunning) return false;
+  if (task.startedAt && Number(task.startedAt) < todayMidnightMs) return false;
+  if (!task.startedAt && task.sessionDate && task.sessionDate !== todayStr) return false;
 
   const userIds = [
     user._id,

@@ -482,7 +482,7 @@ export const WorkProvider = ({ children }) => {
                 if (exTimer && typeof exTimer === 'object') {
                   const curTimer = mergedAssigneeTimers[wKey] || {};
                   const backendIsNewer = Number(curTimer.updatedAt || 0) > Number(exTimer.updatedAt || 0);
-                  mergedAssigneeTimers[wKey] = {
+                  const mergedWT = {
                     ...exTimer,
                     ...curTimer,
                     accumulatedSeconds: backendIsNewer
@@ -495,9 +495,28 @@ export const WorkProvider = ({ children }) => {
                         curTimer.sessionDate === todayStr ? Number(curTimer.todayWorkSeconds || 0) : 0
                       )
                   };
+                  const wStart = Number(mergedWT.startedAt || 0);
+                  if (mergedWT.timerRunning && ((mergedWT.sessionDate && mergedWT.sessionDate !== todayStr) || (wStart > 0 && wStart < todayMidnightMs))) {
+                    mergedWT.timerRunning = false;
+                    mergedWT.startedAt = null;
+                  }
+                  mergedAssigneeTimers[wKey] = mergedWT;
                 }
               });
             }
+            Object.entries(mergedAssigneeTimers).forEach(([wKey, wTimer]) => {
+              if (wTimer && typeof wTimer === 'object' && wTimer.timerRunning) {
+                const wStart = Number(wTimer.startedAt || 0);
+                if ((wTimer.sessionDate && wTimer.sessionDate !== todayStr) || (wStart > 0 && wStart < todayMidnightMs)) {
+                  mergedAssigneeTimers[wKey] = {
+                    ...wTimer,
+                    timerRunning: false,
+                    startedAt: null,
+                    todayWorkSeconds: wTimer.sessionDate === todayStr ? (Number(wTimer.todayWorkSeconds) || 0) : 0
+                  };
+                }
+              }
+            });
 
             const mergedAssigneeSessions = {
               ...(existing.assigneeSessions && typeof existing.assigneeSessions === 'object' ? existing.assigneeSessions : {}),
@@ -548,6 +567,12 @@ export const WorkProvider = ({ children }) => {
                 : (effectiveRunning ? 0 : Number(bt.todayWorkSeconds || 0)))
               : 0;
 
+            const isMultiTask = Boolean(
+              (Array.isArray(bt.assignedToIds) && bt.assignedToIds.length > 1) ||
+              (Array.isArray(bt.assignees) && bt.assignees.length > 1) ||
+              (Array.isArray(existing.assignedToIds) && existing.assignedToIds.length > 1) ||
+              (Array.isArray(existing.assignees) && existing.assignees.length > 1)
+            );
             const safeLocalToday = Math.max(
               existingTodayStrict,
               hasExplicitDailyToday ? (Number(mergedDailySessions[todayStr]) || 0) : 0,
@@ -557,11 +582,9 @@ export const WorkProvider = ({ children }) => {
               backendTodayStrict,
               workerTodaySecs
             );
-            const effectiveTodaySecs = Math.max(
-              safeLocalToday,
-              safeBackendToday,
-              activeSnapToday
-            );
+            const effectiveTodaySecs = isMultiTask
+              ? Math.max(workerTodaySecs, activeSnapToday)
+              : Math.max(safeLocalToday, safeBackendToday, activeSnapToday);
 
             // Lifetime accumulated seconds: NEVER fold live `localSecs` / `backendSecs` (which include live elapsed!) into frozen `effectiveAccum`!
             const safeLocalAccum = (effectiveRunning && localAccum > backendAccum + 3600)
@@ -583,12 +606,6 @@ export const WorkProvider = ({ children }) => {
               ? Math.max(0, Math.floor((nowMergeMs - Number(effectiveStartedAt)) / 1000))
               : 0;
             const liveMergeToday = effectiveTodaySecs + mergeElapsed;
-            const isMultiTask = Boolean(
-              (Array.isArray(bt.assignedToIds) && bt.assignedToIds.length > 1) ||
-              (Array.isArray(bt.assignees) && bt.assignees.length > 1) ||
-              (Array.isArray(existing.assignedToIds) && existing.assignedToIds.length > 1) ||
-              (Array.isArray(existing.assignees) && existing.assignees.length > 1)
-            );
             const liveMergeTotal = isMultiTask
               ? getMultiAssigneeCombinedSeconds({ ...existing, ...bt, assigneeTimers: mergedAssigneeTimers, assigneeSessions: mergedAssigneeSessions }, nowMergeMs)
               : (effectiveAccum + mergeElapsed);
@@ -609,11 +626,45 @@ export const WorkProvider = ({ children }) => {
               liveDurationText: formatSeconds(liveMergeToday),
               hoursLoggedText: formatSeconds(liveMergeTotal),
               hoursLogged: +(liveMergeTotal / 3600).toFixed(2),
-              sessionDate: effectiveTodaySecs > 0 ? todayStr : (existing.sessionDate || bt.sessionDate || todayStr),
+              sessionDate: effectiveTodaySecs > 0 ? todayStr : (existing.sessionDate || bt.sessionDate || null),
               status: bt.status || existing.status
             });
           } else {
-            taskMap.set(id, { ...bt });
+            const todayMidFirst = new Date();
+            todayMidFirst.setHours(0, 0, 0, 0);
+            const todayMidFirstMs = todayMidFirst.getTime();
+            const btStartMs = Number(bt.startedAt || 0);
+            const btIsStaleRun = Boolean(
+              bt.timerRunning && (
+                (btStartMs > 0 && btStartMs < todayMidFirstMs) ||
+                (!btStartMs && bt.sessionDate && bt.sessionDate !== todayStr)
+              )
+            );
+            const cleanFirstAssigneeTimers = bt.assigneeTimers && typeof bt.assigneeTimers === 'object'
+              ? Object.fromEntries(Object.entries(bt.assigneeTimers).map(([k, v]) => {
+                if (!v || typeof v !== 'object') return [k, v];
+                const vStart = Number(v.startedAt || 0);
+                const vStale = Boolean(v.timerRunning && ((vStart > 0 && vStart < todayMidFirstMs) || (v.sessionDate && v.sessionDate !== todayStr)));
+                return [k, {
+                  ...v,
+                  timerRunning: vStale ? false : Boolean(v.timerRunning),
+                  startedAt: vStale ? null : (v.startedAt || null),
+                  todayWorkSeconds: v.sessionDate === todayStr ? (Number(v.todayWorkSeconds) || 0) : 0
+                }];
+              }))
+              : bt.assigneeTimers;
+            const btTodayBase = bt.sessionDate === todayStr
+              ? Number(bt.accumulatedTodaySeconds ?? bt.todayWorkSeconds ?? bt.dailySessions?.[todayStr] ?? 0)
+              : (Number(bt.dailySessions?.[todayStr]) || 0);
+            taskMap.set(id, {
+              ...bt,
+              timerRunning: btIsStaleRun ? false : Boolean(bt.timerRunning),
+              startedAt: btIsStaleRun ? null : (bt.startedAt || null),
+              todayWorkSeconds: btTodayBase,
+              accumulatedTodaySeconds: btTodayBase,
+              liveTodaySeconds: btTodayBase,
+              assigneeTimers: cleanFirstAssigneeTimers
+            });
           }
         }
       });
@@ -996,17 +1047,32 @@ export const WorkProvider = ({ children }) => {
       (currentUser?.employeeCode && localStorage.getItem(`ems_timer_${currentUser.employeeCode}_is_on_break`) === 'true');
     if (isShiftOnBreak) return null;
 
-    const matched = tasks.find(t =>
-      t.timerRunning &&
-      t.status !== 'completed' &&
-      !t.completedAt &&
-      isTaskRunningForUser(t, currentUser)
-    );
+    const todayStr = getTodayStr();
+    const todayMidnight = new Date();
+    todayMidnight.setHours(0, 0, 0, 0);
+    const todayMidnightMs = todayMidnight.getTime();
+
+    const matched = tasks.find(t => {
+      if (!t.timerRunning || t.status === 'completed' || t.completedAt) return false;
+      if (!isTaskRunningForUser(t, currentUser)) return false;
+      const myWT = getWorkerTaskTimer(t, currentUser);
+      const startTs = Number(myWT?.startedAt || t.startedAt || 0);
+      return startTs >= todayMidnightMs;
+    });
     if (matched) return matched;
 
     // Direct active timer snapshot fallback
     const activeTimer = getActiveTimerSnapshot();
     if (activeTimer && activeTimer.timerRunning && activeTimer.status !== 'completed' && !activeTimer.completedAt && isTaskRunningForUser(activeTimer, currentUser)) {
+      const snapStart = Number(activeTimer.startedAt || 0);
+      if ((activeTimer.date && activeTimer.date !== todayStr) || (snapStart > 0 && snapStart < todayMidnightMs)) {
+        saveActiveTimerSnapshot({
+          ...activeTimer,
+          timerRunning: false,
+          startedAt: null
+        });
+        return null;
+      }
       const matchInTasks = tasks.find(t => String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
       if (matchInTasks) {
         if (matchInTasks.status === 'completed' || matchInTasks.completedAt) {
@@ -1166,6 +1232,27 @@ export const WorkProvider = ({ children }) => {
         setTasks(prev => prev.map(t => {
           const tId = String(t._id || t.id);
           if (tId === targetId) {
+            const isMulti = (Array.isArray(t.assignedToIds) && t.assignedToIds.length > 1) ||
+              (Array.isArray(t.assignees) && t.assignees.length > 1);
+            const syncWorkerKey = String(ev.payload.activeWorkerId || syncEmpKey || ev.payload.employeeId || '');
+            const nextAssigneeTimers = syncWorkerKey ? {
+              ...(t.assigneeTimers || {}),
+              [syncWorkerKey]: {
+                ...((t.assigneeTimers && t.assigneeTimers[syncWorkerKey]) || {}),
+                timerRunning: false,
+                startedAt: null,
+                pausedAt: Date.now(),
+                accumulatedSeconds: accum,
+                todayWorkSeconds: todaySecs,
+                sessionDate: todayDate,
+                updatedAt: Date.now()
+              }
+            } : t.assigneeTimers;
+
+            if (!isMyEmp && isMulti && isTaskRunningForUser(t, currentUser)) {
+              return { ...t, assigneeTimers: nextAssigneeTimers };
+            }
+
             const finalAccum = accum || Number(t.accumulatedSeconds) || 0;
             const finalToday = todaySecs || Number(t.accumulatedTodaySeconds ?? t.dailySessions?.[todayDate] ?? t.todayWorkSeconds ?? 0);
             return {
@@ -1183,7 +1270,8 @@ export const WorkProvider = ({ children }) => {
               accumulatedTodaySeconds: finalToday,
               todayWorkSeconds: finalToday,
               liveTodaySeconds: finalToday,
-              dailySessions: { ...(t.dailySessions || {}), ...(syncSessions || {}), [todayDate]: finalToday },
+              assigneeTimers: nextAssigneeTimers,
+              dailySessions: isMulti ? t.dailySessions : { ...(t.dailySessions || {}), ...(syncSessions || {}), [todayDate]: finalToday },
               sessionDate: todayDate,
               liveDurationText: formatSeconds(finalToday),
               hoursLoggedText: formatSeconds(finalAccum)
@@ -1983,24 +2071,37 @@ export const WorkProvider = ({ children }) => {
           return t;
         }));
 
+        const otherTeammatesRunningOnBreak = matchedTask.assigneeTimers && Object.entries(matchedTask.assigneeTimers).some(([k, v]) => {
+          const lk = String(k).toLowerCase();
+          return v?.timerRunning && !workerMatchKeys.has(k) && ![...workerMatchKeys].some(mk => mk.toLowerCase() === lk);
+        });
         try {
           workService.updateTask(activeTimer.taskId, {
-            timerRunning: false,
-            startedAt: null,
-            pausedAt: nowMs,
-            wasPausedForBreak: true,
-            accumulatedSeconds: currentSecs,
-            timerSeconds: currentSecs,
-            todayWorkSeconds: todaySecs,
-            accumulatedTodaySeconds: todaySecs,
-            liveTodaySeconds: todaySecs,
-            dailySessions: pausedState.dailySessions,
-            assigneeSessions: updatedAssigneeSessions,
-            assigneeHours: updatedAssigneeHours,
-            assigneeTimers: updatedAssigneeTimers,
+            ...(otherTeammatesRunningOnBreak ? {} : {
+              timerRunning: false,
+              startedAt: null,
+              pausedAt: nowMs,
+              wasPausedForBreak: true,
+              accumulatedSeconds: currentSecs,
+              timerSeconds: currentSecs,
+              todayWorkSeconds: todaySecs,
+              accumulatedTodaySeconds: todaySecs,
+              liveTodaySeconds: todaySecs,
+              dailySessions: pausedState.dailySessions
+            }),
             sessionDate: today,
             hoursLogged: +(currentSecs / 3600).toFixed(2),
-            hoursLoggedText: formatSeconds(currentSecs)
+            hoursLoggedText: formatSeconds(currentSecs),
+            assigneeTimerUpdate: {
+              workerId: workerIdStr,
+              workerCode: workerObj?.employeeCode || '',
+              timerState: pausedWorkerState
+            },
+            assigneeSessionUpdate: {
+              workerId: workerIdStr,
+              date: today,
+              seconds: workerTodayTotal
+            }
           }).catch(() => { });
         } catch { }
 
@@ -2070,16 +2171,74 @@ export const WorkProvider = ({ children }) => {
   useEffect(() => {
     const handleClockedIn = (e) => {
       if (!isEventForMe(e)) return;
+      const today = getTodayStr();
       const activeTimer = getActiveTimerSnapshot();
-      // Only clear the wasPausedForClockOut marker while keeping timerRunning: false so user explicitly clicks Resume
-      if (activeTimer && activeTimer.wasPausedForClockOut) {
+      // NEVER auto-start any task on Clock-In: clear stale timerRunning or wasPausedForClockOut so user explicitly clicks Play
+      if (activeTimer && (activeTimer.wasPausedForClockOut || activeTimer.timerRunning || (activeTimer.date && activeTimer.date !== today))) {
         saveActiveTimerSnapshot({
           ...activeTimer,
           timerRunning: false,
           startedAt: null,
-          wasPausedForClockOut: false
+          wasPausedForClockOut: false,
+          todayWorkSeconds: activeTimer.date === today ? (Number(activeTimer.todayWorkSeconds) || 0) : 0,
+          accumulatedTodaySeconds: activeTimer.date === today ? (Number(activeTimer.accumulatedTodaySeconds) || 0) : 0,
+          date: today
         });
       }
+
+      // Also sweep any leftover timerRunning: true for currentUser in tasks/storage (single or multi-assignee)
+      const myWorkerIds = new Set(
+        [userKey, currentUser?._id, currentUser?.id, currentUser?.employeeCode, currentUser?.email]
+          .filter(Boolean)
+          .map(v => String(v).trim().toLowerCase())
+      );
+      const sanitizeForClockIn = (t) => {
+        if (!t) return t;
+        const myWT = getWorkerTaskTimer(t, currentUser);
+        const myRunningOnThis = isTaskRunningForUser(t, currentUser) || Boolean(myWT?.timerRunning);
+        const staleTopRun = Boolean(t.timerRunning && t.startedAt && (() => {
+          const mid = new Date(); mid.setHours(0, 0, 0, 0);
+          return Number(t.startedAt) < mid.getTime();
+        })());
+        if (!myRunningOnThis && !staleTopRun) return t;
+
+        let nextAssigneeTimers = t.assigneeTimers;
+        let otherStillRunning = false;
+        if (t.assigneeTimers && typeof t.assigneeTimers === 'object') {
+          nextAssigneeTimers = { ...t.assigneeTimers };
+          Object.entries(nextAssigneeTimers).forEach(([k, v]) => {
+            if (!v || typeof v !== 'object') return;
+            if (myWorkerIds.has(String(k).trim().toLowerCase())) {
+              nextAssigneeTimers[k] = {
+                ...v,
+                timerRunning: false,
+                startedAt: null,
+                todayWorkSeconds: v.sessionDate === today ? (Number(v.todayWorkSeconds) || 0) : 0
+              };
+            } else if (v.timerRunning) {
+              otherStillRunning = true;
+            }
+          });
+        }
+        return {
+          ...t,
+          ...(otherStillRunning ? {} : { timerRunning: false, startedAt: null }),
+          wasPausedForClockOut: false,
+          assigneeTimers: nextAssigneeTimers
+        };
+      };
+
+      const allTasks = getCollection(KEYS.TASKS) || [];
+      let storageChanged = false;
+      const sweptAll = allTasks.map(t => {
+        const cleaned = sanitizeForClockIn(t);
+        if (cleaned !== t) storageChanged = true;
+        return cleaned;
+      });
+      if (storageChanged) {
+        saveCollection(KEYS.TASKS, sweptAll);
+      }
+      setTasks(prev => prev.map(sanitizeForClockIn));
     };
 
     window.addEventListener('ems_clocked_in', handleClockedIn);
@@ -2107,6 +2266,7 @@ export const WorkProvider = ({ children }) => {
 
       const allTasks = getCollection(KEYS.TASKS) || [];
       let pausedTodaySecs = pausedActive ? Number(pausedActive.todayWorkSeconds || 0) : 0;
+      const tasksToSyncBackend = [];
       const updatedAll = allTasks.map(t => {
         const matchesActive = activeTimer && (String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
         const matchesMe = isTaskAssignedToMe(t) && isTaskRunningForUser(t, currentUser);
@@ -2117,13 +2277,66 @@ export const WorkProvider = ({ children }) => {
               const workerToday = getWorkerDailySessionSeconds(pausedT, currentUser, today);
               pausedTodaySecs = Math.max(pausedTodaySecs, workerToday || Number(pausedT.todayWorkSeconds || 0));
             }
-            return { ...t, ...pausedT, _id: t._id, id: t.id };
+            const mergedPaused = { ...t, ...pausedT, _id: t._id, id: t.id };
+            tasksToSyncBackend.push(mergedPaused);
+            return mergedPaused;
           }
           return { ...t, timerRunning: false, startedAt: null };
         }
         return t;
       });
       saveCollection(KEYS.TASKS, updatedAll);
+
+      // Atomically persist clock-out pause for currentUser so MongoDB doesn't keep assigneeTimers[me].timerRunning = true overnight
+      if (!e?.detail?.isRemoteSync && tasksToSyncBackend.length > 0) {
+        const wIdStr = String(currentUser?._id || currentUser?.id || userKey || '');
+        const wCodeStr = String(currentUser?.employeeCode || '');
+        tasksToSyncBackend.forEach(pt => {
+          const myWT = getWorkerTaskTimer(pt, currentUser);
+          const myToday = getWorkerDailySessionSeconds(pt, currentUser, today);
+          const otherRunning = pt.assigneeTimers && Object.entries(pt.assigneeTimers).some(([k, v]) => {
+            const lk = String(k).trim().toLowerCase();
+            return v?.timerRunning && lk !== wIdStr.toLowerCase() && lk !== wCodeStr.toLowerCase() && lk !== String(userKey || '').toLowerCase();
+          });
+          workService.updateTask(pt._id || pt.id, {
+            ...(otherRunning ? {} : {
+              timerRunning: false,
+              startedAt: null,
+              pausedAt: nowMs,
+              wasPausedForClockOut: true,
+              accumulatedSeconds: Number(pt.accumulatedSeconds) || 0,
+              timerSeconds: Number(pt.timerSeconds) || 0,
+              todayWorkSeconds: Number(pt.todayWorkSeconds) || 0,
+              accumulatedTodaySeconds: Number(pt.accumulatedTodaySeconds) || 0,
+              dailySessions: pt.dailySessions
+            }),
+            sessionDate: today,
+            ...(wIdStr ? {
+              assigneeTimerUpdate: {
+                workerId: wIdStr,
+                workerCode: wCodeStr,
+                timerState: myWT || {
+                  timerRunning: false,
+                  startedAt: null,
+                  pausedAt: nowMs,
+                  accumulatedSeconds: Number(pt.accumulatedSeconds) || 0,
+                  todayWorkSeconds: myToday,
+                  sessionDate: today,
+                  workerId: wIdStr,
+                  workerName: currentUser?.name || 'Team Member',
+                  wasPausedForClockOut: true,
+                  updatedAt: nowMs
+                }
+              },
+              assigneeSessionUpdate: {
+                workerId: wIdStr,
+                date: today,
+                seconds: myToday
+              }
+            } : {})
+          }).catch(() => { });
+        });
+      }
 
       setTasks(prev => prev.map(t => {
         const matchesActive = activeTimer && (String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
@@ -3330,16 +3543,16 @@ export const WorkProvider = ({ children }) => {
           timerSeconds: existingSecs,
           todayWorkSeconds: existingTodaySecs,
           accumulatedTodaySeconds: existingTodaySecs,
-          dailySessions: updatedDailySessions
+          dailySessions: updatedDailySessions,
+          activeWorkerId: currentWorkerId,
+          activeWorkerName: currentWorkerName,
+          activeWorkerAvatar: currentWorkerAvatar,
+          activeWorkerRole: currentWorkerRole,
+          activeUserId: currentWorkerId,
+          activeUserName: currentWorkerName
         }),
         status: targetTask.status === 'incomplete' ? 'in_progress' : targetTask.status,
         sessionDate: today,
-        activeWorkerId: currentWorkerId,
-        activeWorkerName: currentWorkerName,
-        activeWorkerAvatar: currentWorkerAvatar,
-        activeWorkerRole: currentWorkerRole,
-        activeUserId: currentWorkerId,
-        activeUserName: currentWorkerName,
         assigneeTimerUpdate: {
           workerId: currentWorkerId,
           workerCode: targetWorkerObj?.employeeCode || '',
@@ -3952,8 +4165,8 @@ export const WorkProvider = ({ children }) => {
       timerRunning: false,
       startedAt: null,
       pausedAt: now,
-      accumulatedSeconds: currentSecs,
-      todayWorkSeconds: updatedTodaySecs,
+      accumulatedSeconds: isMultiPause ? workerLifetimeTotal : currentSecs,
+      todayWorkSeconds: isMultiPause ? workerTodayTotal : updatedTodaySecs,
       sessionDate: today,
       workerId: workerIdStr,
       workerName: workerNameStr,
@@ -3992,7 +4205,7 @@ export const WorkProvider = ({ children }) => {
         assigneeSessionUpdate: {
           workerId: workerIdStr,
           date: today,
-          seconds: updatedTodaySecs
+          seconds: isMultiPause ? workerTodayTotal : updatedTodaySecs
         }
       }).catch(err => console.warn('Sync task timer pause to backend notice:', err));
     } catch (e) { }
