@@ -42,7 +42,7 @@ import { getCollection, saveCollection, KEYS } from '../../../shared/services/st
 import { DayTimeLogModal } from '../../../shared/components/modals/DayTimeLogModal';
 import { getUserModulePermissions, isHRorAdmin as checkIsHRorAdmin, isAdmin as checkIsAdmin, isTeamLeader as checkIsTeamLeader, isEmployeeInLeaderTeam, canAccessModule, canForceClockOut, isEmployeeArchived, getEmployeeLeftDate } from '../../../shared/utils/permissionUtils';
 import { subscribeToSyncEvents } from '../../../shared/services/realtimeSyncService';
-import { calculateShiftWorkSeconds, calculateAutoOvertimeSeconds, getTaskTodaySeconds, getLocalDateString, getIstTimeString, readTimerStorage, normalizePunchSessions, performShiftClockOut, isTaskRunningForUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getUserDailyTaskBreakdown } from '../../../shared/utils/timerUtils';
+import { calculateShiftWorkSeconds, calculateAutoOvertimeSeconds, getTaskTodaySeconds, getLocalDateString, getIstTimeString, readTimerStorage, normalizePunchSessions, performShiftClockOut, isTaskRunningForUser, isTaskCompletedForUser, isTaskAssignedToUser, getWorkerTaskTimer, getWorkerDailySessionSeconds, getUserDailyTaskBreakdown } from '../../../shared/utils/timerUtils';
 import { exportToCSV } from '../../../shared/utils/exportUtils';
 import { getCompanySettings } from '../../../shared/services/companySettingsService';
 
@@ -298,6 +298,7 @@ export const TeamOperationsPage = () => {
     window.addEventListener('ems_force_clock_out', handleStorage);
     window.addEventListener('ems_task_timer_started', handleStorage);
     window.addEventListener('ems_task_timer_paused', handleStorage);
+    window.addEventListener('ems_task_timer_stopped', handleStorage);
 
     return () => {
       window.removeEventListener('hrms_storage_change', handleStorage);
@@ -307,6 +308,7 @@ export const TeamOperationsPage = () => {
       window.removeEventListener('ems_force_clock_out', handleStorage);
       window.removeEventListener('ems_task_timer_started', handleStorage);
       window.removeEventListener('ems_task_timer_paused', handleStorage);
+      window.removeEventListener('ems_task_timer_stopped', handleStorage);
     };
   }, []);
 
@@ -556,10 +558,18 @@ export const TeamOperationsPage = () => {
         ? telem.activeTask
         : (attRec?.activeTask?.taskId ? attRec.activeTask : null);
       const matchedWorkTaskForTelem = telemAt
-        ? empTasks.find(t => String(t._id || t.id) === String(telemAt.taskId) || (telemAt.taskCode && t.taskCode === telemAt.taskCode))
+        ? (empTasks.find(t => String(t._id || t.id) === String(telemAt.taskId) || (telemAt.taskCode && t.taskCode === telemAt.taskCode)) ||
+          (tasks || []).find(t => String(t._id || t.id) === String(telemAt.taskId) || (telemAt.taskCode && t.taskCode === telemAt.taskCode)))
         : null;
+      const isTelemTaskCompleted = Boolean(
+        telemAt && (
+          telemAt.status === 'completed' ||
+          telemAt.completedAt ||
+          (matchedWorkTaskForTelem && isTaskCompletedForUser(matchedWorkTaskForTelem, emp))
+        )
+      );
       // 2. Fallback to WorkContext tasks strictly isolated to THIS specific employee (never match teammate's timer!)
-      const liveRunningFromWork = empTasks.find(t => t.status !== 'completed' && !t.completedAt && isTaskRunningForUser(t, emp));
+      const liveRunningFromWork = empTasks.find(t => !isTaskCompletedForUser(t, emp) && isTaskRunningForUser(t, emp));
 
       const matchedWorkerTimer = matchedWorkTaskForTelem ? getWorkerTaskTimer(matchedWorkTaskForTelem, emp) : null;
       const isTelemSupersededByPause = Boolean(
@@ -570,7 +580,7 @@ export const TeamOperationsPage = () => {
         Number(matchedWorkerTimer.pausedAt || matchedWorkerTimer.updatedAt || 0) >= Number(telemAt.startedAt || 0)
       );
 
-      if (telemAt && telemAt.timerRunning === true && telemAt.startedAt && !isTelemSupersededByPause) {
+      if (telemAt && !isTelemTaskCompleted && telemAt.timerRunning === true && telemAt.startedAt && !isTelemSupersededByPause) {
         const startedAtMs = Number(matchedWorkerTimer?.timerRunning && matchedWorkerTimer?.startedAt ? matchedWorkerTimer.startedAt : telemAt.startedAt) || nowMs;
         const todayMidMs = new Date(new Date(nowMs).setHours(0, 0, 0, 0)).getTime();
         const elapsed = (!effectiveOnBreak && startedAtMs >= todayMidMs && startedAtMs <= nowMs)
@@ -621,7 +631,7 @@ export const TeamOperationsPage = () => {
           liveTaskSecs,
           liveDurationText: formatSeconds(liveTaskSecs)
         };
-      } else if (telemAt && (telemAt.timerRunning === false || !telemAt.startedAt || isTelemSupersededByPause)) {
+      } else if (telemAt && !isTelemTaskCompleted && (telemAt.timerRunning === false || !telemAt.startedAt || isTelemSupersededByPause)) {
         // Explicitly paused task: surface as pausedTask (amber badge + Resume button)
         const workPausedBase = matchedWorkTaskForTelem ? getWorkerDailySessionSeconds(matchedWorkTaskForTelem, emp, todayStr) : 0;
         const telemPausedBase = (telemAt.accumulatedTodaySeconds !== undefined && telemAt.accumulatedTodaySeconds !== null)
@@ -656,7 +666,24 @@ export const TeamOperationsPage = () => {
           if (rawTimer) activeTimer = JSON.parse(rawTimer);
         } catch { }
 
-        if (activeTimer?.timerRunning && !effectiveOnBreak && (!activeTimer.date || activeTimer.date === todayStr)) {
+        const matchedActiveFromWork = activeTimer
+          ? ((empTasks.find(t =>
+              String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id) ||
+              (activeTimer.taskCode && t.taskCode === activeTimer.taskCode)
+            )) || (tasks || []).find(t =>
+              String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id) ||
+              (activeTimer.taskCode && t.taskCode === activeTimer.taskCode)
+            ))
+          : null;
+        const isActiveTimerCompleted = Boolean(
+          activeTimer && (
+            activeTimer.status === 'completed' ||
+            activeTimer.completedAt ||
+            (matchedActiveFromWork && isTaskCompletedForUser(matchedActiveFromWork, emp))
+          )
+        );
+
+        if (activeTimer?.timerRunning && !isActiveTimerCompleted && !effectiveOnBreak && (!activeTimer.date || activeTimer.date === todayStr)) {
           const liveTaskSecs = getTaskTodaySeconds(activeTimer, todayStr, nowMs, isClockedIn, effectiveOnBreak);
           runningTask = {
             ...activeTimer,
@@ -664,11 +691,8 @@ export const TeamOperationsPage = () => {
             liveTaskSecs,
             liveDurationText: formatSeconds(liveTaskSecs)
           };
-        } else if (activeTimer && (!activeTimer.date || activeTimer.date === todayStr) && activeTimer.status !== 'completed' && !activeTimer.completedAt) {
-          const matchedFromWork = empTasks.find(t =>
-            String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id) ||
-            (activeTimer.taskCode && t.taskCode === activeTimer.taskCode)
-          );
+        } else if (activeTimer && !isActiveTimerCompleted && (!activeTimer.date || activeTimer.date === todayStr)) {
+          const matchedFromWork = matchedActiveFromWork;
           const workPausedBase = matchedFromWork ? getWorkerDailySessionSeconds(matchedFromWork, emp, todayStr) : 0;
           const snapTodaySecs = Math.max(
             Number(activeTimer.accumulatedTodaySeconds ?? activeTimer.todayWorkSeconds ?? 0),
@@ -695,7 +719,7 @@ export const TeamOperationsPage = () => {
 
         if (!runningTask && !pausedTask && empTasks.length > 0) {
           const pausedFromWork = empTasks
-            .filter(t => t.status !== 'completed' && !t.completedAt && !isTaskRunningForUser(t, emp))
+            .filter(t => !isTaskCompletedForUser(t, emp) && !isTaskRunningForUser(t, emp))
             .map(t => {
               const wt = getWorkerTaskTimer(t, emp);
               const wSecs = getWorkerDailySessionSeconds(t, emp, todayStr);
@@ -2019,8 +2043,7 @@ export const TeamOperationsPage = () => {
                               </div>
                             ) : (() => {
                               const empPendingTasks = (tasks || []).filter(t =>
-                                (t.assignedToId === emp._id || t.assignedTo === emp.employeeCode || t.assignedToName?.toLowerCase() === emp.name?.toLowerCase()) &&
-                                t.status !== 'completed'
+                                isTaskAssignedToUser(t, emp) && !isTaskCompletedForUser(t, emp)
                               );
                               if (empPendingTasks.length > 0) {
                                 const firstTask = empPendingTasks[0];
