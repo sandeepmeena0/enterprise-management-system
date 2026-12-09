@@ -1082,18 +1082,9 @@ export const WorkProvider = ({ children }) => {
     todayMidnight.setHours(0, 0, 0, 0);
     const todayMidnightMs = todayMidnight.getTime();
 
-    const matched = tasks.find(t => {
-      if (!t.timerRunning || t.status === 'completed' || t.completedAt) return false;
-      if (!isTaskRunningForUser(t, currentUser)) return false;
-      const myWT = getWorkerTaskTimer(t, currentUser);
-      const startTs = Number(myWT?.startedAt || t.startedAt || 0);
-      return startTs >= todayMidnightMs;
-    });
-    if (matched) return matched;
-
-    // Direct active timer snapshot fallback
+    // 1. Authoritative local active timer snapshot for currentUser ALWAYS wins first!
     const activeTimer = getActiveTimerSnapshot();
-    if (activeTimer && activeTimer.timerRunning && activeTimer.status !== 'completed' && !activeTimer.completedAt && isTaskRunningForUser(activeTimer, currentUser)) {
+    if (activeTimer && activeTimer.timerRunning && activeTimer.status !== 'completed' && !activeTimer.completedAt) {
       const snapStart = Number(activeTimer.startedAt || 0);
       if ((activeTimer.date && activeTimer.date !== todayStr) || (snapStart > 0 && snapStart < todayMidnightMs)) {
         saveActiveTimerSnapshot({
@@ -1101,21 +1092,39 @@ export const WorkProvider = ({ children }) => {
           timerRunning: false,
           startedAt: null
         });
-        return null;
-      }
-      const matchInTasks = tasks.find(t => String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
-      if (matchInTasks) {
-        if (matchInTasks.status === 'completed' || matchInTasks.completedAt) {
-          saveActiveTimerSnapshot(null);
-          return null;
+      } else {
+        const matchInTasks = tasks.find(t => String(t._id || t.id) === String(activeTimer.taskId || activeTimer._id));
+        if (matchInTasks) {
+          if (matchInTasks.status === 'completed' || matchInTasks.completedAt) {
+            saveActiveTimerSnapshot(null);
+            return null;
+          }
+          const myWT = getWorkerTaskTimer(matchInTasks, currentUser);
+          return {
+            ...matchInTasks,
+            timerRunning: true,
+            startedAt: activeTimer.startedAt || myWT?.startedAt || matchInTasks.startedAt
+          };
         }
-        return {
-          ...matchInTasks,
-          timerRunning: true,
-          startedAt: activeTimer.startedAt
-        };
+        return activeTimer;
       }
-      return activeTimer;
+    }
+
+    // 2. Fallback: find running task in tasks list (newest startedAt wins if >1)
+    const runningCandidates = tasks.filter(t => {
+      if (!t.timerRunning || t.status === 'completed' || t.completedAt) return false;
+      if (!isTaskRunningForUser(t, currentUser)) return false;
+      const myWT = getWorkerTaskTimer(t, currentUser);
+      const startTs = Number(myWT?.startedAt || t.startedAt || 0);
+      return startTs >= todayMidnightMs;
+    });
+    if (runningCandidates.length > 0) {
+      runningCandidates.sort((a, b) => {
+        const aTs = Number(getWorkerTaskTimer(a, currentUser)?.startedAt || a.startedAt || 0);
+        const bTs = Number(getWorkerTaskTimer(b, currentUser)?.startedAt || b.startedAt || 0);
+        return bTs - aTs;
+      });
+      return runningCandidates[0];
     }
 
     return null;
@@ -1550,9 +1559,15 @@ export const WorkProvider = ({ children }) => {
         );
         if (localPausedAt > 0 && startTs <= localPausedAt + 1000) return;
 
-        const baseToday = Number(detail.dailySessions?.[todayDate] ?? detail.accumulatedTodaySeconds ?? (detail.sessionDate === todayDate ? detail.todayWorkSeconds : 0) ?? 0);
+        const isMultiDetail = (Array.isArray(detail.assignedToIds) && detail.assignedToIds.length > 1) ||
+          (Array.isArray(detail.assignees) && detail.assignees.length > 1);
+        const baseToday = isMultiDetail
+          ? getWorkerDailySessionSeconds(detail, currentUser, todayDate)
+          : Number(detail.dailySessions?.[todayDate] ?? detail.accumulatedTodaySeconds ?? (detail.sessionDate === todayDate ? detail.todayWorkSeconds : 0) ?? 0);
         const baseAccum = Number(detail.accumulatedSeconds ?? detail.timerSeconds ?? 0);
-        if (isTaskAssignedToMe(detail) && isTaskRunningForUser(detail, currentUser)) {
+        const alreadyRunningDifferentTask = Boolean(curSnapshot && curSnapshot.timerRunning && String(curSnapshot.taskId) !== targetId);
+        const isActuallyForMe = !alreadyRunningDifferentTask && isTaskAssignedToMe(detail) && isTaskRunningForUser(detail, currentUser);
+        if (isActuallyForMe) {
           saveActiveTimerSnapshot({
             taskId: targetId,
             taskCode: detail.taskCode || 'TSK',
@@ -1581,11 +1596,11 @@ export const WorkProvider = ({ children }) => {
               accumulatedTodaySeconds: baseToday,
               todayWorkSeconds: baseToday,
               liveTodaySeconds: baseToday,
-              dailySessions: { ...(t.dailySessions || {}), ...(detail.dailySessions || {}), [todayDate]: baseToday },
+              dailySessions: isMultiDetail ? t.dailySessions : { ...(t.dailySessions || {}), ...(detail.dailySessions || {}), [todayDate]: baseToday },
               sessionDate: todayDate
             };
           }
-          if (isTaskAssignedToMe(detail) && isTaskRunningForUser(detail, currentUser) && isTaskAssignedToMe(t) && t.timerRunning) {
+          if (isActuallyForMe && isTaskAssignedToMe(t) && t.timerRunning) {
             return { ...t, timerRunning: false, startedAt: null };
           }
           return t;
