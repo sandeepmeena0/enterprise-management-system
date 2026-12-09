@@ -1565,8 +1565,20 @@ const getLiveTelemetry = asyncHandler(async (req, res) => {
 
       const mergedClockInTs = Number(cVal.clockInTimestamp || existing?.clockInTimestamp || 0);
       const mergedSessStartTs = Number(cVal.currentSessionStartTimestamp || existing?.currentSessionStartTimestamp || mergedClockInTs || 0);
-      const mergedIsClockedIn = Boolean(cVal.isClockedIn);
-      const mergedIsOnBreak = Boolean(cVal.isOnBreak);
+      const dbExplicitlyClockedOut = Boolean(existing && (!existing.isClockedIn || existing.clockOutTime));
+      const cacheHasNewerClockIn = Boolean(
+        cVal.isClockedIn &&
+        cVal.clockInTimestamp &&
+        existing?.clockOutTimestamp &&
+        Number(cVal.clockInTimestamp) > Number(existing.clockOutTimestamp)
+      );
+      const mergedIsClockedIn = (dbExplicitlyClockedOut && !cacheHasNewerClockIn)
+        ? false
+        : Boolean(cVal.isClockedIn);
+      if (!mergedIsClockedIn) {
+        taskMerged = null;
+      }
+      const mergedIsOnBreak = mergedIsClockedIn ? Boolean(cVal.isOnBreak) : false;
       const cachedWork = Number(cVal.workSeconds) || 0;
       const dbWork = Number(existing?.workSeconds) || 0;
       const mergedBreakSecs = Math.max(Number(cVal.breakSeconds) || 0, Number(existing?.breakSeconds) || 0);

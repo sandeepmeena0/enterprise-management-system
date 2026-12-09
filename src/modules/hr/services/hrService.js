@@ -117,7 +117,8 @@ async function fetchWithFallback(url, options, fallbackFn) {
   const execPromise = (async () => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutMs = isReadOp ? 8000 : 15000;
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const res = await fetch(url, {
         ...options,
@@ -1420,6 +1421,11 @@ export const hrService = {
 
       return { success: true, data: telemetryMap };
     });
+  },
+
+  async flushAndRefreshTelemetry(dateStr) {
+    await this.flushPendingAttendance().catch(() => {});
+    return this.getLiveTelemetry(dateStr);
   },
 
   // 📋 ATTENDANCE AUDIT TRAIL & ADMIN OVERRIDES

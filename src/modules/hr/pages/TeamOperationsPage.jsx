@@ -159,6 +159,7 @@ export const TeamOperationsPage = () => {
     let isMounted = true;
     const fetchTelemetry = async () => {
       try {
+        hrService.flushPendingAttendance().catch(() => {});
         const res = await hrService.getLiveTelemetry(todayStr);
         // hrService.fetchWithFallback already unwraps json.data, so support both res.data and direct map!
         const telemMap = (res && res.data && typeof res.data === 'object' && !Array.isArray(res.data))
@@ -480,17 +481,24 @@ export const TeamOperationsPage = () => {
     const isSelf = isSelfEmployee(emp);
 
     // Strict Clock-In validation: For the logged-in user (You), read directly from live TimerContext so Header === Live Operations 100%!
+    const attExplicitlyOut = Boolean(hasTodayAttClockOut && attRec?.isClockedIn === false);
+    const telemHasNewerClockIn = Boolean(
+      telem?.isClockedIn &&
+      telem?.clockInTimestamp &&
+      attRec?.clockOutTimestamp &&
+      Number(telem.clockInTimestamp) > Number(attRec.clockOutTimestamp)
+    );
     const isClockedIn = isSelf
       ? Boolean(selfIsClockedIn)
       : (telem
-        ? Boolean(telem.isClockedIn)
+        ? ((attExplicitlyOut && !telemHasNewerClockIn) ? false : Boolean(telem.isClockedIn))
         : (Boolean(hasTodayAttClockIn && !hasTodayAttClockOut && attRec?.isClockedIn === true && attRec?.status !== 'absent') ||
           (!isExplicitlyStoredClockedOut && isTodaySession && storedClockedIn && hasTodayStoredClockIn)));
 
     const isClockedOut = isSelf
       ? Boolean(!selfIsClockedIn && ((selfClockOutTime && selfClockOutTime !== '--') || hasTodayAttClockOut || isExplicitlyStoredClockedOut))
       : (telem
-        ? Boolean(!telem.isClockedIn && ((telem.clockOutTime && telem.clockOutTime !== '--') || (hasTodayAttClockIn && hasTodayAttClockOut)))
+        ? Boolean(!isClockedIn && ((telem.clockOutTime && telem.clockOutTime !== '--') || (hasTodayAttClockIn && hasTodayAttClockOut)))
         : (!isClockedIn && (
           isExplicitlyStoredClockedOut ||
           (hasTodayAttClockIn && (hasTodayAttClockOut || attRec?.isClockedIn === false)) ||

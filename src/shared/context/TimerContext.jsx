@@ -2722,6 +2722,21 @@ export const TimerProvider = ({ children }) => {
       isClockedIn: false
     }).catch(() => {});
 
+    hrService.sendHeartbeat({
+      employeeId: targetEmpId || userKey,
+      employeeCode: targetEmpCode || userKey,
+      employeeName: targetEmpName,
+      date: getTodayStr(),
+      isClockedIn: false,
+      clockInTime: loginTime,
+      clockOutTime: logoutStr,
+      clockOutTimestamp: logoutTs,
+      workSeconds: finalSecs,
+      overtimeSeconds: finalOvertimeSecs,
+      isOnBreak: false,
+      activeTask: null
+    }).catch(() => {});
+
     recordAuditLog({
       type: 'clock_out',
       action: 'Shift Clock Out',
