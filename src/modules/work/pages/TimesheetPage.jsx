@@ -45,6 +45,30 @@ export const TimesheetPage = () => {
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [liveTick, setLiveTick] = useState(0);
+
+  const hasAnyActiveTask = React.useMemo(() => {
+    const todayStr = getLocalDateString();
+    const mid = new Date();
+    mid.setHours(0, 0, 0, 0);
+    const midMs = mid.getTime();
+    return (tasks || []).some(t => {
+      if (!t || t.status === 'completed' || t.completedAt) return false;
+      if (t.assigneeTimers && typeof t.assigneeTimers === 'object') {
+        const anyWorkerRun = Object.values(t.assigneeTimers).some(wt =>
+          wt?.timerRunning && (!wt.sessionDate || wt.sessionDate === todayStr) && (!wt.startedAt || Number(wt.startedAt) >= midMs)
+        );
+        if (anyWorkerRun) return true;
+      }
+      return Boolean(t.timerRunning && (!t.startedAt || Number(t.startedAt) >= midMs));
+    });
+  }, [tasks]);
+
+  React.useEffect(() => {
+    if (!hasAnyActiveTask) return;
+    const iv = setInterval(() => setLiveTick(t => t + 1), 1000);
+    return () => clearInterval(iv);
+  }, [hasAnyActiveTask]);
 
   // Strictly scoped timesheets for privacy (regular employees only see own; TL sees own team; Admin/HR see all)
   // Also merges per-worker task sessions (assigneeSessions / assigneeTimers) so shared/live task work ALWAYS appears in Timesheets!
@@ -94,7 +118,7 @@ export const TimesheetPage = () => {
 
       const perWorkerDates = new Map(); // canonicalKey -> Map<dateStr, { secs, isRunning, empMeta }>
       const addWorkerDay = (rawKey, dateStr, secs, isRunning = false) => {
-        if (!dateStr || secs <= 0) return;
+        if (!dateStr || (secs <= 0 && !isRunning)) return;
         const empMeta = resolveCanonicalEmp(rawKey, rawKey, '');
         if (!perWorkerDates.has(empMeta.canonicalKey)) {
           perWorkerDates.set(empMeta.canonicalKey, new Map());
@@ -266,17 +290,22 @@ export const TimesheetPage = () => {
     });
 
     return Array.from(dedupeMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [timesheets, tasks, employees, isPrivileged, isTLScoped, currentUser, timesheetFilter]);
+  }, [timesheets, tasks, employees, isPrivileged, isTLScoped, currentUser, timesheetFilter, liveTick]);
+
+  // Live Active Team Workers: exact real-time view of WHO is working on WHICH task right now
+  const liveActiveWorkers = React.useMemo(() => {
+    return displayTimesheets.filter(ts => ts.status === 'active');
+  }, [displayTimesheets]);
 
   // Statistics calculation strictly scoped to user view
   const totalSeconds = displayTimesheets.reduce((acc, curr) => acc + (curr.totalDurationSeconds || 0), 0);
   const totalHoursLogged = (totalSeconds / 3600).toFixed(1);
   const activeSessionsCount = React.useMemo(() => {
-    if (isPrivileged) {
-      return (tasks || []).filter(t => t.timerRunning && t.status !== 'completed' && !t.completedAt).length;
+    if (isPrivileged || isTLScoped) {
+      return liveActiveWorkers.length;
     }
     return activeRunningTask ? 1 : 0;
-  }, [isPrivileged, tasks, activeRunningTask]);
+  }, [isPrivileged, isTLScoped, liveActiveWorkers, activeRunningTask]);
   const uniqueEmployees = new Set(displayTimesheets.map(t => t.employeeId || t.employeeName)).size;
 
   // Export CSV strictly from scoped timesheets
@@ -383,6 +412,34 @@ export const TimesheetPage = () => {
 
       {/* Active Running Task Banner */}
       <ActiveTimerCard onSelectTask={(task) => setSelectedTask(task)} />
+
+      {/* Live Team Activity Strip (Admin/HR/TL): Exact 1:1 view of who is working on which task right now */}
+      {(isPrivileged || isTLScoped) && liveActiveWorkers.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-xl px-4 py-2.5 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-2.5 flex-wrap shadow-2xs">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Live Now ({liveActiveWorkers.length}):
+          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {liveActiveWorkers.map(w => (
+              <span
+                key={w._id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-slate-800 dark:text-slate-100 border border-emerald-200/80 dark:border-emerald-800/70"
+              >
+                <span className="font-bold text-emerald-700 dark:text-emerald-300">{w.employeeName}</span>
+                <span className="text-slate-400">→</span>
+                <span className="font-mono text-[10.5px] px-1 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-bold">
+                  {w.taskCode || 'TSK'}
+                </span>
+                <span className="truncate max-w-[140px]">{w.taskTitle}</span>
+                <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+                  {w.totalDurationText}
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filters Bar */}
       <div className="bg-white dark:bg-slate-900 rounded-xl p-3.5 sm:p-4 px-4 sm:px-5 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">

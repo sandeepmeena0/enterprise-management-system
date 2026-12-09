@@ -3582,6 +3582,19 @@ export const WorkProvider = ({ children }) => {
 
       if (previousTaskId) {
         const pausedPrevObj = updatedAll.find(t => String(t._id || t.id) === String(previousTaskId));
+        const prevWT = pausedPrevObj ? getWorkerTaskTimer(pausedPrevObj, targetWorkerObj) : null;
+        const prevIsMulti = Boolean(
+          pausedPrevObj && (
+            (Array.isArray(pausedPrevObj.assignedToIds) && pausedPrevObj.assignedToIds.length > 1) ||
+            (Array.isArray(pausedPrevObj.assignees) && pausedPrevObj.assignees.length > 1)
+          )
+        );
+        const prevWorkerToday = prevIsMulti
+          ? (prevWT?.sessionDate === today ? (Number(prevWT.todayWorkSeconds) || 0) : getWorkerDailySessionSeconds(pausedPrevObj, targetWorkerObj, today))
+          : Math.max(finalPrevToday, pausedPrevObj ? (Number(pausedPrevObj.todayWorkSeconds) || 0) : 0);
+        const prevWorkerAccum = prevIsMulti
+          ? Math.max(Number(prevWT?.accumulatedSeconds) || 0, prevWorkerToday)
+          : Math.max(finalPrevAccum, pausedPrevObj ? (Number(pausedPrevObj.accumulatedSeconds) || 0) : 0);
         const prevToday = Math.max(finalPrevToday, pausedPrevObj ? (Number(pausedPrevObj.todayWorkSeconds) || 0) : 0);
         const prevAccum = Math.max(finalPrevAccum, pausedPrevObj ? (Number(pausedPrevObj.accumulatedSeconds) || 0) : 0);
         const prevOtherRunning = pausedPrevObj?.assigneeTimers && Object.entries(pausedPrevObj.assigneeTimers).some(([k, v]) => {
@@ -3615,8 +3628,8 @@ export const WorkProvider = ({ children }) => {
               timerRunning: false,
               startedAt: null,
               pausedAt: now,
-              accumulatedSeconds: prevAccum,
-              todayWorkSeconds: prevToday,
+              accumulatedSeconds: prevWorkerAccum,
+              todayWorkSeconds: prevWorkerToday,
               sessionDate: today,
               workerId: currentWorkerId,
               workerName: currentWorkerName,
@@ -3626,7 +3639,7 @@ export const WorkProvider = ({ children }) => {
           assigneeSessionUpdate: {
             workerId: currentWorkerId,
             date: today,
-            seconds: prevToday
+            seconds: prevWorkerToday
           }
         }).catch(() => { });
 
