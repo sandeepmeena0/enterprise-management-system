@@ -5277,7 +5277,24 @@ export const WorkProvider = ({ children }) => {
 
   const updateTimesheet = async (id, entryData) => {
     try {
-      const updated = await workService.updateTimesheet(id, entryData);
+      const isSynth = Boolean(entryData?.isSynthesizedFromTask || String(id || '').startsWith('synth_'));
+      const updated = isSynth
+        ? await workService.createTimesheet({
+            taskId: entryData.taskId,
+            taskCode: entryData.taskCode || 'TSK',
+            taskTitle: entryData.taskTitle || 'Task',
+            projectId: entryData.projectId || '',
+            projectName: entryData.projectName || 'General Work',
+            employeeId: entryData.employeeId,
+            employeeCode: entryData.employeeCode || '',
+            employeeName: entryData.employeeName || 'Employee',
+            date: entryData.date || getTodayStr(),
+            totalDurationSeconds: Number(entryData.totalDurationSeconds) || 0,
+            totalDurationText: entryData.totalDurationText || formatSeconds(Number(entryData.totalDurationSeconds) || 0),
+            memo: entryData.memo || 'Adjusted task time',
+            status: entryData.status || 'stopped'
+          })
+        : await workService.updateTimesheet(id, entryData);
       const targetTaskId = updated?.taskId || entryData?.taskId;
       if (targetTaskId && entryData?.totalDurationSeconds !== undefined) {
         // Calculate the TRUE cumulative total across all timesheets for this task (preserves multi-day history)
@@ -5316,6 +5333,11 @@ export const WorkProvider = ({ children }) => {
         const mins = Math.floor((totalTaskSecs % 3600) / 60);
         const hrsLoggedStr = `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
 
+        const workerId = String(updated?.employeeId || entryData?.employeeId || updated?.employeeCode || entryData?.employeeCode || '');
+        const workerCode = String(updated?.employeeCode || entryData?.employeeCode || '');
+        const editDate = entryData.date || updated?.date || todayStr;
+        const editSecs = Number(entryData.totalDurationSeconds) || 0;
+
         try {
           await workService.updateTask(targetTaskId, {
             hoursLogged: hrsLoggedNum,
@@ -5323,8 +5345,15 @@ export const WorkProvider = ({ children }) => {
             accumulatedSeconds: totalTaskSecs,
             timerSeconds: totalTaskSecs,
             durationSeconds: totalTaskSecs,
-            ...(entryData.date === todayStr ? { todayWorkSeconds: todaySecs, liveTodaySeconds: todaySecs } : {}),
-            dailySessions: dateSessions
+            ...(editDate === todayStr ? { todayWorkSeconds: todaySecs, liveTodaySeconds: todaySecs } : {}),
+            dailySessions: dateSessions,
+            ...(workerId ? {
+              assigneeSessionUpdate: {
+                workerId,
+                date: editDate,
+                seconds: editSecs
+              }
+            } : {})
           });
         } catch (_) { }
       }

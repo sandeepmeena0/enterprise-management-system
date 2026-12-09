@@ -46,7 +46,15 @@ export const EditTimesheetModal = ({ isOpen, onClose, timesheet }) => {
         date,
         memo,
         status,
-        taskId: timesheet.taskId
+        taskId: timesheet.taskId,
+        taskCode: timesheet.taskCode,
+        taskTitle: timesheet.taskTitle,
+        projectId: timesheet.projectId,
+        projectName: timesheet.projectName,
+        employeeId: timesheet.employeeId,
+        employeeCode: timesheet.employeeCode,
+        employeeName: timesheet.employeeName,
+        isSynthesizedFromTask: Boolean(timesheet.isSynthesizedFromTask)
       });
 
       addToast('Timesheet entry updated successfully!', 'success');

@@ -25,7 +25,7 @@ import { ActiveTimerCard } from '../components/timesheet/ActiveTimerCard';
 import { TimesheetTable } from '../components/timesheet/TimesheetTable';
 import { LogTimeModal } from '../components/timesheet/LogTimeModal';
 import { TaskDetailModal } from '../components/tasks/TaskDetailModal';
-import { getLocalDateString } from '../../../shared/utils/timerUtils';
+import { getLocalDateString, formatSecondsToDigital } from '../../../shared/utils/timerUtils';
 import { exportToCSV } from '../../../shared/utils/exportUtils';
 
 export const TimesheetPage = () => {
@@ -47,8 +47,125 @@ export const TimesheetPage = () => {
   const [selectedTask, setSelectedTask] = useState(null);
 
   // Strictly scoped timesheets for privacy (regular employees only see own; TL sees own team; Admin/HR see all)
+  // Also merges per-worker task sessions (assigneeSessions / assigneeTimers) so shared/live task work ALWAYS appears in Timesheets!
   const displayTimesheets = React.useMemo(() => {
-    let list = timesheets || [];
+    const resolveCanonicalEmp = (rawId, rawCode, rawName) => {
+      const idStr = rawId ? String(rawId).trim() : '';
+      const codeStr = rawCode ? String(rawCode).trim() : '';
+      const nameStr = rawName ? String(rawName).trim() : '';
+      const matched = (employees || []).find(e =>
+        (idStr && (String(e._id) === idStr || String(e.id) === idStr || String(e.employeeCode).toUpperCase() === idStr.toUpperCase())) ||
+        (codeStr && (String(e.employeeCode).toUpperCase() === codeStr.toUpperCase() || String(e._id) === codeStr)) ||
+        (nameStr && e.name && e.name.trim().toLowerCase() === nameStr.toLowerCase())
+      );
+      if (matched) {
+        return {
+          canonicalKey: String(matched._id || matched.employeeCode).toLowerCase(),
+          employeeId: String(matched._id || matched.employeeCode),
+          employeeCode: matched.employeeCode || '',
+          employeeName: matched.name || nameStr || 'Employee',
+          department: matched.department || ''
+        };
+      }
+      const fallbackKey = String(idStr || codeStr || nameStr || 'unknown').toLowerCase();
+      return {
+        canonicalKey: fallbackKey,
+        employeeId: idStr || codeStr || '',
+        employeeCode: codeStr || '',
+        employeeName: nameStr || 'Employee',
+        department: ''
+      };
+    };
+
+    const todayStr = getLocalDateString();
+    const nowMs = Date.now();
+    const todayMidnight = new Date(nowMs);
+    todayMidnight.setHours(0, 0, 0, 0);
+    const todayMidnightMs = todayMidnight.getTime();
+
+    const syntheticEntries = [];
+    (tasks || []).forEach(t => {
+      if (!t) return;
+      const tId = String(t._id || t.id || '');
+      if (!tId) return;
+      const isDone = t.status === 'completed' || Boolean(t.completedAt);
+      const isMulti = (Array.isArray(t.assignedToIds) && t.assignedToIds.length > 1) ||
+        (Array.isArray(t.assignees) && t.assignees.length > 1);
+
+      const perWorkerDates = new Map(); // canonicalKey -> Map<dateStr, { secs, isRunning, empMeta }>
+      const addWorkerDay = (rawKey, dateStr, secs, isRunning = false) => {
+        if (!dateStr || secs <= 0) return;
+        const empMeta = resolveCanonicalEmp(rawKey, rawKey, '');
+        if (!perWorkerDates.has(empMeta.canonicalKey)) {
+          perWorkerDates.set(empMeta.canonicalKey, new Map());
+        }
+        const dMap = perWorkerDates.get(empMeta.canonicalKey);
+        const prev = dMap.get(dateStr);
+        dMap.set(dateStr, {
+          secs: Math.max(prev?.secs || 0, Math.round(secs)),
+          isRunning: Boolean(prev?.isRunning || isRunning),
+          empMeta
+        });
+      };
+
+      if (t.assigneeSessions && typeof t.assigneeSessions === 'object') {
+        Object.entries(t.assigneeSessions).forEach(([wKey, dateObj]) => {
+          if (!dateObj || typeof dateObj !== 'object') return;
+          Object.entries(dateObj).forEach(([dStr, val]) => {
+            addWorkerDay(wKey, dStr, Number(val) || 0, false);
+          });
+        });
+      }
+
+      if (t.assigneeTimers && typeof t.assigneeTimers === 'object') {
+        Object.entries(t.assigneeTimers).forEach(([wKey, wt]) => {
+          if (!wt || typeof wt !== 'object') return;
+          const wtDate = wt.sessionDate || todayStr;
+          const startTs = Number(wt.startedAt || 0);
+          const isWTActiveToday = Boolean(!isDone && wt.timerRunning && wtDate === todayStr && startTs >= todayMidnightMs && startTs <= nowMs);
+          const liveElapsed = isWTActiveToday ? Math.max(0, Math.floor((nowMs - startTs) / 1000)) : 0;
+          const baseToday = wtDate === todayStr ? (Number(wt.todayWorkSeconds) || 0) : (Number(wt.todayWorkSeconds) || 0);
+          addWorkerDay(wt.workerId || wKey, wtDate, baseToday + liveElapsed, isWTActiveToday);
+        });
+      }
+
+      // Single-assignee fallback via dailySessions when no assigneeSessions/assigneeTimers exist
+      if (!isMulti && perWorkerDates.size === 0 && t.dailySessions && typeof t.dailySessions === 'object') {
+        const ownerKey = t.assignedToId || (typeof t.assignedTo === 'object' ? (t.assignedTo?._id || t.assignedTo?.employeeCode) : t.assignedTo) || t.assignedToCode || t.assignedToName;
+        if (ownerKey) {
+          Object.entries(t.dailySessions).forEach(([dStr, val]) => {
+            const isActiveDay = Boolean(!isDone && t.timerRunning && dStr === todayStr && Number(t.startedAt || 0) >= todayMidnightMs);
+            const liveExtra = isActiveDay ? Math.max(0, Math.floor((nowMs - Number(t.startedAt)) / 1000)) : 0;
+            addWorkerDay(ownerKey, dStr, (Number(val) || 0) + liveExtra, isActiveDay);
+          });
+        }
+      }
+
+      perWorkerDates.forEach((dMap) => {
+        dMap.forEach((info, dStr) => {
+          syntheticEntries.push({
+            _id: `synth_${dStr}_${tId}_${info.empMeta.canonicalKey}`,
+            isSynthesizedFromTask: true,
+            taskId: tId,
+            taskCode: t.taskCode || 'TSK',
+            taskTitle: t.title || 'Assigned Work',
+            projectId: t.projectId || t.project?._id || '',
+            projectName: t.projectName || 'General Work',
+            employeeId: info.empMeta.employeeId,
+            employeeCode: info.empMeta.employeeCode,
+            employeeName: info.empMeta.employeeName,
+            department: info.empMeta.department,
+            date: dStr,
+            totalDurationSeconds: info.secs,
+            totalDurationText: formatSecondsToDigital(info.secs),
+            status: info.isRunning ? 'active' : 'stopped',
+            memo: info.isRunning ? 'Active Timer Running' : 'Tracked task session'
+          });
+        });
+      });
+    });
+
+    let list = [...(timesheets || []), ...syntheticEntries];
 
     // 1. Role-based privacy scoping
     if (isTLScoped && currentUser) {
@@ -114,7 +231,7 @@ export const TimesheetPage = () => {
       ]));
     }
 
-    // Deduplicate timesheets by date + task + employee so multiple auto-saves or duplicates don't display duplicate rows
+    // Deduplicate timesheets by date + task + canonical employee
     const dedupeMap = new Map();
     list.forEach(ts => {
       const dateStr = ts.date || (ts.createdAt ? ts.createdAt.split('T')[0] : '');
@@ -128,16 +245,28 @@ export const TimesheetPage = () => {
       } else {
         taskKey = `raw_${ts._id || Math.random()}`;
       }
-      const empKey = String(ts.employeeId || ts.employeeCode || ts.employee || '').toLowerCase();
-      const key = `${dateStr}_${taskKey}_${empKey}`;
+      const empMeta = resolveCanonicalEmp(ts.employeeId || ts.employee, ts.employeeCode, ts.employeeName);
+      const key = `${dateStr}_${taskKey}_${empMeta.canonicalKey}`;
       const dur = Number(ts.totalDurationSeconds) || 0;
-      if (!dedupeMap.has(key) || dur > (Number(dedupeMap.get(key).totalDurationSeconds) || 0)) {
+      const existing = dedupeMap.get(key);
+      if (!existing) {
         dedupeMap.set(key, ts);
+      } else {
+        const exDur = Number(existing.totalDurationSeconds) || 0;
+        // Prefer formal DB timesheet record metadata, while keeping the highest duration & live active status
+        const bestMeta = existing.isSynthesizedFromTask && !ts.isSynthesizedFromTask ? ts : existing;
+        const maxDur = Math.max(exDur, dur);
+        dedupeMap.set(key, {
+          ...bestMeta,
+          totalDurationSeconds: maxDur,
+          totalDurationText: formatSecondsToDigital(maxDur),
+          status: (existing.status === 'active' || ts.status === 'active') ? 'active' : bestMeta.status
+        });
       }
     });
 
-    return Array.from(dedupeMap.values());
-  }, [timesheets, isPrivileged, currentUser, timesheetFilter]);
+    return Array.from(dedupeMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [timesheets, tasks, employees, isPrivileged, isTLScoped, currentUser, timesheetFilter]);
 
   // Statistics calculation strictly scoped to user view
   const totalSeconds = displayTimesheets.reduce((acc, curr) => acc + (curr.totalDurationSeconds || 0), 0);
