@@ -1510,9 +1510,13 @@ export const DashboardPage = () => {
     const tMap = new Map();
     (tasks || []).forEach(t => {
       if (!t) return;
-      const key = (t.taskCode && t.taskCode.trim())
-        ? `code_${t.taskCode.trim().toLowerCase()}`
-        : `id_${t._id || t.id}`;
+      const rawId = String(t._id || t.id || '').trim();
+      const isRealBackendId = rawId && !rawId.startsWith('tsk_');
+      const key = isRealBackendId
+        ? `id_${rawId}`
+        : ((t.taskCode && t.taskCode.trim())
+          ? `code_${t.taskCode.trim().toLowerCase()}`
+          : `id_${rawId}`);
       if (!tMap.has(key)) {
         tMap.set(key, t);
       } else {

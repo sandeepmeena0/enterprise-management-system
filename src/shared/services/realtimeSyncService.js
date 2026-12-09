@@ -44,8 +44,16 @@ const applySingleItemMutation = (storageKey, payload, codeField = null) => {
 
     const matchesItem = (entry) => {
       if (!entry) return false;
-      if (targetId && (String(entry._id) === String(targetId) || String(entry.id) === String(targetId))) return true;
-      if (codeField && targetCode && entry[codeField] && String(entry[codeField]) === String(targetCode)) return true;
+      const entryId = String(entry._id || entry.id || '');
+      const tId = String(targetId || '');
+      if (tId && entryId && entryId === tId) return true;
+      // Only fall back to codeField matching when at least one side lacks a real MongoDB ObjectId (e.g. offline tsk_... placeholder)
+      const bothRealIds = Boolean(
+        tId && entryId &&
+        !tId.startsWith('tsk_') && !entryId.startsWith('tsk_') &&
+        tId !== entryId
+      );
+      if (!bothRealIds && codeField && targetCode && entry[codeField] && String(entry[codeField]) === String(targetCode)) return true;
       if (storageKey === KEYS.HOLIDAYS && targetDate && entry.date === targetDate) return true;
       return false;
     };
