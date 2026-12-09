@@ -1968,7 +1968,7 @@ export const TeamOperationsPage = () => {
                                   <span>⏱️ <strong className="text-sky-600 dark:text-sky-400 font-mono tabular-nums">{item.runningTask.liveDurationText}</strong></span>
                                   {(hasShiftControlPermission || isSelfEmployee(emp)) && (
                                     <button
-                                      onClick={() => pauseTaskTimer(item.runningTask._id)}
+                                      onClick={() => pauseTaskTimer(item.runningTask._id, { targetEmployee: emp })}
                                       className="border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/50"
                                       title="Pause task timer for employee"
                                     >
@@ -1994,7 +1994,7 @@ export const TeamOperationsPage = () => {
                                     const canStartEmpTask = item.isClockedIn && !item.isOnBreak && !item.isOnLeave && !item.isClockedOut;
                                     return (
                                       <button
-                                        onClick={() => startTaskTimer(item.pausedTask._id)}
+                                        onClick={() => startTaskTimer(item.pausedTask._id, { targetEmployee: emp })}
                                         className={`inline-flex items-center gap-1 border rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors ${canStartEmpTask
                                           ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
                                           : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'
@@ -2029,7 +2029,7 @@ export const TeamOperationsPage = () => {
                                   return (
                                     <div className="flex items-center gap-1.5">
                                       <button
-                                        onClick={() => startTaskTimer(firstTask._id)}
+                                        onClick={() => startTaskTimer(firstTask._id, { targetEmployee: emp })}
                                         className={`inline-flex items-center gap-1 border rounded px-2 py-0.5 text-[10.5px] font-bold cursor-pointer transition-colors ${canStartEmpTask
                                           ? 'border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-950/50 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50'
                                           : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 opacity-70'

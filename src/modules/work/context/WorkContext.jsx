@@ -2944,7 +2944,22 @@ export const WorkProvider = ({ children }) => {
     let targetWorkerKey = String(userKey);
     let targetWorkerName = currentUser?.name || 'Team Member';
 
-    if (isAssignedToMe || candidateEmpIds.length === 0) {
+    const explicitEmp = options?.targetEmployee || null;
+    const explicitEmpMatchesSelf = Boolean(
+      explicitEmp && [userKey, currentUser?._id, currentUser?.employeeCode]
+        .filter(Boolean)
+        .some(id =>
+          String(id).toLowerCase() === String(explicitEmp._id || '').toLowerCase() ||
+          String(id).toLowerCase() === String(explicitEmp.employeeCode || '').toLowerCase()
+        )
+    );
+
+    if (explicitEmp && !explicitEmpMatchesSelf) {
+      isForOtherEmployee = true;
+      targetWorkerObj = explicitEmp;
+      targetWorkerKey = String(explicitEmp.employeeCode || explicitEmp._id || userKey);
+      targetWorkerName = explicitEmp.name || 'Employee';
+    } else if (isAssignedToMe || candidateEmpIds.length === 0) {
       // Current user is running their own task
       isForOtherEmployee = false;
       targetWorkerObj = currentUser;
@@ -3806,7 +3821,7 @@ export const WorkProvider = ({ children }) => {
   startTaskTimerRef.current = startTaskTimer;
 
   // ── Pause Task Timer (Wall-Clock Precision & Real-Time Sync) ──
-  const pauseTaskTimer = (taskId) => {
+  const pauseTaskTimer = (taskId, options = {}) => {
     const today = getTodayStr();
     const now = Date.now();
     const activeTimer = getActiveTimerSnapshot();
@@ -3833,37 +3848,52 @@ export const WorkProvider = ({ children }) => {
     );
     const selfIsRunning = Boolean(selfTimer?.timerRunning || (isAssignedSelf && selfActiveSnapMatches));
 
+    const explicitEmp = options?.targetEmployee || null;
+    const explicitEmpMatchesSelf = Boolean(
+      explicitEmp && [userKey, currentUser?._id, currentUser?.employeeCode]
+        .filter(Boolean)
+        .some(id =>
+          String(id).toLowerCase() === String(explicitEmp._id || '').toLowerCase() ||
+          String(id).toLowerCase() === String(explicitEmp.employeeCode || '').toLowerCase()
+        )
+    );
+    const pausingExplicitTarget = Boolean(explicitEmp && !explicitEmpMatchesSelf);
+
     // On multi-assignee tasks: if currentUser's own timer is NOT running and Admin/TL clicks pause while a teammate is running,
     // pause THAT running teammate's session (under THEIR ID), never attributing their elapsed time to currentUser!
-    const runningTeammateEntry = isMultiPause && !selfIsRunning && targetTask.assigneeTimers
+    const runningTeammateEntry = !pausingExplicitTarget && isMultiPause && !selfIsRunning && targetTask.assigneeTimers
       ? Object.entries(targetTask.assigneeTimers).find(([, v]) => v?.timerRunning)
       : null;
     const pausingRunningTeammate = Boolean(
       runningTeammateEntry && (isUserAdminOrHR || targetTask.assignedById === currentUser?._id)
     );
 
-    const activeWorkerId = pausingRunningTeammate
-      ? String(runningTeammateEntry[1]?.workerId || runningTeammateEntry[0])
-      : isAssignedSelf
-        ? String(currentUser?._id || userKey)
-        : (targetTask.activeWorkerId || targetTask.activeUserId || userKey);
-    const workerObj = pausingRunningTeammate
-      ? ((employees || []).find(e =>
-        String(e._id) === String(activeWorkerId) ||
-        String(e.employeeCode).toUpperCase() === String(activeWorkerId).toUpperCase()
-      ) || { _id: activeWorkerId, employeeCode: runningTeammateEntry[0], name: runningTeammateEntry[1]?.workerName || 'Teammate' })
-      : isAssignedSelf
-        ? currentUser
-        : ((employees || []).find(e =>
+    const activeWorkerId = pausingExplicitTarget
+      ? String(explicitEmp._id || explicitEmp.employeeCode || userKey)
+      : pausingRunningTeammate
+        ? String(runningTeammateEntry[1]?.workerId || runningTeammateEntry[0])
+        : isAssignedSelf
+          ? String(currentUser?._id || userKey)
+          : (targetTask.activeWorkerId || targetTask.activeUserId || userKey);
+    const workerObj = pausingExplicitTarget
+      ? explicitEmp
+      : pausingRunningTeammate
+        ? ((employees || []).find(e =>
           String(e._id) === String(activeWorkerId) ||
-          String(e.employeeCode) === String(activeWorkerId)
-        ) || currentUser);
+          String(e.employeeCode).toUpperCase() === String(activeWorkerId).toUpperCase()
+        ) || { _id: activeWorkerId, employeeCode: runningTeammateEntry[0], name: runningTeammateEntry[1]?.workerName || 'Teammate' })
+        : isAssignedSelf
+          ? currentUser
+          : ((employees || []).find(e =>
+            String(e._id) === String(activeWorkerId) ||
+            String(e.employeeCode) === String(activeWorkerId)
+          ) || currentUser);
     const workerKey = String(workerObj?.employeeCode || workerObj?._id || userKey);
     const workerIdStr = String(workerObj?._id || userKey);
     const workerNameStr = String(workerObj?.name || currentUser?.name || 'Team Member');
 
     const assignedEmpId = activeWorkerId;
-    const isForOtherEmployee = pausingRunningTeammate || (
+    const isForOtherEmployee = pausingExplicitTarget || pausingRunningTeammate || (
       (isUserAdminOrHR || targetTask.assignedById === currentUser?._id) &&
       !isAssignedSelf &&
       assignedEmpId &&
