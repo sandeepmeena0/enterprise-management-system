@@ -32,6 +32,18 @@ const lazyWithRetry = (importer, name) =>
   lazy(async () => {
     try {
       const module = await importer();
+      if (!module || (name && !module[name])) {
+        if (typeof window !== 'undefined') {
+          const lastReload = Number(sessionStorage.getItem('ems_chunk_reload_ts') || 0);
+          const now = Date.now();
+          if (now - lastReload > 15000) {
+            sessionStorage.setItem('ems_chunk_reload_ts', String(now));
+            window.location.reload();
+          }
+          return new Promise(() => {});
+        }
+        throw new Error(`Module ${name || 'chunk'} failed to load`);
+      }
       try {
         sessionStorage.removeItem('ems_chunk_reload_ts');
       } catch (_) {}
