@@ -295,7 +295,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                                 : (myTotalSecs > 0 ? 'Resume' : 'Start')}
                             </span>
                           </button>
-                          {isMulti && activeWorkerEntry && (
+                          {isMulti && view.anyTeammateRunning && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full" title={`${activeWorkerName} is currently working on this task`}>
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               {activeWorkerName.split(' ')[0]}
@@ -311,7 +311,7 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         <span className="text-[12.5px] font-semibold text-slate-900 leading-snug">
                           {task.title}
                         </span>
-                        {task.timerRunning && (
+                        {(isMyRunning || view.anyTeammateRunning) && (
                           <span className={`text-[9.5px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs ${isMyRunning
                               ? 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300'
                               : 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
