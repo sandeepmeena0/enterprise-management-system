@@ -594,7 +594,7 @@ export const EmployeesPage = () => {
                                                         className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer bg-transparent border-0"
                                                       >
                                                         <Key size={13} className="text-amber-600" />
-                                                        <span>Login Credentials</span>
+                                                        <span>Credentials &amp; Onboarding PDF</span>
                                                       </button>
                                                     )}
                                                     {(() => {
