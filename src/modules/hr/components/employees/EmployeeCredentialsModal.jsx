@@ -12,7 +12,7 @@ import {
   User,
   Copy,
   Check,
-  Printer,
+  FileDown,
   Eye,
   EyeOff,
   ExternalLink,
@@ -25,6 +25,7 @@ import {
 import { useToast } from '../../../../shared/context/ToastContext';
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
 import { getCompanySettings } from '../../../../shared/services/companySettingsService';
+import { openOnboardingPdfWindow } from '../../utils/onboardingPdfGenerator';
 
 export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
   const { addToast } = useToast();
@@ -133,8 +134,30 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
     }, 2500);
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadOnboardingPdf = () => {
+    const isAdminAccount = Boolean(
+      targetEmp.isAdmin ||
+      String(targetEmp.systemRole || '').toLowerCase() === 'admin' ||
+      String(empCode).toUpperCase().startsWith('ADM-')
+    );
+    const opened = openOnboardingPdfWindow({
+      companyName: companyCfg?.companyName || 'Inforag Technology',
+      name,
+      empCode,
+      email,
+      password: resolvedPassword || '',
+      hasRealPassword,
+      role,
+      department,
+      shiftTiming,
+      joiningDate: targetEmp.joiningDate || '',
+      workMode: targetEmp.workMode || '',
+      loginUrl,
+      isAdminAccount
+    });
+    if (!opened) {
+      addToast('Popup blocked! Please allow popups to download Onboarding PDF.', 'warning');
+    }
   };
 
   return (
@@ -390,11 +413,11 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
           <div className="flex items-center justify-between flex-wrap gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer transition-colors"
+              onClick={handleDownloadOnboardingPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold cursor-pointer transition-colors"
             >
-              <Printer size={14} />
-              Print Slip
+              <FileDown size={14} />
+              Onboarding PDF
             </button>
 
             <div className="flex items-center gap-2">
