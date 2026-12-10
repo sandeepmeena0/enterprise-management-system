@@ -253,12 +253,33 @@ exports.getConversations = async (req, res) => {
 
     const callerCanAuditMessages = canUserAuditMessages(req.user);
     const includeAllForAdmin = callerCanAuditMessages && (req.query.includeAll === '1' || req.query.includeAll === 'true');
+    const userJoinMs = (!callerCanAuditMessages && req.user?.createdAt) ? new Date(req.user.createdAt).getTime() : 0;
+    const strictIdentifiers = [userId, userEmail]
+      .filter(Boolean)
+      .map(id => String(id).toLowerCase().trim());
 
     if (!includeAllForAdmin && (userIdentifiers.length > 0 || req.user)) {
       convs = convs.filter(c => {
         if (c.type === 'channel') {
           return canUserAccessChannel(c, req.user || { _id: userId, employeeCode: userCode, email: userEmail }, c.resolvedMembers);
         }
+        const convTimeMs = new Date(c.updatedAt || c.createdAt || 0).getTime();
+        const isMatchedByStrictId = (() => {
+          if (strictIdentifiers.length === 0) return false;
+          if (Array.isArray(c.participants) && c.participants.length > 0) {
+            return c.participants.some(p => strictIdentifiers.includes(String(p).toLowerCase().trim()));
+          }
+          const pId = String(c.participantId || '').toLowerCase().trim();
+          const pEmail = String(c.participantEmail || '').toLowerCase().trim();
+          const cId = String(c.createdBy || '').toLowerCase().trim();
+          return strictIdentifiers.some(u => [pId, pEmail, cId].includes(u));
+        })();
+
+        // Prevent a newly created employee with a recycled employeeCode from inheriting a deleted employee's old DMs
+        if (userJoinMs > 0 && !isMatchedByStrictId && convTimeMs > 0 && convTimeMs < userJoinMs) {
+          return false;
+        }
+
         if (Array.isArray(c.participants) && c.participants.length > 0) {
           return c.participants.some(p => {
             const pStr = String(p).toLowerCase().trim();
@@ -296,6 +317,20 @@ exports.getConversations = async (req, res) => {
         }
       }
       const stripped = stripHeavyAttachmentData(convObj, isLite);
+      if (!callerCanAuditMessages && userJoinMs > 0 && Array.isArray(stripped.messages)) {
+        stripped.messages = stripped.messages.filter(m => Number(m?.createdAt || 0) >= userJoinMs);
+        if (stripped.messages.length === 0) {
+          stripped.lastMessage = '';
+          stripped.lastMessageTime = '';
+          stripped.unreadCount = 0;
+        } else {
+          const lastM = stripped.messages[stripped.messages.length - 1];
+          stripped.lastMessage = lastM.isDeletedForEveryone
+            ? 'This message was deleted'
+            : (lastM.text || (Array.isArray(lastM.attachments) && lastM.attachments.length > 0 ? 'Attachment' : ''));
+          stripped.lastMessageTime = lastM.timestamp || stripped.lastMessageTime || '';
+        }
+      }
       if (!callerCanAuditMessages && Array.isArray(stripped.messages)) {
         stripped.messages = stripped.messages.map(m => {
           if (!m?.isDeletedForEveryone) return m;

@@ -578,26 +578,35 @@ export const CRMProvider = ({ children }) => {
         const json = await res.json();
         const remoteConvs = json.data || (Array.isArray(json) ? json : []);
         if (Array.isArray(remoteConvs) && remoteConvs.length > 0) {
-          const local = getCollection(KEYS.CONVERSATIONS) || [];
+          const currentOwnerId = String(currentUser?._id || currentUser?.id || '');
+          const cachedOwnerId = (() => { try { return localStorage.getItem('ems_conversations_owner') || ''; } catch { return ''; } })();
+          const isSameOwnerCache = Boolean(currentOwnerId && cachedOwnerId === currentOwnerId);
+          const local = isSameOwnerCache ? (getCollection(KEYS.CONVERSATIONS) || []) : [];
           const map = new Map();
 
           // Index remote channels & conversations from database
           remoteConvs.forEach(c => map.set(c.id, c));
 
-          // Deep merge local messages with remote messages so no messages are ever lost
+          // Deep merge local messages with remote messages ONLY if cache belongs to the same logged-in user
           let hasUnsynced = false;
           local.forEach(c => {
             if (!map.has(c.id)) {
-              map.set(c.id, c);
-              hasUnsynced = true;
+              if (c.type !== 'channel') {
+                map.set(c.id, c);
+                hasUnsynced = true;
+              }
             } else {
               const remote = map.get(c.id);
               const msgMap = new Map();
               (remote.messages || []).forEach(m => {
                 if (m.id) msgMap.set(m.id, m);
               });
+              const userJoinMs = (!canAuditEmployeeMessages(currentUser) && currentUser?.createdAt)
+                ? new Date(currentUser.createdAt).getTime()
+                : 0;
               (c.messages || []).forEach(m => {
                 if (m.id) {
+                  if (userJoinMs > 0 && Number(m.createdAt || 0) < userJoinMs) return;
                   if (!msgMap.has(m.id)) {
                     msgMap.set(m.id, m);
                     hasUnsynced = true;
@@ -621,6 +630,9 @@ export const CRMProvider = ({ children }) => {
 
           const merged = Array.from(map.values());
           saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(merged), { broadcast: false });
+          if (currentOwnerId) {
+            try { localStorage.setItem('ems_conversations_owner', currentOwnerId); } catch (_) {}
+          }
           setConversations(merged);
 
           if (hasUnsynced) {
