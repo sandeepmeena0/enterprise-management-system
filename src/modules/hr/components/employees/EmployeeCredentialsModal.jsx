@@ -24,7 +24,7 @@ import {
 import { useToast } from '../../../../shared/context/ToastContext';
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
 import { getCompanySettings } from '../../../../shared/services/companySettingsService';
-import { openOnboardingPdfWindow } from '../../utils/onboardingPdfGenerator';
+import { downloadOnboardingPdf } from '../../utils/onboardingPdfGenerator';
 
 export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
   const { addToast } = useToast();
@@ -114,7 +114,7 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
       String(targetEmp.systemRole || '').toLowerCase() === 'admin' ||
       String(empCode).toUpperCase().startsWith('ADM-')
     );
-    const opened = openOnboardingPdfWindow({
+    const fileName = downloadOnboardingPdf({
       companyName: companyCfg?.companyName || 'Inforag Technology',
       name,
       empCode,
@@ -129,9 +129,7 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
       loginUrl,
       isAdminAccount
     });
-    if (!opened) {
-      addToast('Popup blocked! Please allow popups to download Onboarding PDF.', 'warning');
-    }
+    addToast(`Downloaded ${fileName}`, 'success');
   };
 
   return (

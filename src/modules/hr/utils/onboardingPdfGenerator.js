@@ -1,17 +1,12 @@
 /**
  * @file onboardingPdfGenerator.js
- * @description Generates a clean, printable A4 Onboarding Welcome & Credentials PDF/Pass
- * containing login details and the step-by-step first-time CRM onboarding guide.
+ * @description Generates and immediately downloads a clean A4 Onboarding Welcome &
+ * Credentials PDF file with an automatic employee-specific filename.
  */
 
-const escapeHtml = (val) => String(val ?? '')
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
+import { jsPDF } from 'jspdf';
 
-export const openOnboardingPdfWindow = ({
+export const downloadOnboardingPdf = ({
   companyName = 'Inforag Technology',
   name = 'Team Member',
   empCode = 'EMP-001',
@@ -26,283 +21,183 @@ export const openOnboardingPdfWindow = ({
   loginUrl = '',
   isAdminAccount = false
 }) => {
-  const safeCompany = escapeHtml(companyName);
-  const safeName = escapeHtml(name);
-  const safeCode = escapeHtml(empCode);
-  const safeEmail = escapeHtml(email);
-  const safePass = escapeHtml(hasRealPassword ? password : 'Ask Admin / Use Reset Password');
-  const safeRole = escapeHtml(role);
-  const safeDept = escapeHtml(department);
-  const safeShift = escapeHtml(shiftTiming);
-  const safeJoin = escapeHtml(joiningDate || new Date().toISOString().slice(0, 10));
-  const safeMode = escapeHtml(workMode || 'Office / Remote');
-  const safeUrl = escapeHtml(loginUrl);
-  const cleanFileName = `${String(empCode || 'EMP').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${String(name || 'Employee').trim().replace(/[^a-zA-Z0-9_-]+/g, '_')}_Onboarding_Guide`;
-  const docTitle = escapeHtml(cleanFileName);
+  const safeCode = String(empCode || 'EMP').trim();
+  const safeName = String(name || 'Employee').trim();
+  const cleanFileName = `${safeCode.replace(/[^a-zA-Z0-9_-]+/g, '_')}_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Onboarding_Guide.pdf`;
+  const displayPass = hasRealPassword ? String(password) : 'Ask Admin / Use Reset Password';
+  const displayJoin = `${joiningDate || new Date().toISOString().slice(0, 10)} • ${workMode || 'Office / Remote'}`;
 
-  const kycStepHtml = isAdminAccount
-    ? `<li><strong>Direct CRM Access:</strong> Administrator accounts enter the CRM workspace directly without KYC document verification.</li>`
-    : `<li><strong>Upload KYC Documents:</strong> On your first login, upload <em>Passport Size Photo</em>, <em>Aadhaar Card (Front &amp; Back)</em>, <em>PAN Card</em>, and <em>Graduation / Higher Qualification Marksheet</em> (plus optional Resume &amp; Bank Passbook), then click <strong>Submit Documents for Approval</strong>.</li>
-       <li><strong>Admin Verification:</strong> Once Admin/HR verifies your documents, your full CRM dashboard &amp; modules unlock automatically.</li>`;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageWidth = 210;
+  const margin = 16;
+  const contentWidth = pageWidth - margin * 2;
+  let y = 18;
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>${docTitle}</title>
-  <style>
-    @page { size: A4; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      color: #0f172a;
-      margin: 0;
-      padding: 0;
-      background: #ffffff;
-      font-size: 12.5px;
-      line-height: 1.5;
-    }
-    .page {
-      max-width: 740px;
-      margin: 0 auto;
-      padding: 8px 4px;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2px solid #2563eb;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-    }
-    .brand { font-size: 20px; font-weight: 800; color: #1e3a8a; margin: 0; }
-    .subtitle { font-size: 12px; color: #475569; margin: 2px 0 0; }
-    .badge {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      font-weight: 700;
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-    .welcome {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-    }
-    .welcome h2 { margin: 0 0 4px; font-size: 15px; color: #0f172a; }
-    .welcome p { margin: 0; color: #475569; font-size: 12px; }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px 16px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-    }
-    .kv-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; font-weight: 700; }
-    .kv-val { font-size: 12.5px; font-weight: 700; color: #0f172a; margin-top: 1px; }
-    .creds-box {
-      background: #eff6ff;
-      border: 1.5px solid #93c5fd;
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 16px;
-    }
-    .creds-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: #1e3a8a;
-      margin: 0 0 10px;
-    }
-    .cred-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #ffffff;
-      border: 1px solid #dbeafe;
-      border-radius: 7px;
-      padding: 7px 10px;
-      margin-bottom: 7px;
-    }
-    .cred-row:last-child { margin-bottom: 0; }
-    .cred-key { font-size: 11.5px; font-weight: 600; color: #475569; }
-    .cred-val {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12.5px;
-      font-weight: 800;
-      color: #0f172a;
-      word-break: break-all;
-      text-align: right;
-    }
-    .steps-box {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
-    }
-    .steps-box h3 {
-      margin: 0 0 10px;
-      font-size: 13.5px;
-      font-weight: 800;
-      color: #0f172a;
-    }
-    .steps-box ol {
-      margin: 0;
-      padding-left: 18px;
-    }
-    .steps-box li {
-      margin-bottom: 8px;
-      color: #334155;
-      font-size: 12px;
-    }
-    .steps-box li:last-child { margin-bottom: 0; }
-    .note {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 11.5px;
-      color: #92400e;
-      margin-bottom: 14px;
-    }
-    .footer {
-      border-top: 1px solid #e2e8f0;
-      padding-top: 10px;
-      display: flex;
-      justify-content: space-between;
-      font-size: 10.5px;
-      color: #64748b;
-    }
-    .no-print {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .btn {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    @media print {
-      .no-print { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="page">
-    <div class="no-print">
-      <button class="btn" onclick="window.print()">Save as PDF / Print</button>
-    </div>
+  // ── Header ──
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(30, 58, 138);
+  doc.text(String(companyName || 'Inforag Technology'), margin, y);
 
-    <div class="header">
-      <div>
-        <h1 class="brand">${safeCompany}</h1>
-        <p class="subtitle">Employee Onboarding Pass &amp; CRM Quick-Start Guide</p>
-      </div>
-      <span class="badge">${safeCode}</span>
-    </div>
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Employee Onboarding Pass & CRM Quick-Start Guide', margin, y + 6);
 
-    <div class="welcome">
-      <h2>Welcome, ${safeName}!</h2>
-      <p>Your CRM &amp; HRMS workspace account has been created. Use the login credentials and onboarding steps below to get started.</p>
-    </div>
+  // Employee Code Badge
+  doc.setFillColor(239, 246, 255);
+  doc.setDrawColor(191, 219, 254);
+  doc.roundedRect(pageWidth - margin - 34, y - 5, 34, 9, 4, 4, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(29, 78, 216);
+  doc.text(safeCode, pageWidth - margin - 17, y + 1, { align: 'center' });
 
-    <div class="grid">
-      <div>
-        <div class="kv-label">Employee Name</div>
-        <div class="kv-val">${safeName}</div>
-      </div>
-      <div>
-        <div class="kv-label">Employee ID</div>
-        <div class="kv-val">${safeCode}</div>
-      </div>
-      <div>
-        <div class="kv-label">Role / Designation</div>
-        <div class="kv-val">${safeRole}</div>
-      </div>
-      <div>
-        <div class="kv-label">Department</div>
-        <div class="kv-val">${safeDept}</div>
-      </div>
-      <div>
-        <div class="kv-label">Work Shift</div>
-        <div class="kv-val">${safeShift}</div>
-      </div>
-      <div>
-        <div class="kv-label">Joining Date &amp; Mode</div>
-        <div class="kv-val">${safeJoin} • ${safeMode}</div>
-      </div>
-    </div>
+  y += 11;
+  doc.setDrawColor(37, 99, 235);
+  doc.setLineWidth(0.7);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
 
-    <div class="creds-box">
-      <div class="creds-title">Your CRM Login Credentials</div>
-      <div class="cred-row">
-        <span class="cred-key">Login Portal URL</span>
-        <span class="cred-val">${safeUrl}</span>
-      </div>
-      <div class="cred-row">
-        <span class="cred-key">Work Email (Login ID)</span>
-        <span class="cred-val">${safeEmail}</span>
-      </div>
-      <div class="cred-row">
-        <span class="cred-key">Employee ID (Alt Login)</span>
-        <span class="cred-val">${safeCode}</span>
-      </div>
-      <div class="cred-row">
-        <span class="cred-key">Login Password</span>
-        <span class="cred-val">${safePass}</span>
-      </div>
-    </div>
+  // ── Welcome Banner ──
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(margin, y, contentWidth, 18, 2.5, 2.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Welcome, ${safeName}!`, margin + 5, y + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Your CRM & HRMS workspace account is ready. Use the credentials and steps below to get started.', margin + 5, y + 13);
+  y += 24;
 
-    <div class="steps-box">
-      <h3>Step-by-Step Onboarding Process</h3>
-      <ol>
-        <li><strong>Sign In to CRM:</strong> Open <code>${safeUrl}</code> and sign in using your <strong>Work Email</strong> or <strong>Employee ID</strong> and the password above.</li>
-        ${kycStepHtml}
-        <li><strong>Change Password (Recommended):</strong> After entering the CRM, go to <strong>Settings &rarr; Security &amp; Password</strong> to set your own personal password.</li>
-        <li><strong>Daily Shift &amp; Task Tracking:</strong> Click <strong>Clock In</strong> when starting work, use <strong>Break</strong> for tea/lunch, start your assigned task timer while working, and click <strong>Clock Out</strong> at the end of your shift.</li>
-      </ol>
-    </div>
+  // ── Employee Details Grid ──
+  const gridHeight = 36;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(margin, y, contentWidth, gridHeight, 2.5, 2.5, 'FD');
 
-    <div class="note">
-      <strong>Security Note:</strong> Please keep this onboarding pass confidential and do not share your login password with anyone.
-    </div>
+  const drawField = (label, value, xPos, yPos) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(label.toUpperCase(), xPos, yPos);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(value || '-').slice(0, 40), xPos, yPos + 4.5);
+  };
 
-    <div class="footer">
-      <span>Generated by ${safeCompany} HRMS</span>
-      <span>${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-    </div>
-  </div>
-  <script>
-    window.addEventListener('load', function() {
-      setTimeout(function() { window.print(); }, 250);
-    });
-  </script>
-</body>
-</html>`;
+  const col1 = margin + 5;
+  const col2 = margin + contentWidth / 2 + 4;
+  drawField('Employee Name', safeName, col1, y + 6);
+  drawField('Employee ID', safeCode, col2, y + 6);
+  drawField('Role / Designation', role, col1, y + 17);
+  drawField('Department', department, col2, y + 17);
+  drawField('Work Shift', shiftTiming, col1, y + 28);
+  drawField('Joining Date & Mode', displayJoin, col2, y + 28);
+  y += gridHeight + 7;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const blobUrl = URL.createObjectURL(blob);
-  const win = window.open(blobUrl, '_blank', 'width=840,height=920');
-  if (!win) {
-    URL.revokeObjectURL(blobUrl);
-    return false;
-  }
-  setTimeout(() => {
-    try { URL.revokeObjectURL(blobUrl); } catch (_) {}
-  }, 60000);
-  return true;
+  // ── Login Credentials Box ──
+  const credsRows = [
+    ['Login Portal URL', String(loginUrl || '')],
+    ['Work Email (Login ID)', String(email || '')],
+    ['Employee ID (Alt Login)', safeCode],
+    ['Login Password', displayPass]
+  ];
+  const credsBoxHeight = 14 + credsRows.length * 10.5;
+  doc.setFillColor(239, 246, 255);
+  doc.setDrawColor(147, 197, 253);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(margin, y, contentWidth, credsBoxHeight, 2.5, 2.5, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(30, 58, 138);
+  doc.text('Your CRM Login Credentials', margin + 5, y + 7.5);
+
+  let cy = y + 12;
+  credsRows.forEach(([k, v]) => {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(219, 234, 254);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin + 5, cy, contentWidth - 10, 8.5, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(k, margin + 8, cy + 5.5);
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(v || '-'), pageWidth - margin - 8, cy + 5.5, { align: 'right' });
+    cy += 10.2;
+  });
+  y += credsBoxHeight + 7;
+
+  // ── Step-by-Step Onboarding Process ──
+  const steps = isAdminAccount
+    ? [
+        `1. Sign In to CRM: Open ${loginUrl} and sign in using your Work Email or Employee ID with the password above.`,
+        '2. Direct CRM Access: Administrator accounts enter the CRM workspace directly without KYC document verification.',
+        '3. Change Password (Recommended): Go to Settings -> Security & Password to set your own personal password.',
+        '4. Daily Shift & Task Tracking: Click Clock In when starting work, use Break for tea/lunch, start your assigned task timer while working, and click Clock Out at shift end.'
+      ]
+    : [
+        `1. Sign In to CRM: Open ${loginUrl} and sign in using your Work Email or Employee ID with the password above.`,
+        '2. Upload KYC Documents: On first login, upload Passport Size Photo, Aadhaar Card (Front & Back), PAN Card, and Graduation / Higher Qualification Marksheet (plus optional Resume & Bank Passbook), then click Submit Documents for Approval.',
+        '3. Admin Verification: Once Admin/HR verifies your documents, your full CRM dashboard & modules unlock automatically.',
+        '4. Change Password (Recommended): After entering the CRM, go to Settings -> Security & Password to set your own personal password.',
+        '5. Daily Shift & Task Tracking: Click Clock In when starting work, use Break for tea/lunch, start your assigned task timer while working, and click Clock Out at the end of your shift.'
+      ];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  const wrappedSteps = steps.map(s => doc.splitTextToSize(s, contentWidth - 12));
+  const totalStepLines = wrappedSteps.reduce((sum, lines) => sum + lines.length, 0);
+  const stepsBoxHeight = 14 + totalStepLines * 4.6 + wrappedSteps.length * 2.4;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(margin, y, contentWidth, stepsBoxHeight, 2.5, 2.5, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Step-by-Step Onboarding Process', margin + 5, y + 7.5);
+
+  let sy = y + 14;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(51, 65, 85);
+  wrappedSteps.forEach(lines => {
+    doc.text(lines, margin + 6, sy);
+    sy += lines.length * 4.6 + 2.4;
+  });
+  y += stepsBoxHeight + 7;
+
+  // ── Security Note ──
+  doc.setFillColor(255, 251, 235);
+  doc.setDrawColor(253, 230, 138);
+  doc.roundedRect(margin, y, contentWidth, 12, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(146, 64, 14);
+  doc.text('Security Note: Keep this onboarding pass confidential and do not share your login password with anyone.', margin + 5, y + 7.3);
+
+  // ── Footer ──
+  doc.setDrawColor(226, 232, 240);
+  doc.line(margin, 280, pageWidth - margin, 280);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Generated by ${companyName} HRMS`, margin, 285);
+  doc.text(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), pageWidth - margin, 285, { align: 'right' });
+
+  doc.save(cleanFileName);
+  return cleanFileName;
 };
