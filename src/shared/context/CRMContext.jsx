@@ -2483,7 +2483,11 @@ export const CRMProvider = ({ children }) => {
         fetch(`${API_BASE}/conversations/${conversationId}/read`, {
           method: 'PUT',
           headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ userId: currentUser?._id || currentUser?.employeeCode })
+          body: JSON.stringify({
+            userId: currentUser?._id || currentUser?.id || currentUser?.employeeCode,
+            userCode: currentUser?.employeeCode || '',
+            userEmail: currentUser?.email || ''
+          })
         }).catch(() => { });
       } catch (err) { }
     }

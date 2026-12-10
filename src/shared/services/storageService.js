@@ -295,9 +295,22 @@ export const syncDatabaseToStorage = async () => {
                 });
                 localStorage.setItem(key, JSON.stringify(Array.from(tMap.values())));
               } else if (key === KEYS.CONVERSATIONS) {
-                // Sanitize conversations and deduplicate messages mirrored from MongoDB
+                // Sanitize conversations, deduplicate messages, and preserve local readBy entries
+                const existingConvs = getCollection(KEYS.CONVERSATIONS) || [];
+                const existingReadMap = new Map();
+                existingConvs.forEach(ec => {
+                  if (!ec || !Array.isArray(ec.messages)) return;
+                  const mMap = new Map();
+                  ec.messages.forEach(em => {
+                    if (em?.id && Array.isArray(em.readBy) && em.readBy.length > 0) {
+                      mMap.set(String(em.id), em.readBy);
+                    }
+                  });
+                  if (ec.id && mMap.size > 0) existingReadMap.set(String(ec.id), mMap);
+                });
                 const cleanConvs = (Array.isArray(data) ? data : []).map(c => {
                   if (!c || !Array.isArray(c.messages)) return c;
+                  const localReads = existingReadMap.get(String(c.id));
                   const seen = new Set();
                   const uniqueMsgs = [];
                   for (const m of c.messages) {
@@ -305,7 +318,11 @@ export const syncDatabaseToStorage = async () => {
                     const mKey = m.id || `${m.senderId || ''}_${m.createdAt || ''}_${m.text || ''}`;
                     if (!seen.has(mKey)) {
                       seen.add(mKey);
-                      uniqueMsgs.push(m);
+                      const prevReadBy = localReads && m.id ? localReads.get(String(m.id)) : null;
+                      const mergedReadBy = prevReadBy
+                        ? Array.from(new Set([...(Array.isArray(m.readBy) ? m.readBy : []), ...prevReadBy]))
+                        : m.readBy;
+                      uniqueMsgs.push(mergedReadBy ? { ...m, readBy: mergedReadBy } : m);
                     }
                   }
                   return { ...c, messages: uniqueMsgs };

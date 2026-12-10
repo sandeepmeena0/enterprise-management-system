@@ -513,40 +513,44 @@ exports.sendMessage = async (req, res) => {
 exports.markAsRead = async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.headers['x-user-id'] || req.body?.userId || req.user?.id || req.user?._id;
-    const userCode = req.headers['x-user-code'] || req.user?.employeeCode;
-    const userEmail = req.headers['x-user-email'] || req.user?.email;
-    if (!userId && !userCode) {
+    const userId = req.body?.userId || req.headers['x-user-id'] || req.user?._id || req.user?.id;
+    const userCode = req.body?.userCode || req.headers['x-user-code'] || req.user?.employeeCode;
+    const userEmail = req.body?.userEmail || req.headers['x-user-email'] || req.user?.email;
+    if (!userId && !userCode && !userEmail) {
       return res.status(400).json({ success: false, message: 'User ID is required' });
     }
 
-    const conv = await Conversation.findOne({ id });
+    const conv = await Conversation.findOne({ id }).lean();
     if (!conv) {
       return res.status(404).json({ success: false, message: 'Conversation not found' });
     }
 
     const identifiers = [userId, userCode, userEmail].filter(Boolean).map(x => String(x).toLowerCase().trim());
     let updated = false;
+    const nextMessages = Array.isArray(conv.messages) ? conv.messages.map(msg => {
+      const readBy = Array.isArray(msg.readBy) ? [...msg.readBy] : [];
+      const hasRead = readBy.some(r => identifiers.includes(String(r).toLowerCase().trim()));
+      if (!hasRead) {
+        if (userId) readBy.push(String(userId));
+        if (userCode && String(userCode) !== String(userId)) readBy.push(String(userCode));
+        if (userEmail && String(userEmail) !== String(userId)) readBy.push(String(userEmail).toLowerCase());
+        updated = true;
+        return { ...msg, readBy };
+      }
+      return msg;
+    }) : [];
 
-    if (Array.isArray(conv.messages)) {
-      conv.messages.forEach(msg => {
-        if (!Array.isArray(msg.readBy)) msg.readBy = [];
-        const hasRead = msg.readBy.some(r => identifiers.includes(String(r).toLowerCase().trim()));
-        if (!hasRead) {
-          if (userId) msg.readBy.push(String(userId));
-          if (userCode && String(userCode) !== String(userId)) msg.readBy.push(String(userCode));
-          updated = true;
-        }
-      });
-    }
-
+    let savedConv = conv;
     if (updated) {
-      conv.markModified('messages');
-      await conv.save();
-      emitConversationEvent(conv, 'chat:conversation:updated', { conversation: conv });
+      savedConv = await Conversation.findOneAndUpdate(
+        { id },
+        { $set: { messages: nextMessages } },
+        { new: true }
+      ).lean() || { ...conv, messages: nextMessages };
+      emitConversationEvent(savedConv, 'chat:conversation:updated', { conversation: savedConv });
     }
 
-    res.json({ success: true, data: conv });
+    res.json({ success: true, data: savedConv });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
