@@ -5704,12 +5704,16 @@ export const WorkProvider = ({ children }) => {
     try {
       const idStr = String(id || '');
       if (idStr.startsWith('synth_')) {
-        const m = idStr.match(/^synth_(\d{4}-\d{2}-\d{2})_([^_]+)_(.+)$/);
+        const m = idStr.match(/^synth_(\d{4}-\d{2}-\d{2})_(.+)$/);
         if (m) {
-          const [, synthDate, synthTaskId, synthCanonicalKey] = m;
+          const [, synthDate, rest] = m;
           const allTasks = getCollection(KEYS.TASKS) || [];
-          const targetTask = allTasks.find(t => String(t._id || t.id) === String(synthTaskId));
+          const targetTask = allTasks.find(t => {
+            const tid = String(t._id || t.id || '');
+            return tid && rest.startsWith(`${tid}_`);
+          });
           if (targetTask) {
+            const synthCanonicalKey = rest.slice(String(targetTask._id || targetTask.id).length + 1);
             const nextAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
             if (nextAssigneeSessions[synthCanonicalKey] && typeof nextAssigneeSessions[synthCanonicalKey] === 'object') {
               const nextWorkerMap = { ...nextAssigneeSessions[synthCanonicalKey] };
