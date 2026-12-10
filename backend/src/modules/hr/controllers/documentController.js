@@ -33,8 +33,6 @@ const canReviewOnboardingDocs = (u) => Boolean(
   u && (
     isReviewerAdmin(u) ||
     u.systemRole === 'hr' ||
-    u.systemRole === 'team_leader' ||
-    String(u.role || '').toLowerCase().includes('lead') ||
     u.permissions?.manageDocuments ||
     u.permissions?.manageEmployees ||
     u.permissions?.documentation

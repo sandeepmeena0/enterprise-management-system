@@ -185,14 +185,10 @@ const createLeave = asyncHandler(async (req, res) => {
     leaveData.employeeRole = leaveData.employeeRole || employee.role;
     leaveData.employeeAvatar = leaveData.employeeAvatar || employee.avatar || '';
   } else if (!leaveData.employee || !mongoose.Types.ObjectId.isValid(leaveData.employee)) {
-    const firstEmp = await Employee.findOne();
-    if (firstEmp) {
-      leaveData.employee = firstEmp._id;
-      leaveData.employeeId = leaveData.employeeId || firstEmp._id.toString();
-      leaveData.employeeName = leaveData.employeeName || firstEmp.name;
-      leaveData.employeeCode = leaveData.employeeCode || firstEmp.employeeCode;
-      leaveData.employeeRole = leaveData.employeeRole || firstEmp.role;
-    }
+    return res.status(400).json({
+      success: false,
+      message: 'Unable to identify employee for this leave request.'
+    });
   }
 
   if (!leaveData.durationText) {

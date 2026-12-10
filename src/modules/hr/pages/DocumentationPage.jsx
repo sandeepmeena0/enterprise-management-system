@@ -34,7 +34,7 @@ const formatTotalBytes = (bytes = 0) => {
 };
 
 export const DocumentationPage = () => {
-  const { employees = [], refreshData } = useHR();
+  const { employees = [], loadData: refreshData } = useHR();
   const { currentUser } = useAuth();
   const { addToast } = useToast();
 

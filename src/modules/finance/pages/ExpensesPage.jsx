@@ -42,7 +42,7 @@ export const ExpensesPage = () => {
   const { addToast } = useToast();
 
   const perms = useMemo(() => getUserModulePermissions(currentUser), [currentUser]);
-  const canApprove = useMemo(() => isAdmin(currentUser), [currentUser]);
+  const canApprove = useMemo(() => canApproveExpenses(currentUser), [currentUser]);
   const canExport = useMemo(() => canExportData(currentUser, 'expenses'), [currentUser]);
   const canViewAllExpenses = useMemo(() => {
     if (isAdmin(currentUser)) return true;

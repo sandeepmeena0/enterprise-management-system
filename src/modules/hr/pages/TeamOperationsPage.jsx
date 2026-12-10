@@ -160,7 +160,7 @@ export const TeamOperationsPage = () => {
     let isMounted = true;
     const fetchTelemetry = async () => {
       try {
-        hrService.flushPendingAttendance().catch(() => {});
+        hrService.syncPendingAttendance().catch(() => {});
         const res = await hrService.getLiveTelemetry(todayStr);
         // hrService.fetchWithFallback already unwraps json.data, so support both res.data and direct map!
         const telemMap = (res && res.data && typeof res.data === 'object' && !Array.isArray(res.data))

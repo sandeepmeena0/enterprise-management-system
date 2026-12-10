@@ -99,7 +99,9 @@ exports.updateExpense = asyncHandler(async (req, res) => {
     u.isSuperAdmin ||
     u.isDelegatedAdmin ||
     u.systemRole === 'admin' ||
+    u.systemRole === 'hr' ||
     String(u.employeeCode || '').toUpperCase() === 'ADM-001' ||
+    u.permissions?.approveExpenses === true ||
     u.permissions?.allAccess
   ));
   const isOwner = Boolean(u && (

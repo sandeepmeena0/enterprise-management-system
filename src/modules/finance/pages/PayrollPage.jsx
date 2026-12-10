@@ -61,7 +61,7 @@ export const PayrollPage = () => {
   const { addToast } = useToast();
 
   const effectiveUser = currentUser || authUser;
-  const isPrivileged = canAccessModule(effectiveUser, 'payroll') || canAccessModule(effectiveUser, 'finance');
+  const isPrivileged = canAccessModule(effectiveUser, 'payroll');
   const canManageSalaries = useMemo(() => canManagePayroll(effectiveUser), [effectiveUser]);
   const canExport = useMemo(() => canExportData(effectiveUser, 'payroll'), [effectiveUser]);
 
@@ -346,7 +346,7 @@ export const PayrollPage = () => {
             <div>
               <span className="text-slate-500 dark:text-slate-400">Net Payable:</span>{' '}
               <strong className="text-emerald-600 dark:text-emerald-400">₹{netTakeHome.toLocaleString('en-IN')}</strong>{' '}
-              <span className="text-[11px] text-slate-400">({isCurrentMonthDisbursed ? 'Disbursed' : 'Pending'})</span>
+              <span className="text-[11px] text-slate-400">({isEmployeeDisbursed(myEmp) ? 'Disbursed' : 'Pending'})</span>
             </div>
             <span className="text-slate-200 dark:text-slate-700">|</span>
             <div>
@@ -532,7 +532,7 @@ export const PayrollPage = () => {
         p.totalLopDays,
         p.totalLopDeduction,
         p.netSalary,
-        `"${isCurrentMonthDisbursed ? 'Disbursed' : 'Pending'}"`
+        `"${isEmployeeDisbursed(emp) ? 'Disbursed' : 'Pending'}"`
       ].join(',');
     });
     const cfg = getCompanySettings();
@@ -644,7 +644,7 @@ export const PayrollPage = () => {
           </div>
         </div>
         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          Active Payees: <strong className="text-purple-700 dark:text-purple-400">{employees.length}</strong>
+          Active Payees: <strong className="text-purple-700 dark:text-purple-400">{activePayrollEmployees.length}</strong>
         </div>
       </div>
 
@@ -788,7 +788,7 @@ export const PayrollPage = () => {
                       {p.reimbursementTotal > 0 && (
                         <button
                           type="button"
-                          onClick={() => setSelectedPayslipData({ employee: emp, payroll: p })}
+                          onClick={() => { setActiveEmployeeForPayslip(emp); setIsPayslipOpen(true); }}
                           className="text-[10px] font-semibold text-blue-600 dark:text-sky-400 hover:underline bg-transparent border-0 p-0 cursor-pointer"
                           title={p.reimbursementItems.map(i => `${i.itemName}: ₹${i.amount}`).join('\n')}
                         >

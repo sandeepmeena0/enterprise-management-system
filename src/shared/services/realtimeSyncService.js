@@ -445,6 +445,23 @@ if (typeof window !== 'undefined') {
     } catch (_) {}
   });
 
+  subscribeSocketEvent('chat:conversation:deleted', (data) => {
+    try {
+      const convId = String(data?.conversationId || data?.id || '');
+      if (!convId) return;
+      const rawConvs = localStorage.getItem(KEYS.CONVERSATIONS);
+      const convList = rawConvs ? JSON.parse(rawConvs) : [];
+      if (Array.isArray(convList)) {
+        const nextList = convList.filter(c => String(c.id || c._id) !== convId);
+        if (nextList.length !== convList.length) {
+          localStorage.setItem(KEYS.CONVERSATIONS, JSON.stringify(nextList));
+        }
+      }
+      window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.CONVERSATIONS, remote: true } }));
+      window.dispatchEvent(new CustomEvent('ems_remote_sync', { detail: { key: KEYS.CONVERSATIONS, action: 'delete', conversationId: convId } }));
+    } catch (_) {}
+  });
+
   // 📡 Real-time CRM, Work & HR Entity Synchronization across ALL devices (0ms latency)
   subscribeSocketEvent('lead:updated', (data) => applySingleItemMutation(KEYS.LEADS, data, 'leadCode'));
   subscribeSocketEvent('ticket:updated', (data) => applySingleItemMutation(KEYS.TICKETS, data, 'ticketCode'));

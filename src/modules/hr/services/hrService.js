@@ -1424,7 +1424,7 @@ export const hrService = {
   },
 
   async flushAndRefreshTelemetry(dateStr) {
-    await this.flushPendingAttendance().catch(() => {});
+    await this.syncPendingAttendance().catch(() => {});
     return this.getLiveTelemetry(dateStr);
   },
 

@@ -5702,8 +5702,37 @@ export const WorkProvider = ({ children }) => {
 
   const deleteTimesheet = async (id) => {
     try {
+      const idStr = String(id || '');
+      if (idStr.startsWith('synth_')) {
+        const m = idStr.match(/^synth_(\d{4}-\d{2}-\d{2})_([^_]+)_(.+)$/);
+        if (m) {
+          const [, synthDate, synthTaskId, synthCanonicalKey] = m;
+          const allTasks = getCollection(KEYS.TASKS) || [];
+          const targetTask = allTasks.find(t => String(t._id || t.id) === String(synthTaskId));
+          if (targetTask) {
+            const nextAssigneeSessions = { ...(targetTask.assigneeSessions || {}) };
+            if (nextAssigneeSessions[synthCanonicalKey] && typeof nextAssigneeSessions[synthCanonicalKey] === 'object') {
+              const nextWorkerMap = { ...nextAssigneeSessions[synthCanonicalKey] };
+              delete nextWorkerMap[synthDate];
+              nextAssigneeSessions[synthCanonicalKey] = nextWorkerMap;
+            }
+            const nextDailySessions = { ...(targetTask.dailySessions || {}) };
+            if (Object.keys(nextAssigneeSessions).length <= 1) {
+              delete nextDailySessions[synthDate];
+            }
+            await workService.updateTask(targetTask._id || targetTask.id, {
+              assigneeSessions: nextAssigneeSessions,
+              dailySessions: nextDailySessions
+            });
+          }
+        }
+        addToast('Timesheet entry removed', 'info');
+        await loadWorkData();
+        return;
+      }
+
       const allTs = getCollection(KEYS.TIMESHEETS) || [];
-      const entryToDelete = allTs.find(ts => String(ts._id) === String(id));
+      const entryToDelete = allTs.find(ts => String(ts._id) === idStr);
       await workService.deleteTimesheet(id);
 
       if (entryToDelete && (entryToDelete.taskId || entryToDelete.taskCode)) {

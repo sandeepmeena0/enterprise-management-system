@@ -717,7 +717,7 @@ export const MessagesPage = () => {
               convId: pending.conversationId,
               startedAt: pending.startedAt || Date.now()
             };
-            setActiveScreenShare(sessionData);
+            setStoredScreenShare(sessionData);
             watchScreenShare(activeConv, sessionData);
           }
         }

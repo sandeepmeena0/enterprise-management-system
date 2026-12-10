@@ -1631,7 +1631,18 @@ export const TimerProvider = ({ children }) => {
         setCurrentBreakSeconds(activeBreakSecs);
         localStorage.setItem(`ems_timer_${userKey}_current_break_seconds`, activeBreakSecs.toString());
 
-        const threshold = BREAK_THRESHOLDS[breakType] || (20 * 60);
+        const threshold = (() => {
+          if (customBreakLimitMinutes > 0) return customBreakLimitMinutes * 60;
+          const cfg = getCompanySettings();
+          const bt = String(breakType || '').toLowerCase();
+          if (bt.includes('lunch') && Number(cfg?.lunchDurationMinutes) > 0) {
+            return Number(cfg.lunchDurationMinutes) * 60;
+          }
+          if ((bt.includes('tea') || bt.includes('coffee')) && Number(cfg?.teaBreakMinutes) > 0) {
+            return Number(cfg.teaBreakMinutes) * 60;
+          }
+          return BREAK_THRESHOLDS[breakType] || (20 * 60);
+        })();
         if (activeBreakSecs >= threshold && !breakReminderSent) {
           setBreakReminderSent(true);
           addToast({
@@ -2645,7 +2656,7 @@ export const TimerProvider = ({ children }) => {
   /**
    * Clock Out Handler
    */
-  const handleClockOut = () => {
+  const handleClockOut = async () => {
     if (!isClockedIn) {
       addToast({ title: 'Not Clocked In', message: 'You are not currently clocked in. Please clock in first.', type: 'warning' });
       return;
@@ -2655,7 +2666,7 @@ export const TimerProvider = ({ children }) => {
     const logoutStr = getIstTimeString(new Date(logoutTs));
 
     if (isOnBreak) {
-      resumeFromBreak();
+      await resumeFromBreak();
     }
 
     // Execute canonical unified shift clock-out

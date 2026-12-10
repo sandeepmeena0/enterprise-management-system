@@ -69,7 +69,7 @@ const getMonthlyAttendance = asyncHandler(async (req, res) => {
   }
 
   // Tenant scoping: non-admin can only see own attendance
-  const isPrivileged = req.user?.isAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.permissions?.viewAllAttendance || req.user?.permissions?.allAccess || req.user?.permissions?.liveOperations || req.user?.permissions?.teamoperations;
+  const isPrivileged = req.user?.isAdmin || req.user?.isDelegatedAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.systemRole === 'hr' || req.user?.permissions?.viewAllAttendance || req.user?.permissions?.allAccess || req.user?.permissions?.liveOperations || req.user?.permissions?.teamoperations;
 
   if (!isPrivileged) {
     const myId = req.user?.id || req.user?._id;
@@ -252,7 +252,20 @@ const markAttendance = asyncHandler(async (req, res) => {
   const targetEmpRole = empDoc ? empDoc.role : (req.body.employeeRole || 'Team Member');
   const targetEmpAvatar = empDoc ? empDoc.avatar : (req.body.employeeAvatar || '');
 
-  const isPrivileged = req.user?.isAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.permissions?.editAttendance || req.user?.permissions?.allAccess;
+  const isPrivileged = req.user?.isAdmin || req.user?.isDelegatedAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.systemRole === 'hr' || req.user?.permissions?.editAttendance || req.user?.permissions?.allAccess;
+  if (!isPrivileged && req.user) {
+    const myId = String(req.user.id || req.user._id || '');
+    const myCode = String(req.user.employeeCode || '').toUpperCase();
+    const isSelfTarget =
+      (myId && String(targetEmpId) === myId) ||
+      (myCode && String(targetEmpCode || '').toUpperCase() === myCode);
+    if (!isSelfTarget || isAdminOverride) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You can only mark your own attendance.'
+      });
+    }
+  }
   const adminActorId = req.user?.id || req.user?._id || markedBy || 'ADMIN';
   const adminActorCode = req.user?.employeeCode || '';
   const rawAdminName = req.user?.name || markedBy || 'HR Administrator';
@@ -525,7 +538,7 @@ const getAttendanceByDate = asyncHandler(async (req, res) => {
   const mongoose = require('mongoose');
 
   const query = { date: targetDate };
-  const isPrivileged = req.user?.isAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.permissions?.viewAllAttendance || req.user?.permissions?.liveOperations || req.user?.permissions?.teamoperations || req.user?.permissions?.allAccess;
+  const isPrivileged = req.user?.isAdmin || req.user?.isDelegatedAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.systemRole === 'hr' || req.user?.permissions?.viewAllAttendance || req.user?.permissions?.liveOperations || req.user?.permissions?.teamoperations || req.user?.permissions?.allAccess;
   if (!isPrivileged) {
     const myId = req.user?.id || req.user?._id;
     const myCode = req.user?.employeeCode;
@@ -666,7 +679,20 @@ const createAuditLog = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'employeeId is required' });
   }
 
-  const isPrivileged = req.user?.isAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.permissions?.editAttendance || req.user?.permissions?.allAccess;
+  const isPrivileged = req.user?.isAdmin || req.user?.isDelegatedAdmin || req.user?.role === 'admin' || req.user?.role === 'hr' || req.user?.systemRole === 'admin' || req.user?.systemRole === 'hr' || req.user?.permissions?.editAttendance || req.user?.permissions?.allAccess;
+  if (!isPrivileged && req.user) {
+    const myId = String(req.user.id || req.user._id || '');
+    const myCode = String(req.user.employeeCode || '').toUpperCase();
+    const isSelfTarget =
+      (myId && String(targetEmpId) === myId) ||
+      (myCode && String(targetEmpCode || '').toUpperCase() === myCode);
+    if (!isSelfTarget || isAdminOverride) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You can only mark your own attendance.'
+      });
+    }
+  }
   const isAdminOverride = !!auditData.isAdminOverride || (isPrivileged && auditData.actor === 'admin');
 
   // Sanitize employee field - must be valid Mongo ObjectId or omitted

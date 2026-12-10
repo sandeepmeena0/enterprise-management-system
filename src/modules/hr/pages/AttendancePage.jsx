@@ -367,7 +367,7 @@ export const AttendancePage = () => {
   const validPresenceLogs = currentMonthRecords.filter(a => a.date <= todayStr);
   const totalWorkingHoursSum = validPresenceLogs.reduce((sum, a) => sum + (parseFloat(a.totalWorkingHours) || 0), 0);
   const effectiveDays = fullDaysPresent + (halfDayCount * 0.5);
-  const employeeMultiplier = (canViewAllAttendance && effectiveEmployeeId === 'all') ? (employees.length || 1) : 1;
+  const employeeMultiplier = (canViewAllAttendance && effectiveEmployeeId === 'all') ? (targetEmployees.length || 1) : 1;
   const totalExpectedWorkingDays = workingDaysCount * employeeMultiplier;
   const attendanceRate = totalExpectedWorkingDays > 0 ? Math.min(100, +((effectiveDays / totalExpectedWorkingDays) * 100).toFixed(1)) : 0;
   const avgDailyHours = totalPresentCount > 0 ? (totalWorkingHoursSum / totalPresentCount).toFixed(1) : '0.0';

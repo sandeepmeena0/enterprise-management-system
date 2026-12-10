@@ -1199,6 +1199,7 @@ export const CRMProvider = ({ children }) => {
           }
 
           activeTimerTask = activeTimer;
+          liveActiveTimerSecs = dayPortion;
 
           const timesheetsForThisTask = matchingTimesheets
             .filter(ts => (activeTimer.taskId && String(ts.taskId) === String(activeTimer.taskId)) || (activeTimer.taskCode && ts.taskCode && String(ts.taskCode).trim().toLowerCase() === String(activeTimer.taskCode).trim().toLowerCase()) || (activeTimer.title && ts.taskTitle && String(ts.taskTitle).trim().toLowerCase() === String(activeTimer.title).trim().toLowerCase()))
@@ -2626,7 +2627,7 @@ export const CRMProvider = ({ children }) => {
     return true;
   };
 
-  const updateChannelMembers = (channelId, newMembers = []) => {
+  const updateChannelMembers = async (channelId, newMembers = []) => {
     if (!channelId) return;
     const currentConvs = getCollection(KEYS.CONVERSATIONS);
     const idx = currentConvs.findIndex(c => c.id === channelId);
@@ -2637,6 +2638,15 @@ export const CRMProvider = ({ children }) => {
     saveCollection(KEYS.CONVERSATIONS, currentConvs);
     setConversations([...currentConvs]);
     window.dispatchEvent(new CustomEvent('hrms_storage_change', { detail: { key: KEYS.CONVERSATIONS } }));
+
+    try {
+      await fetch(`${API_BASE}/conversations/${encodeURIComponent(channelId)}/members`, {
+        method: 'PATCH',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ members: finalMembers })
+      });
+    } catch (_) {}
+
     addToast('Channel members updated successfully!', 'success');
   };
 

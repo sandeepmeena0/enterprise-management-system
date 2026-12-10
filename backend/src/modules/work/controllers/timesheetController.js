@@ -474,7 +474,9 @@ exports.updateTimesheet = async (req, res, next) => {
     // Recalculate associated task hours if linked to task
     if (saved.task || saved.taskId) {
       const taskId = saved.task || saved.taskId;
-      const task = await Task.findById(taskId);
+      const task = mongoose.Types.ObjectId.isValid(taskId)
+        ? await Task.findById(taskId)
+        : await Task.findOne({ taskCode: String(taskId) });
       if (task) {
         const allTaskTimesheets = await Timesheet.find({
           $or: [{ task: task._id }, { taskId: task._id.toString() }, ...(task.taskCode ? [{ taskCode: task.taskCode }] : [])]

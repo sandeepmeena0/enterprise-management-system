@@ -1801,6 +1801,9 @@ export const getUserModulePermissions = (user) => {
     if (rawMap) {
       const parsed = JSON.parse(rawMap);
       const userKey = user._id || user.employeeCode || user.email;
+      if (parsed[role]) {
+        Object.assign(basePerms, parsed[role]);
+      }
       if (user._id && parsed[String(user._id)]) {
         Object.assign(basePerms, parsed[String(user._id)]);
       } else if (user.employeeCode && parsed[String(user.employeeCode)]) {
@@ -1809,9 +1812,6 @@ export const getUserModulePermissions = (user) => {
         Object.assign(basePerms, parsed[String(user.email).toLowerCase()]);
       } else if (userKey && parsed[userKey]) {
         Object.assign(basePerms, parsed[userKey]);
-      }
-      if (parsed[role]) {
-        Object.assign(basePerms, parsed[role]);
       }
     }
   } catch (e) {
