@@ -72,7 +72,8 @@ const DEFAULT_ROLES = [
   'HR Operations Manager',
   'Accountant / Finance Executive',
   'Operations & IT Support Executive',
-  'General Manager'
+  'General Manager',
+  'Administrator'
 ];
 
 const STEPS = [
@@ -212,12 +213,24 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   const handleSystemRoleChange = (newRole) => {
     const defaultPerms = DEFAULT_MODULE_PERMISSIONS[newRole] || DEFAULT_MODULE_PERMISSIONS.team_member;
     const nextCode = getNextAvailableCode(newRole, formData.department);
+    const autoRoleBySystem = {
+      admin: 'Administrator',
+      hr: 'HR Manager',
+      team_leader: 'Team Leader'
+    };
     setFormData(prev => {
       const curCode = String(prev.employeeCode || '').trim();
       const isAutoPattern = !curCode || /^(EMP|ADM|DEV|DM|HR|SLS|FIN)-\d+$/i.test(curCode);
+      const curRoleTrim = String(prev.role || '').trim();
+      const isAutoFilledRole = !curRoleTrim || ['Administrator', 'HR Manager', 'Team Leader'].includes(curRoleTrim);
+      const nextRoleLabel = newRole === 'admin'
+        ? 'Administrator'
+        : (isAutoFilledRole ? (autoRoleBySystem[newRole] || '') : prev.role);
       return {
         ...prev,
         systemRole: newRole,
+        role: nextRoleLabel,
+        department: newRole === 'admin' ? 'Management & Administration' : (prev.department === 'Management & Administration' ? 'IT & Software Development' : prev.department),
         employeeCode: isAutoPattern ? nextCode : prev.employeeCode,
         permissions: { ...defaultPerms }
       };
@@ -372,7 +385,8 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
 
   const validateAll = () => {
     if (!validateStep1()) return false;
-    if (!formData.role.trim()) {
+    const resolvedRole = formData.role.trim() || (formData.systemRole === 'admin' ? 'Administrator' : '');
+    if (!resolvedRole) {
       addToast('Please select or type a Role / Designation.', 'error');
       setActiveStep(2);
       return false;
@@ -421,7 +435,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
         ...formData,
         name: formData.name.trim(),
         email: formData.email.trim(),
-        role: formData.role.trim(),
+        role: formData.role.trim() || (formData.systemRole === 'admin' ? 'Administrator' : ''),
         employeeCode: empCode,
         onboardingStatus: (formData.systemRole === 'admin' || hasPreDocs) ? 'approved' : 'pending_documents',
         shiftTiming: formData.shiftTiming || liveDefaultShift,
@@ -579,6 +593,37 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
           {/* STEP 1: BASIC & LOGIN */}
           {activeStep === 1 && (
             <div className="flex flex-col gap-3.5">
+              {checkIsAdmin(currentUser) && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Account Type *
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => handleTrackSelect(formData.department === 'Management & Administration' ? 'IT & Software Development' : formData.department, 'team_member')}
+                      className={`py-2 px-3 rounded-md text-xs font-bold border-0 cursor-pointer transition-all ${
+                        formData.systemRole !== 'admin'
+                          ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
+                          : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
+                    >
+                      👤 Employee (EMP ID)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTrackSelect('Management & Administration', 'admin')}
+                      className={`py-2 px-3 rounded-md text-xs font-bold border-0 cursor-pointer transition-all ${
+                        formData.systemRole === 'admin'
+                          ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm'
+                          : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      }`}
+                    >
+                      👑 Administrator (ADM ID)
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
