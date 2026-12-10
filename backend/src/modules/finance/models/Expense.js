@@ -16,9 +16,20 @@ const ExpenseSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'Expense price is required']
     },
+    amount: {
+      type: Number
+    },
     category: {
       type: String,
       default: 'Office Supplies'
+    },
+    purchasedFrom: {
+      type: String,
+      default: ''
+    },
+    purchaseDate: {
+      type: String,
+      default: ''
     },
     status: {
       type: String,
@@ -37,11 +48,31 @@ const ExpenseSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    employeeCode: {
+      type: String,
+      default: ''
+    },
     employeeName: {
       type: String,
       default: 'Administrator'
     },
+    employeeAvatar: {
+      type: String,
+      default: ''
+    },
+    paidBy: {
+      type: String,
+      default: ''
+    },
+    description: {
+      type: String,
+      default: ''
+    },
     notes: {
+      type: String,
+      default: ''
+    },
+    billAttachment: {
       type: String,
       default: ''
     },
@@ -49,6 +80,9 @@ const ExpenseSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    createdById: { type: String, default: '' },
+    createdByCode: { type: String, default: '' },
+    createdByName: { type: String, default: '' },
     approvedBy: { type: String, default: '' },
     approvedById: { type: String, default: '' },
     approvedByCode: { type: String, default: '' },
