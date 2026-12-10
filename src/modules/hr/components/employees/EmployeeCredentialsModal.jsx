@@ -108,28 +108,32 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
     }, 2000);
   };
 
-  const handleDownloadOnboardingPdf = () => {
+  const handleDownloadOnboardingPdf = async () => {
     const isAdminAccount = Boolean(
       targetEmp.isAdmin ||
       String(targetEmp.systemRole || '').toLowerCase() === 'admin' ||
       String(empCode).toUpperCase().startsWith('ADM-')
     );
-    const fileName = downloadOnboardingPdf({
-      companyName: companyCfg?.companyName || 'Inforag Technology',
-      name,
-      empCode,
-      email,
-      password: resolvedPassword || '',
-      hasRealPassword,
-      role,
-      department,
-      shiftTiming,
-      joiningDate: targetEmp.joiningDate || '',
-      workMode: targetEmp.workMode || '',
-      loginUrl,
-      isAdminAccount
-    });
-    addToast(`Downloaded ${fileName}`, 'success');
+    try {
+      const fileName = await downloadOnboardingPdf({
+        companyName: companyCfg?.companyName || 'Inforag Technology',
+        name,
+        empCode,
+        email,
+        password: resolvedPassword || '',
+        hasRealPassword,
+        role,
+        department,
+        shiftTiming,
+        joiningDate: targetEmp.joiningDate || '',
+        workMode: targetEmp.workMode || '',
+        loginUrl,
+        isAdminAccount
+      });
+      addToast(`Downloaded ${fileName}`, 'success');
+    } catch (err) {
+      addToast('Failed to generate Onboarding PDF. Please try again.', 'error');
+    }
   };
 
   return (
