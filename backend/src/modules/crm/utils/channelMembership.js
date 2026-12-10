@@ -128,9 +128,9 @@ const resolveChannelMembers = (conv, activeEmployees = []) => {
     if (!included && isAllChannel) {
       included = true;
     } else if (!included && isItChannel) {
-      included = isPrivilegedOversight(emp) || isEmployeeInTrack(emp, 'it');
+      included = isPrivilegedOversight(emp) || isEmployeeInTrack(emp, 'it') || isEmployeeInTrack(emp, 'marketing');
     } else if (!included && isMarketingChannel) {
-      included = isPrivilegedOversight(emp) || isEmployeeInTrack(emp, 'marketing');
+      included = isPrivilegedOversight(emp) || isEmployeeInTrack(emp, 'marketing') || isEmployeeInTrack(emp, 'it');
     }
 
     if (included) {

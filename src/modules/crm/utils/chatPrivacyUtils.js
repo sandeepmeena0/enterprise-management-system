@@ -8,7 +8,7 @@
  * 4. Unread messages are computed per-user and per-conversation.
  */
 
-import { isHRorAdmin, isTeamLeader, normalizeDepartmentGroup } from '../../../shared/utils/permissionUtils';
+import { isHRorAdmin, normalizeDepartmentGroup } from '../../../shared/utils/permissionUtils';
 
 /**
  * Check if a conversation is visible to the given user.
@@ -37,22 +37,30 @@ export const isConversationVisibleToUser = (conv, user) => {
     }
 
     const myGroup = normalizeDepartmentGroup(user);
-    const isConnectedDeliveryLead = isTeamLeader(user) && (myGroup === 'dev' || myGroup === 'dm');
+    const isDevOrDmMember =
+      myGroup === 'dev' ||
+      myGroup === 'dm' ||
+      myDept.includes('dev') ||
+      myDept.includes('it') ||
+      myDept.includes('software') ||
+      myDept.includes('tech') ||
+      myDept.includes('eng') ||
+      myDept.includes('marketing') ||
+      myDept.includes('content') ||
+      myDept.includes('seo') ||
+      myDept.includes('smm') ||
+      myDept.includes('design') ||
+      myDept.includes('growth') ||
+      myDept.includes('sales');
 
-    // IT & Tech channel: visible to IT/Dev staff + HR/Admin + Connected DM TL
+    // IT & Tech channel: visible to IT/Dev & connected DM staff + HR/Admin
     if (chId === 'channel_it_dev' || chName.includes('it') || chName.includes('dev') || chName.includes('software')) {
-      if (isPrivileged || isConnectedDeliveryLead || myGroup === 'dev' || myDept.includes('dev') || myDept.includes('it') || myDept.includes('software') || myDept.includes('tech') || myDept.includes('eng')) {
-        return true;
-      }
-      return false;
+      return Boolean(isPrivileged || isDevOrDmMember);
     }
 
-    // Digital Marketing channel: visible to Marketing/Growth staff + HR/Admin + Connected Dev TL
+    // Digital Marketing channel: visible to Marketing/Growth & connected Dev/IT staff + HR/Admin
     if (chId === 'channel_marketing' || chName.includes('marketing') || chName.includes('growth') || chName.includes('seo') || chName.includes('smm')) {
-      if (isPrivileged || isConnectedDeliveryLead || myGroup === 'dm' || myDept.includes('marketing') || myDept.includes('content') || myDept.includes('seo') || myDept.includes('design') || myDept.includes('sales')) {
-        return true;
-      }
-      return false;
+      return Boolean(isPrivileged || isDevOrDmMember);
     }
 
     // Custom channels
