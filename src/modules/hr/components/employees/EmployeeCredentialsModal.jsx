@@ -19,8 +19,7 @@ import {
   ShieldCheck,
   Building,
   Calendar,
-  Lock,
-  Share2
+  Lock
 } from 'lucide-react';
 import { useToast } from '../../../../shared/context/ToastContext';
 import { API_BASE, getAuthHeaders } from '../../../../shared/config/apiConfig';
@@ -107,31 +106,6 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
     setTimeout(() => {
       setCopiedField(null);
     }, 2000);
-  };
-
-  const handleCopyAll = () => {
-    const histSummary = passwordHistory.length > 0
-      ? `\n📜 Past Passwords Archived: ${passwordHistory.length} previous record(s)`
-      : '';
-    const fullText = `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🏢 Inforag Management System — Employee Login Pass
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👤 Employee:  ${name}
-🆔 Employee ID: ${empCode}
-💼 Role:        ${role} (${department})
-⏰ Shift:       ${shiftTiming}
-🌐 Login Portal:${loginUrl}
-📧 Work Email:  ${email}
-🔑 Password:    ${password}${histSummary}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-⚠️ Note: Super Admin retains audit access to all credentials & password revision history.`;
-
-    navigator.clipboard.writeText(fullText);
-    setCopiedField('all');
-    addToast('Full login pass copied to clipboard! Ready to share.', 'success');
-    setTimeout(() => {
-      setCopiedField(null);
-    }, 2500);
   };
 
   const handleDownloadOnboardingPdf = () => {
@@ -410,34 +384,23 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-between flex-wrap gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end flex-wrap gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={handleDownloadOnboardingPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-sm shadow-blue-500/25 transition-colors border-0"
             >
               <FileDown size={14} />
               Onboarding PDF
             </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyAll}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-sm shadow-blue-500/25 transition-colors"
-              >
-                {copiedField === 'all' ? <Check size={14} /> : <Share2 size={14} />}
-                {copiedField === 'all' ? 'Copied Full Pass!' : 'Copy Full Pass'}
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer transition-colors"
-              >
-                Done
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer transition-colors"
+            >
+              Done
+            </button>
           </div>
         </div>
       </div>
