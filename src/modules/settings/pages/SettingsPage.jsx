@@ -20,7 +20,6 @@ import { SecuritySettingsTab } from '../components/SecuritySettingsTab';
 import { CompanyBrandingTab } from '../components/CompanyBrandingTab';
 import { ShiftSettingsTab } from '../components/ShiftSettingsTab';
 import { EmployeePermissionsTab } from '../components/EmployeePermissionsTab';
-import { useTimer } from '../../../shared/context/TimerContext';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useHR } from '../../hr/context/HRContext';
 import { useToast } from '../../../shared/context/ToastContext';
@@ -29,7 +28,6 @@ import { playTimerChime } from '../../../shared/utils/soundUtils';
 import { getCompanySettings } from '../../../shared/services/companySettingsService';
 
 export const SettingsPage = () => {
-  const { timeString, isClockedIn, isOnBreak } = useTimer();
   const { currentUser, setCurrentUser } = useAuth();
   const { updateEmployee } = useHR();
   const { addToast } = useToast();
@@ -136,20 +134,11 @@ export const SettingsPage = () => {
               ? 'Work Shift & Timing Policy'
               : 'Company Profile & Legal Branding'}
           </h1>
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-            Settings
-          </span>
-        </div>
-
-        {/* Live Work Clock */}
-        <div className="flex items-center gap-2 py-1 px-2.5 sm:px-3 bg-slate-50 dark:bg-slate-800 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 shrink-0">
-          <span className={`w-1.5 h-1.5 rounded-full ${!isClockedIn ? 'bg-slate-400' : isOnBreak ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-          <span className="font-mono">{timeString || '00:00:00'}</span>
         </div>
       </div>
 
       {/* ── Two-Column Settings Layout ── */}
-      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4 md:gap-[18px] bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 sm:p-4 min-h-[500px] shadow-xs">
+      <div className="grid grid-cols-1 md:grid-cols-[255px_1fr] gap-4 md:gap-[18px] bg-white dark:bg-slate-900 rounded-[10px] border border-slate-200 dark:border-slate-800 p-3 sm:p-4 min-h-[500px] shadow-xs">
 
         {/* ── Left Sidebar Menu ── */}
         <div className="border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800 pb-3 md:pb-0 md:pr-[18px] flex flex-col gap-2.5 md:gap-4 overflow-hidden">

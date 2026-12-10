@@ -308,9 +308,7 @@ export const ManagePermissionsModal = ({ isOpen, onClose, employee }) => {
         delete safePerms.allAccess;
         delete safePerms.isDelegatedAdmin;
       }
-      const nextSystemRole = isFullAdminGrant
-        ? 'admin'
-        : (employee.systemRole === 'admin' ? 'team_member' : (employee.systemRole || 'team_member'));
+      const preservedSystemRole = employee.systemRole || 'team_member';
 
       // 1. Save to global permissions map
       setUserPermissions(userKey, safePerms);
@@ -327,7 +325,6 @@ export const ManagePermissionsModal = ({ isOpen, onClose, employee }) => {
           permissions: safePerms,
           isDelegatedAdmin: isFullAdminGrant,
           delegationExpiresAt: isFullAdminGrant ? (employee.delegationExpiresAt || null) : null,
-          systemRole: nextSystemRole,
           permissionsGrantedBy: actorLabel,
           permissionsGrantedById: currentUser?._id ? String(currentUser._id) : '',
           permissionsGrantedByCode: currentUser?.employeeCode || '',
@@ -337,7 +334,6 @@ export const ManagePermissionsModal = ({ isOpen, onClose, employee }) => {
         await updateEmployee(employee._id, {
           ...employee,
           isDelegatedAdmin: isFullAdminGrant,
-          systemRole: nextSystemRole,
           permissions: safePerms,
           permissionsGrantedBy: actorLabel,
           permissionsGrantedById: currentUser?._id ? String(currentUser._id) : '',
@@ -354,7 +350,7 @@ export const ManagePermissionsModal = ({ isOpen, onClose, employee }) => {
         permissions: safePerms,
         isDelegatedAdmin: isFullAdminGrant,
         delegationExpiresAt: isFullAdminGrant ? (employee.delegationExpiresAt || null) : null,
-        systemRole: nextSystemRole
+        systemRole: preservedSystemRole
       };
 
       broadcastSyncEvent('PERMISSIONS_UPDATED', syncPayload);

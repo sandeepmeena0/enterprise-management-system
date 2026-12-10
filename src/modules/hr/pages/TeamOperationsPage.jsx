@@ -66,7 +66,8 @@ export const TeamOperationsPage = () => {
   const { startConversation } = useCRM();
   const { addToast } = useToast();
 
-  const isPrivileged = isHRorAdmin || checkIsHRorAdmin(currentUser) || checkIsAdmin(currentUser) || currentUser?.isDelegatedAdmin;
+  const userPerms = getUserModulePermissions(currentUser);
+  const isPrivileged = isHRorAdmin || checkIsHRorAdmin(currentUser) || checkIsAdmin(currentUser) || currentUser?.isDelegatedAdmin || Boolean(userPerms?.liveOperations || userPerms?.teamoperations || userPerms?.viewAllAttendance || userPerms?.allAccess);
   const isTeamLeadScoped = useMemo(() => !isPrivileged && checkIsTeamLeader(currentUser), [isPrivileged, currentUser]);
   // Strict Force Clock-Out & Shift Control permission check (view-only Live Ops users CANNOT control others!)
   const hasShiftControlPermission = useMemo(() => canForceClockOut(currentUser), [currentUser]);
