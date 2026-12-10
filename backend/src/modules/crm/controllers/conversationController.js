@@ -186,9 +186,9 @@ const SEED_CHANNELS = [
 
 const stripHeavyAttachmentData = (convObj, isLite) => {
   if (!convObj || !Array.isArray(convObj.messages)) return convObj;
-  // Cap messages per conversation to latest 40 messages to save RAM and bandwidth
-  if (convObj.messages.length > 40) {
-    convObj.messages = convObj.messages.slice(-40);
+  // Cap messages per conversation to latest 200 messages (call logs & text are tiny; heavy attachments are stripped below)
+  if (convObj.messages.length > 200) {
+    convObj.messages = convObj.messages.slice(-200);
   }
   convObj.messages = convObj.messages.map(m => {
     if (!m || !Array.isArray(m.attachments) || m.attachments.length === 0) return m;

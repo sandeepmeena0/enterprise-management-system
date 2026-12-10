@@ -626,7 +626,7 @@ export const CRMProvider = ({ children }) => {
           if (hasUnsynced) {
             fetch(`${API_BASE}/conversations/sync-batch`, {
               method: 'POST',
-              headers: getAuthHeaders(),
+              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({ conversations: stripHeavyMediaForStorage(merged) })
             }).catch(() => { });
           }
@@ -2477,20 +2477,20 @@ export const CRMProvider = ({ children }) => {
       currentConvs[idx].unreadCount = 0;
       saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(currentConvs), { broadcast: false });
       setConversations([...currentConvs]);
-
-      // Persist read status to MongoDB Atlas database
-      try {
-        fetch(`${API_BASE}/conversations/${conversationId}/read`, {
-          method: 'PUT',
-          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            userId: currentUser?._id || currentUser?.id || currentUser?.employeeCode,
-            userCode: currentUser?.employeeCode || '',
-            userEmail: currentUser?.email || ''
-          })
-        }).catch(() => { });
-      } catch (err) { }
     }
+
+    // Always persist read status to MongoDB Atlas database when opening a conversation
+    try {
+      fetch(`${API_BASE}/conversations/${conversationId}/read`, {
+        method: 'PUT',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          userId: currentUser?._id || currentUser?.id || currentUser?.employeeCode,
+          userCode: currentUser?.employeeCode || '',
+          userEmail: currentUser?.email || ''
+        })
+      }).catch(() => { });
+    } catch (err) { }
   };
 
   const createChannel = ({ name, description = '', category = 'general', members = ['all'] }) => {

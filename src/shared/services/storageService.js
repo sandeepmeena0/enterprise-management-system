@@ -410,7 +410,7 @@ export const pruneExcessStorage = () => {
         if (Array.isArray(convs)) {
           const trimmed = convs.map(c => ({
             ...c,
-            messages: Array.isArray(c.messages) ? c.messages.slice(-30) : []
+            messages: Array.isArray(c.messages) ? c.messages.slice(-150) : []
           }));
           localStorage.setItem(KEYS.CONVERSATIONS, JSON.stringify(trimmed));
         }

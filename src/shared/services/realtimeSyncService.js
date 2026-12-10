@@ -387,7 +387,21 @@ if (typeof window !== 'undefined') {
           if (!Array.isArray(convList)) convList = [];
           const idx = convList.findIndex(c => c.id === conv.id);
           if (idx !== -1) {
-            convList[idx] = { ...convList[idx], ...conv };
+            const prevMsgs = Array.isArray(convList[idx].messages) ? convList[idx].messages : [];
+            const prevReadById = new Map();
+            prevMsgs.forEach(pm => {
+              if (pm?.id && Array.isArray(pm.readBy) && pm.readBy.length > 0) {
+                prevReadById.set(String(pm.id), pm.readBy);
+              }
+            });
+            const nextMsgs = Array.isArray(conv.messages)
+              ? conv.messages.map(nm => {
+                const prevR = nm?.id ? prevReadById.get(String(nm.id)) : null;
+                if (!prevR) return nm;
+                return { ...nm, readBy: Array.from(new Set([...(Array.isArray(nm.readBy) ? nm.readBy : []), ...prevR])) };
+              })
+              : prevMsgs;
+            convList[idx] = { ...convList[idx], ...conv, messages: nextMsgs };
           } else {
             convList.unshift(conv);
           }
