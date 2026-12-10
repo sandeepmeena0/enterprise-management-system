@@ -53,12 +53,12 @@ const isDocAccessibleToUser = (doc, u) => {
   if (['Company Policy', 'Handbook'].includes(doc.docType)) return true;
   const myId = String(u._id || u.id || '');
   const myCode = String(u.employeeCode || '').toUpperCase();
-  const myName = String(u.name || '').trim().toLowerCase();
-  return (
-    (myId && (String(doc.employeeId) === myId || String(doc.uploadedById) === myId)) ||
-    (myCode && String(doc.employeeCode || '').toUpperCase() === myCode) ||
-    (myName && String(doc.employeeName || '').trim().toLowerCase() === myName)
-  );
+  const docEmpId = String(doc.employeeId || '').trim();
+  const docUploaderId = String(doc.uploadedById || '').trim();
+  if (docEmpId || docUploaderId) {
+    return Boolean(myId && (docEmpId === myId || docUploaderId === myId));
+  }
+  return Boolean(myCode && String(doc.employeeCode || '').toUpperCase() === myCode);
 };
 
 // ─── GET /api/documents ──────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ exports.getDocuments = asyncHandler(async (req, res) => {
       { docType: { $in: ['Company Policy', 'Handbook'] } }
     ];
     if (myId) orClauses.push({ employeeId: myId }, { uploadedById: myId });
-    if (myCode) orClauses.push({ employeeCode: myCode });
+    if (myCode) orClauses.push({ employeeCode: myCode, employeeId: { $in: [null, ''] } });
     filter = { $or: orClauses };
   }
 
@@ -479,7 +479,7 @@ exports.decideEmployeeOnboarding = asyncHandler(async (req, res) => {
 
     await Document.updateMany(
       {
-        $or: [{ employeeId: String(emp._id) }, { employeeCode: emp.employeeCode }],
+        $or: [{ employeeId: String(emp._id) }, { employeeCode: emp.employeeCode, employeeId: { $in: [null, ''] } }],
         status: 'pending'
       },
       {

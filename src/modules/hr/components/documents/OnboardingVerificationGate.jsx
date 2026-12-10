@@ -27,7 +27,7 @@ const REQUIRED_DOCS = [
 export const OnboardingVerificationGate = ({ user }) => {
   const { logout } = useAuth();
   const { addToast } = useToast();
-  const docsCacheKey = `ems_onboarding_docs_${String(user?.employeeCode || user?._id || 'me').toUpperCase()}`;
+  const docsCacheKey = `ems_onboarding_docs_${String(user?._id || user?.id || user?.employeeCode || 'me').toUpperCase()}`;
 
   const [docs, setDocs] = useState(() => {
     try {
@@ -65,7 +65,12 @@ export const OnboardingVerificationGate = ({ user }) => {
         .then(async (docsRes) => {
           if (docsRes.ok) {
             const dJson = await docsRes.json();
-            const list = Array.isArray(dJson?.data) ? dJson.data : [];
+            const myId = String(user?._id || user?.id || '');
+            const list = (Array.isArray(dJson?.data) ? dJson.data : []).filter((d) => {
+              const docEmpId = String(d?.employeeId || '').trim();
+              if (myId && docEmpId) return docEmpId === myId;
+              return true;
+            });
             setDocs(list);
             try { localStorage.setItem(docsCacheKey, JSON.stringify(list)); } catch (_) {}
             setLoading(false);
@@ -73,7 +78,7 @@ export const OnboardingVerificationGate = ({ user }) => {
         })
         .catch(() => {});
 
-      const empPromise = fetch(`${API_BASE}/employees/${encodeURIComponent(user?.employeeCode || user?._id || '')}`, {
+      const empPromise = fetch(`${API_BASE}/employees/${encodeURIComponent(user?._id || user?.id || user?.employeeCode || '')}`, {
         headers: getAuthHeaders(),
         cache: 'no-store'
       })
@@ -153,9 +158,10 @@ export const OnboardingVerificationGate = ({ user }) => {
 
     const handleDocumentUpdate = (e) => {
       const item = e?.detail?.item;
+      const itemEmpId = String(item?.employeeId || '').trim();
       if (item && (
-        (myId && String(item.employeeId || '') === myId) ||
-        (myCode && String(item.employeeCode || '').toUpperCase() === myCode)
+        (myId && itemEmpId === myId) ||
+        (!itemEmpId && myCode && String(item.employeeCode || '').toUpperCase() === myCode)
       )) {
         setDocs(prev => {
           const idStr = String(item._id || item.id || '');

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Employee = require('../models/Employee');
+const Document = require('../models/Document');
 const asyncHandler = require('../../../shared/middleware/asyncHandler');
 const { hashPassword, isPasswordHashed, encryptVaultSecret, decryptVaultSecret, sanitizeEmployeeForResponse } = require('../../../shared/utils/authCrypto');
 const { getIstDateString } = require('../../../shared/utils/dateUtils');
@@ -603,6 +604,17 @@ const deleteEmployee = asyncHandler(async (req, res) => {
   }
 
   await Employee.deleteOne({ _id: employee._id });
+  try {
+    const empIdStr = String(employee._id);
+    const docOr = [{ employeeId: empIdStr }, { uploadedById: empIdStr }];
+    if (employee.employeeCode) {
+      docOr.push({ employeeCode: String(employee.employeeCode).toUpperCase(), employeeId: { $in: [null, ''] } });
+    }
+    await Document.deleteMany({
+      docType: { $nin: ['Company Policy', 'Handbook'] },
+      $or: docOr
+    });
+  } catch (_) {}
   try {
     const { emitToAll, emitToUser } = require('../../../shared/socket/socketManager');
     emitToAll('employee:updated', { action: 'delete', id: String(employee._id), employeeCode: employee.employeeCode });
