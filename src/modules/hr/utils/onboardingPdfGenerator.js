@@ -37,7 +37,8 @@ export const openOnboardingPdfWindow = ({
   const safeJoin = escapeHtml(joiningDate || new Date().toISOString().slice(0, 10));
   const safeMode = escapeHtml(workMode || 'Office / Remote');
   const safeUrl = escapeHtml(loginUrl);
-  const docTitle = `${safeCode}_${safeName.replace(/\s+/g, '_')}_Onboarding_Guide`;
+  const cleanFileName = `${String(empCode || 'EMP').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${String(name || 'Employee').trim().replace(/[^a-zA-Z0-9_-]+/g, '_')}_Onboarding_Guide`;
+  const docTitle = escapeHtml(cleanFileName);
 
   const kycStepHtml = isAdminAccount
     ? `<li><strong>Direct CRM Access:</strong> Administrator accounts enter the CRM workspace directly without KYC document verification.</li>`
@@ -293,10 +294,15 @@ export const openOnboardingPdfWindow = ({
 </body>
 </html>`;
 
-  const win = window.open('', '_blank', 'width=840,height=920');
-  if (!win) return false;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  const win = window.open(blobUrl, '_blank', 'width=840,height=920');
+  if (!win) {
+    URL.revokeObjectURL(blobUrl);
+    return false;
+  }
+  setTimeout(() => {
+    try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+  }, 60000);
   return true;
 };
