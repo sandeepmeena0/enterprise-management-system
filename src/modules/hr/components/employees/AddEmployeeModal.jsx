@@ -102,6 +102,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   const [newRoleInput, setNewRoleInput] = useState('');
 
   const [preUploadedDocs, setPreUploadedDocs] = useState([]);
+  const step3EnteredAtRef = React.useRef(0);
 
   const companySettings = getCompanySettings();
   const companyDefaultShift = `${companySettings.shiftStartTime || '10:00 AM'} - ${companySettings.shiftEndTime || '07:00 PM'}`;
@@ -153,7 +154,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
       name: '',
       employeeCode: '',
       email: '',
-      password: generateRandomPassword(),
+      password: 'emp123',
       role: '',
       systemRole: 'team_member',
       department: 'IT & Software Development',
@@ -192,22 +193,31 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (isOpen) {
       setActiveStep(1);
-      const existingCodes = new Set(
-        (employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim().toLowerCase()).filter(Boolean)
-      );
+      step3EnteredAtRef.current = 0;
       const live = getCompanySettings();
       const defShift = `${live.shiftStartTime || '10:00 AM'} - ${live.shiftEndTime || '07:00 PM'}`;
-      setFormData(prev => {
-        const prevCode = String(prev.employeeCode || '').trim();
-        const shouldRegen = !prevCode || existingCodes.has(prevCode.toLowerCase());
-        return {
-          ...prev,
-          employeeCode: shouldRegen ? getNextAvailableCode(prev.systemRole || 'team_member', prev.department) : prev.employeeCode,
-          password: prev.password || generateRandomPassword(),
-          shiftTiming: prev.shiftTiming || defShift
-        };
-      });
+      setFormData(prev => ({
+        ...prev,
+        password: prev.password || 'emp123',
+        shiftTiming: prev.shiftTiming || defShift
+      }));
     }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const existingCodes = new Set(
+      (employees || []).map(e => String(e.employeeCode || e.employeeId || '').trim().toLowerCase()).filter(Boolean)
+    );
+    setFormData(prev => {
+      const prevCode = String(prev.employeeCode || '').trim();
+      const shouldRegen = !prevCode || existingCodes.has(prevCode.toLowerCase());
+      if (!shouldRegen) return prev;
+      return {
+        ...prev,
+        employeeCode: getNextAvailableCode(prev.systemRole || 'team_member', prev.department)
+      };
+    });
   }, [isOpen, employees]);
 
   const handleSystemRoleChange = (newRole) => {
@@ -383,8 +393,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
     return true;
   };
 
-  const validateAll = () => {
-    if (!validateStep1()) return false;
+  const validateStep2 = () => {
     const resolvedRole = formData.role.trim() || (formData.systemRole === 'admin' ? 'Administrator' : '');
     if (!resolvedRole) {
       addToast('Please select or type a Role / Designation.', 'error');
@@ -405,13 +414,31 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
     return true;
   };
 
+  const validateAll = () => {
+    if (!validateStep1()) return false;
+    if (!validateStep2()) return false;
+    return true;
+  };
+
   const handleNextStep = () => {
     if (activeStep === 1 && !validateStep1()) return;
-    setActiveStep(s => Math.min(3, s + 1));
+    if (activeStep === 2 && !validateStep2()) return;
+    setActiveStep(s => {
+      const next = Math.min(3, s + 1);
+      if (next === 3) step3EnteredAtRef.current = Date.now();
+      return next;
+    });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (activeStep < 3) {
+      handleNextStep();
+      return;
+    }
+    if (step3EnteredAtRef.current && Date.now() - step3EnteredAtRef.current < 400) {
+      return;
+    }
     if (!validateAll()) return;
 
     try {
@@ -573,6 +600,8 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                 type="button"
                 onClick={() => {
                   if (step.id > 1 && !validateStep1()) return;
+                  if (step.id > 2 && !validateStep2()) return;
+                  if (step.id === 3) step3EnteredAtRef.current = Date.now();
                   setActiveStep(step.id);
                 }}
                 className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold border-0 cursor-pointer transition-all ${isActive
@@ -1121,23 +1150,24 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
             </div>
 
             <div className="flex items-center gap-2">
-              {activeStep < 3 && (
+              {activeStep < 3 ? (
                 <button
                   type="button"
                   onClick={handleNextStep}
-                  className="btn btn-outline inline-flex items-center gap-1"
+                  className="btn btn-primary inline-flex items-center gap-1"
                   disabled={isSubmitting}
                 >
                   Next <ChevronRight size={14} />
                 </button>
+              ) : (
+                <button
+                  type="submit"
+                  className={`btn btn-primary ${isCodeDuplicate || isEmailDuplicate ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                  disabled={isSubmitting || isCodeDuplicate || isEmailDuplicate}
+                >
+                  {isSubmitting ? 'Registering...' : 'Register Employee'}
+                </button>
               )}
-              <button
-                type="submit"
-                className={`btn btn-primary ${isCodeDuplicate || isEmailDuplicate ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                disabled={isSubmitting || isCodeDuplicate || isEmailDuplicate}
-              >
-                {isSubmitting ? 'Registering...' : 'Register Employee'}
-              </button>
             </div>
           </div>
         </form>
