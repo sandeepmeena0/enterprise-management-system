@@ -2489,6 +2489,15 @@ export const CRMProvider = ({ children }) => {
           userCode: currentUser?.employeeCode || '',
           userEmail: currentUser?.email || ''
         })
+      }).then(async (res) => {
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json?.data?.id) {
+            const latest = getCollection(KEYS.CONVERSATIONS) || [];
+            const next = latest.map(c => (c.id === json.data.id ? { ...c, ...json.data } : c));
+            saveCollection(KEYS.CONVERSATIONS, stripHeavyMediaForStorage(next), { broadcast: false });
+          }
+        }
       }).catch(() => { });
     } catch (err) { }
   };

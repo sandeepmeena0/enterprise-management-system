@@ -230,6 +230,12 @@ export const getUnreadCountForUser = (conv, currentUser) => {
     const senderCode = String(msg.senderCode || '').toLowerCase();
     const senderEmail = String(msg.senderEmail || '').toLowerCase();
 
+    // Ignore static channel seed welcome messages so old 2024 init banners never ghost-trigger unread badges
+    const msgIdStr = String(msg.id || '').toLowerCase();
+    if (['msg_gen_init', 'msg_it_init', 'msg_mkt_init', 'msg_ann_init'].includes(msgIdStr)) {
+      return false;
+    }
+
     // Ignore messages sent by me
     if ((myId && sender === myId) || (myCode && senderCode === myCode) || (myEmail && senderEmail === myEmail)) {
       return false;
