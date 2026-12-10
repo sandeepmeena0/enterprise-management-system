@@ -1,7 +1,7 @@
 /**
  * @file onboardingPdfGenerator.js
- * @description Generates and immediately downloads a clean, airy A4 Onboarding Welcome &
- * Credentials PDF file with an automatic employee-specific filename.
+ * @description Generates and immediately downloads a corporate-grade A4 Onboarding Welcome
+ * & Credentials PDF with an automatic employee-specific filename.
  */
 
 import { jsPDF } from 'jspdf';
@@ -23,99 +23,131 @@ export const downloadOnboardingPdf = ({
 }) => {
   const safeCode = String(empCode || 'EMP').trim();
   const safeName = String(name || 'Employee').trim();
+  const safeCompany = String(companyName || 'Inforag Technology').trim();
   const cleanFileName = `${safeCode.replace(/[^a-zA-Z0-9_-]+/g, '_')}_${safeName.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Onboarding_Guide.pdf`;
   const displayPass = hasRealPassword ? String(password) : 'Ask Admin / Use Reset Password';
-  const displayJoin = `${joiningDate || new Date().toISOString().slice(0, 10)}  •  ${workMode || 'Office / Remote'}`;
+  const displayJoin = `${joiningDate || new Date().toISOString().slice(0, 10)}  |  ${workMode || 'Office / Remote'}`;
+  const issuedDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = 210;
-  const margin = 20;
+  const margin = 18;
   const contentWidth = pageWidth - margin * 2;
-  let y = 22;
 
-  // ── Clean Header ──
+  // ── 1. Top Corporate Accent Bar ──
+  doc.setFillColor(30, 58, 138);
+  doc.rect(0, 0, pageWidth, 4, 'F');
+
+  let y = 18;
+
+  // ── 2. Letterhead Header ──
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(30, 64, 175);
-  doc.text(String(companyName || 'Inforag Technology'), margin, y);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
-  doc.text('Employee Onboarding Pass & Quick-Start Guide', margin, y + 5.5);
-
-  // Subtle ID pill
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(pageWidth - margin - 28, y - 4.5, 28, 7.5, 3, 3, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(51, 65, 85);
-  doc.text(safeCode, pageWidth - margin - 14, y + 0.5, { align: 'center' });
-
-  y += 10;
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.4);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 10;
-
-  // ── Welcome Intro (Clean, No Heavy Box) ──
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
+  doc.setFontSize(17);
   doc.setTextColor(15, 23, 42);
-  doc.text(`Welcome, ${safeName}`, margin, y);
+  doc.text(safeCompany, margin, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(37, 99, 235);
+  doc.text('EMPLOYEE ONBOARDING & ACCESS PASS', margin, y + 5.5);
+
+  // Right side metadata
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(30, 58, 138);
+  doc.text(safeCode, pageWidth - margin, y, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Issued: ${issuedDate}`, pageWidth - margin, y + 5.5, { align: 'right' });
+
+  y += 10;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 9;
+
+  // ── 3. Formal Welcome Salutation ──
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Welcome to ${safeCompany}, ${safeName}`, margin, y);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
-  doc.text('Your CRM workspace account is ready. Below are your login credentials and onboarding steps.', margin, y + 5.5);
-  y += 14;
+  doc.setTextColor(71, 85, 105);
+  const introText = doc.splitTextToSize(
+    'Your official CRM & HRMS account has been provisioned. Please review your profile details, login credentials, and onboarding checklist below to begin.',
+    contentWidth
+  );
+  doc.text(introText, margin, y + 5.5);
+  y += 5.5 + introText.length * 4.5 + 5;
 
-  // ── Employee Details (Minimalist 2-Col Card) ──
-  doc.setFillColor(248, 250, 252);
-  doc.roundedRect(margin, y, contentWidth, 34, 2.5, 2.5, 'F');
+  // ── 4. Employee Profile Table ──
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, y, contentWidth, 7.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.8);
+  doc.setTextColor(51, 65, 85);
+  doc.text('EMPLOYEE PROFILE', margin + 4, y + 5);
 
-  const drawField = (label, value, xPos, yPos) => {
+  y += 7.5;
+  const profileHeight = 31;
+  doc.setFillColor(255, 255, 255);
+  doc.rect(margin, y, contentWidth, profileHeight, 'FD');
+
+  // Subtle center divider
+  const midX = margin + contentWidth / 2;
+  doc.setDrawColor(226, 232, 240);
+  doc.line(midX, y, midX, y + profileHeight);
+
+  const drawCell = (label, val, x, cy) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text(label, xPos, yPos);
+    doc.text(label, x, cy);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.setTextColor(30, 41, 59);
-    doc.text(String(value || '-').slice(0, 38), xPos, yPos + 4.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(val || '-').slice(0, 38), x, cy + 4.3);
   };
 
-  const col1 = margin + 6;
-  const col2 = margin + contentWidth / 2 + 4;
-  drawField('Full Name', safeName, col1, y + 6.5);
-  drawField('Employee ID', safeCode, col2, y + 6.5);
-  drawField('Role / Designation', role, col1, y + 17);
-  drawField('Department', department, col2, y + 17);
-  drawField('Work Shift', shiftTiming, col1, y + 27.5);
-  drawField('Joining & Mode', displayJoin, col2, y + 27.5);
-  y += 44;
+  drawCell('Full Name', safeName, margin + 4, y + 5.5);
+  drawCell('Employee ID', safeCode, midX + 4, y + 5.5);
+  drawCell('Role / Designation', role, margin + 4, y + 15.5);
+  drawCell('Department', department, midX + 4, y + 15.5);
+  drawCell('Work Shift', shiftTiming, margin + 4, y + 25.5);
+  drawCell('Joining & Work Mode', displayJoin, midX + 4, y + 25.5);
 
-  // ── Login Credentials (Clean Key-Value Rows, No Nested Boxes) ──
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(30, 64, 175);
-  doc.text('Login Credentials', margin, y);
-  y += 4;
+  y += profileHeight + 9;
 
+  // ── 5. Portal Access Credentials (Left Accent Bar Card) ──
   const credsRows = [
     ['Portal URL', String(loginUrl || '')],
     ['Work Email', String(email || '')],
     ['Employee ID', safeCode],
-    ['Password', displayPass]
+    ['Initial Password', displayPass]
   ];
+  const credsBoxH = 12 + credsRows.length * 9.5;
 
-  const credsHeight = credsRows.length * 10 + 4;
   doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(219, 234, 254);
-  doc.setLineWidth(0.4);
-  doc.roundedRect(margin, y, contentWidth, credsHeight, 2.5, 2.5, 'FD');
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, y, contentWidth, credsBoxH, 'FD');
 
-  let cy = y + 7.5;
+  // Left blue accent stripe
+  doc.setFillColor(37, 99, 235);
+  doc.rect(margin, y, 1.8, credsBoxH, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  doc.setTextColor(30, 58, 138);
+  doc.text('PORTAL ACCESS CREDENTIALS', margin + 6, y + 6.5);
+
+  let cy = y + 13;
   credsRows.forEach(([k, v], idx) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
@@ -125,73 +157,88 @@ export const downloadOnboardingPdf = ({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(15, 23, 42);
-    doc.text(String(v || '-'), pageWidth - margin - 6, cy, { align: 'right' });
+    doc.text(String(v || '-'), pageWidth - margin - 5, cy, { align: 'right' });
 
     if (idx < credsRows.length - 1) {
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.2);
-      doc.line(margin + 6, cy + 3, pageWidth - margin - 6, cy + 3);
+      doc.line(margin + 6, cy + 2.8, pageWidth - margin - 5, cy + 2.8);
     }
-    cy += 10;
+    cy += 9.5;
   });
-  y += credsHeight + 12;
 
-  // ── Step-by-Step Onboarding Process (Clean Airy Typography) ──
+  y += credsBoxH + 11;
+
+  // ── 6. Numbered Onboarding Checklist ──
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Onboarding Steps', margin, y);
-  y += 7;
+  doc.text('ONBOARDING CHECKLIST', margin, y);
+  y += 6.5;
 
   const steps = isAdminAccount
     ? [
-        ['1. Sign In:', `Open ${loginUrl} and sign in with your Work Email or Employee ID.`],
-        ['2. Direct Access:', 'Administrator accounts enter the CRM workspace directly without KYC verification.'],
-        ['3. Update Password:', 'Go to Settings -> Security & Password to set your personal password.'],
-        ['4. Daily Workflow:', 'Use Clock In / Break / Clock Out for shifts and start task timers when working.']
+        ['01', 'Sign In to Portal', `Open ${loginUrl} and sign in with your Work Email or Employee ID.`],
+        ['02', 'Direct Workspace Access', 'Administrator accounts enter the CRM workspace directly without KYC verification.'],
+        ['03', 'Update Your Password', 'Go to Settings -> Security & Password to set your personal password.'],
+        ['04', 'Daily Attendance & Tasks', 'Use Clock In / Break / Clock Out for shifts and run task timers while working.']
       ]
     : [
-        ['1. Sign In:', `Open ${loginUrl} and log in using your Work Email or Employee ID.`],
-        ['2. Upload KYC Docs:', 'On first login, upload Passport Photo, Aadhaar, PAN, and Marksheet, then submit for approval.'],
-        ['3. Admin Verification:', 'Once Admin/HR verifies your documents, your full CRM dashboard unlocks automatically.'],
-        ['4. Update Password:', 'Go to Settings -> Security & Password to set your own personal password.'],
-        ['5. Daily Workflow:', 'Click Clock In at shift start, use Break when away, run task timers, and Clock Out at shift end.']
+        ['01', 'Sign In to Portal', `Open ${loginUrl} and log in using your Work Email or Employee ID.`],
+        ['02', 'Upload KYC Documents', 'On first login, upload Passport Photo, Aadhaar Card, PAN Card, and Marksheet, then submit for approval.'],
+        ['03', 'Admin Verification', 'Once Admin/HR verifies your documents, your full CRM dashboard unlocks automatically.'],
+        ['04', 'Update Your Password', 'Go to Settings -> Security & Password to change your initial password.'],
+        ['05', 'Daily Shift & Tasks', 'Click Clock In at shift start, use Break when away, run task timers, and Clock Out at shift end.']
       ];
 
-  steps.forEach(([title, body]) => {
+  steps.forEach(([num, title, desc]) => {
+    // Number badge
+    doc.setFillColor(239, 246, 255);
+    doc.roundedRect(margin, y - 3.6, 7.5, 5.5, 1, 1, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.setTextColor(29, 78, 216);
+    doc.text(num, margin + 3.75, y + 0.2, { align: 'center' });
+
+    // Step title + body
+    const textX = margin + 10.5;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.8);
-    doc.setTextColor(30, 41, 59);
-    doc.text(title, margin, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(title, textX, y);
 
-    const titleWidth = doc.getTextWidth(title) + 2;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
+    doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
-    const wrapped = doc.splitTextToSize(body, contentWidth - titleWidth);
-    doc.text(wrapped, margin + titleWidth, y);
-    y += wrapped.length * 4.8 + 3.5;
+    const wrapped = doc.splitTextToSize(desc, contentWidth - 10.5);
+    doc.text(wrapped, textX, y + 4.3);
+
+    y += 4.3 + wrapped.length * 4.2 + 3.8;
   });
 
-  y += 6;
-
-  // ── Subtle Security Note ──
-  doc.setFillColor(255, 251, 235);
-  doc.roundedRect(margin, y, contentWidth, 10, 2, 2, 'F');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(146, 64, 14);
-  doc.text('Note: Please keep your login credentials private and do not share your password with anyone.', margin + 5, y + 6.2);
-
-  // ── Footer ──
-  doc.setDrawColor(226, 232, 240);
+  // ── 7. Confidentiality Notice & Sign-Off Footer ──
+  const noticeY = Math.max(y + 4, 252);
+  doc.setFillColor(254, 252, 232);
+  doc.setDrawColor(253, 224, 71);
   doc.setLineWidth(0.25);
-  doc.line(margin, 278, pageWidth - margin, 278);
+  doc.rect(margin, noticeY, contentWidth, 10, 'FD');
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
+  doc.setTextColor(113, 63, 18);
+  doc.text('CONFIDENTIAL: Keep your login credentials private and change your password after first login.', margin + 4, noticeY + 6.2);
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(margin, 276, pageWidth - margin, 276);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`${companyName} • Internal Onboarding Document`, margin, 284);
-  doc.text(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), pageWidth - margin, 284, { align: 'right' });
+  doc.text(`Issued by HR & Administration  •  ${safeCompany}`, margin, 282);
+  doc.text(`Ref: ${safeCode}`, pageWidth - margin, 282, { align: 'right' });
+
+  // Bottom accent line
+  doc.setFillColor(30, 58, 138);
+  doc.rect(0, 294, pageWidth, 3, 'F');
 
   doc.save(cleanFileName);
   return cleanFileName;
