@@ -67,6 +67,7 @@ export const NoticeBoardPage = () => {
   // 1. Audience & Privacy scoping for non-admin team members
   const scopedNotices = useMemo(() => {
     return (notices || []).filter(n => {
+      if (!isPrivileged && isNoticeExpired(n)) return false;
       if (!isPrivileged) {
         const target = (n.to || n.targetAudience || 'all').toLowerCase().trim();
         const isAuthor =
@@ -276,22 +277,24 @@ export const NoticeBoardPage = () => {
           </div>
         </div>
 
-        <div
-          onClick={() => setStatusTab('expired')}
-          className={`p-3 rounded-[10px] border cursor-pointer transition-all ${
-            statusTab === 'expired'
-              ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-400 dark:border-rose-700 shadow-xs'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold mb-1">
-            <span>Expired Archive</span>
-            <Clock size={14} className="text-rose-500" />
+        {isPrivileged && (
+          <div
+            onClick={() => setStatusTab('expired')}
+            className={`p-3 rounded-[10px] border cursor-pointer transition-all ${
+              statusTab === 'expired'
+                ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-400 dark:border-rose-700 shadow-xs'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold mb-1">
+              <span>Expired Archive</span>
+              <Clock size={14} className="text-rose-500" />
+            </div>
+            <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300">
+              {expiredCount}
+            </div>
           </div>
-          <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300">
-            {expiredCount}
-          </div>
-        </div>
+        )}
 
         <div className="p-3 rounded-[10px] border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 transition-all">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold mb-1">
@@ -326,41 +329,45 @@ export const NoticeBoardPage = () => {
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setStatusTab('expired')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-none cursor-pointer ${
-              statusTab === 'expired'
-                ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <Clock size={13} />
-            <span>Expired / Archived</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-extrabold ${
-              statusTab === 'expired' ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-            }`}>
-              {expiredCount}
-            </span>
-          </button>
+          {isPrivileged && (
+            <>
+              <button
+                type="button"
+                onClick={() => setStatusTab('expired')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-none cursor-pointer ${
+                  statusTab === 'expired'
+                    ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs'
+                    : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Clock size={13} />
+                <span>Expired / Archived</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-extrabold ${
+                  statusTab === 'expired' ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                }`}>
+                  {expiredCount}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setStatusTab('all')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-none cursor-pointer ${
-              statusTab === 'all'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <FileText size={13} />
-            <span>All Circulars</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-extrabold ${
-              statusTab === 'all' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-            }`}>
-              {allCount}
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setStatusTab('all')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-none cursor-pointer ${
+                  statusTab === 'all'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <FileText size={13} />
+                <span>All Circulars</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-extrabold ${
+                  statusTab === 'all' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                }`}>
+                  {allCount}
+                </span>
+              </button>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">

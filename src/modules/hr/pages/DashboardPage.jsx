@@ -3592,9 +3592,11 @@ export const DashboardPage = () => {
               </div>
             </div>
 
-            {(notices || []).length > 0 ? (
+            {(() => {
+              const activeDashboardNotices = (notices || []).filter(n => !n?.expiryDate || n.expiryDate >= todayStr);
+              return activeDashboardNotices.length > 0 ? (
               <div className="flex flex-col gap-2">
-                {(notices || []).slice(0, 3).map(not => (
+                {activeDashboardNotices.slice(0, 3).map(not => (
                   <div
                     key={not?._id || not?.id || not?.title}
                     onClick={() => setSelectedNotice(not)}
@@ -3615,7 +3617,8 @@ export const DashboardPage = () => {
                 <Bell size={20} className="mx-auto mb-1.5 opacity-60" />
                 <div className="text-xs">- No record found. -</div>
               </div>
-            )}
+            );
+            })()}
           </div>
         </div>
       </div>

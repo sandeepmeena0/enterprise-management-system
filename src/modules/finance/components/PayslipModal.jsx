@@ -641,143 +641,86 @@ export const PayslipModal = ({
           </div>
 
           {/* Printable Payslip Body */}
-          <div ref={printRef} className="payslip-print-container p-6 sm:p-10 flex-1 overflow-y-auto text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900">
+          <div ref={printRef} className="payslip-print-container p-6 sm:p-8 flex-1 overflow-y-auto text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900">
 
-            {/* 1. Official Corporate Letterhead */}
-            <div className="flex justify-between items-start border-b-[2.5px] border-blue-900 pb-3.5 mb-4">
-              <div className="flex-1 pr-4 flex items-start gap-3.5">
+            {/* 1. Clean Corporate Header */}
+            <div className="flex justify-between items-start border-b border-slate-300 dark:border-slate-700 pb-4 mb-5 gap-4">
+              <div className="flex items-start gap-3">
                 {companyInfo.companyLogo && (
                   <img
                     src={companyInfo.companyLogo}
                     alt={companyInfo.companyName || 'Company Logo'}
-                    className="h-13 max-w-[105px] object-contain rounded border border-slate-200 bg-white p-1 shrink-0"
+                    className="h-11 max-w-[96px] object-contain rounded border border-slate-200 bg-white p-1 shrink-0"
                   />
                 )}
                 <div>
-                  <h1 className="text-[20px] font-extrabold text-blue-900 dark:text-blue-300 m-0 uppercase tracking-wide leading-tight">
-                    {companyInfo.companyName || 'INFORAG TECHNOLOGIES PVT. LTD.'}
+                  <h1 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 m-0 tracking-tight">
+                    {companyInfo.companyName || 'Inforag Technology'}
                   </h1>
-                  {companyInfo.tagline && (
-                    <p className="text-[10.5px] font-semibold text-slate-500 m-0 mt-0.5">
-                      {companyInfo.tagline}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 m-0 leading-snug">
-                    {companyInfo.address || 'Corporate Headquarters & Registered Office'}
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 m-0">
+                    {companyInfo.address || 'Corporate Office'}
+                    {(companyInfo.hrEmail || companyInfo.email) ? ` • ${companyInfo.hrEmail || companyInfo.email}` : ''}
                   </p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-slate-500 mt-0.5">
-                    {(companyInfo.hrEmail || companyInfo.email) && <span>Email: <strong>{companyInfo.hrEmail || companyInfo.email}</strong></span>}
-                    {companyInfo.phone && <span>Phone: <strong>{companyInfo.phone}</strong></span>}
-                    {companyInfo.cin && <span>CIN: <strong>{companyInfo.cin}</strong></span>}
-                    {companyInfo.gstin && <span>GSTIN: <strong>{companyInfo.gstin}</strong></span>}
-                    {companyInfo.pan && <span>PAN: <strong>{companyInfo.pan}</strong></span>}
-                  </div>
                 </div>
               </div>
 
               <div className="text-right shrink-0">
-                <div className="inline-block px-3 py-1 rounded-md bg-blue-100 text-blue-900 text-xs font-black tracking-wider">
-                  PAYSLIP / SALARY SLIP
+                <div className="text-[11px] font-extrabold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+                  Salary Slip
                 </div>
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">
-                  {currentSlipPeriod.toUpperCase()}
-                </div>
-                <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                  Ref: {payslipSerialNo}
+                <div className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                  {currentSlipPeriod}
                 </div>
               </div>
             </div>
 
-            {/* 2. Employee Profile & Statutory Identifiers Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 sm:px-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-300 dark:border-slate-700 mb-4 text-xs">
-              {/* Column 1: Employee Particulars */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Employee Name:</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-100">{employee.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Employee Code / ID:</span>
-                  <span className="font-bold text-blue-900 dark:text-blue-300">{employee.employeeCode || employee._id || 'EMP-001'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Designation / Role:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.role || 'Executive'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Department:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.department || 'Operations'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Date of Joining:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.joiningDate || '2024-01-15'}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">EPF UAN / Status:</span>
-                  <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">{uanNumber}</span>
-                </div>
+            {/* 2. Clean Employee & Attendance Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700 mb-5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Employee Name</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{employee.name}</span>
               </div>
-
-              {/* Column 2: Banking & Attendance Summary */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {hasCustomBank ? 'Bank Name:' : 'Disbursal Mode:'}
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
-                    {hasCustomBank ? (
-                      bankName
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-blue-900 dark:text-blue-300">
-                        <Building2 size={12} className="text-blue-600 shrink-0" />
-                        {bankName}
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {hasCustomBank ? 'Bank Account No:' : 'Payment Ref ID:'}
-                  </span>
-                  <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">{maskedAcct}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {hasCustomBank ? 'Bank IFSC Code:' : 'Transfer Method:'}
-                  </span>
-                  <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">{ifscCode}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Tax Identifier (PAN):</span>
-                  <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">{panNumber}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Total Calendar Days:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{payroll.daysInMonth} Days in Month</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Paid Days / Attendance:</span>
-                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                    {payroll.paidDays} Paid Days {payroll.totalLopDays > 0 ? `(LOP: ${payroll.totalLopDays}d)` : '(Full Attendance)'}
-                  </span>
-                </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Employee ID</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{employee.employeeCode || employee._id || 'EMP-001'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Designation</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.role || 'Executive'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Department</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.department || 'Operations'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Paid Days</span>
+                <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                  {payroll.paidDays} / {payroll.daysInMonth} Days
+                  {payroll.totalLopDays > 0 ? ` (${payroll.totalLopDays}d LOP)` : ''}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Payment Mode</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {hasCustomBank ? `${bankName} (${maskedAcct})` : 'Direct Bank Transfer'}
+                </span>
               </div>
             </div>
 
-            {/* 3. Earnings & Deductions Table (Direct In-Hand Salary Basis) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 border-[1.5px] border-slate-300 dark:border-slate-700 rounded-lg overflow-hidden mb-4">
+            {/* 3. Earnings & Deductions Table */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden mb-5">
               {/* Earnings Column */}
-              <div className="print-earnings-col sm:border-r-[1.5px] sm:border-slate-300 dark:sm:border-slate-700">
-                <div className="p-2 px-3.5 bg-slate-100 dark:bg-slate-800 font-extrabold text-xs border-b border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex justify-between">
-                  <span>EARNINGS</span>
-                  <span>AMOUNT (₹)</span>
+              <div className="print-earnings-col sm:border-r sm:border-slate-200 dark:sm:border-slate-700 flex flex-col">
+                <div className="py-2 px-4 bg-slate-100/80 dark:bg-slate-800 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex justify-between">
+                  <span>Earnings</span>
+                  <span>Amount (₹)</span>
                 </div>
-                <div className="p-3 px-3.5 text-xs flex flex-col gap-2 min-h-[140px]">
+                <div className="p-4 text-xs flex flex-col gap-2.5 flex-1">
                   <div className="flex justify-between items-start">
                     <div>
-                      <div className="text-slate-800 dark:text-slate-200 font-bold">Agreed Monthly In-Hand Salary</div>
+                      <div className="text-slate-800 dark:text-slate-200 font-semibold">Monthly Salary</div>
                       <div className="text-[10.5px] text-slate-500">
-                        ₹{payroll.dailyRate.toLocaleString('en-IN')}/calendar day ({payroll.daysInMonth} days in {selectedMonthName})
+                        ₹{payroll.dailyRate.toLocaleString('en-IN')}/day × {payroll.daysInMonth} days
                       </div>
                     </div>
                     <span className="font-bold text-slate-900 dark:text-slate-100">₹{payroll.monthlyGross.toLocaleString('en-IN')}</span>
@@ -785,84 +728,60 @@ export const PayslipModal = ({
 
                   {Array.isArray(payroll.reimbursementItems) && payroll.reimbursementItems.length > 0 && (
                     <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-col gap-1.5">
-                      <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-sky-400">
-                        Approved Expense Reimbursements (History)
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-sky-400">
+                        Expense Reimbursements
                       </div>
                       {payroll.reimbursementItems.map((item, idx) => (
                         <div key={item._id || idx} className="flex justify-between items-start text-[11.5px]">
-                          <div>
-                            <div className="font-semibold text-slate-800 dark:text-slate-200">
-                              {item.itemName} {item.expenseCode ? `(${item.expenseCode})` : ''}
-                            </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {item.date || selectedMonthName} • Approved by {item.approvedBy || 'Admin'}
-                            </div>
-                          </div>
-                          <span className="font-bold text-emerald-700 dark:text-emerald-400">+₹{Number(item.amount || 0).toLocaleString('en-IN')}</span>
+                          <span className="text-slate-700 dark:text-slate-300">{item.itemName}</span>
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">+₹{Number(item.amount || 0).toLocaleString('en-IN')}</span>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  <div className="mt-auto pt-3 flex justify-between border-t-[1.5px] border-slate-300 dark:border-slate-700 font-extrabold text-emerald-700 dark:text-emerald-400 text-[13px]">
-                    <span>Total Gross Earnings (A)</span>
+                  <div className="mt-auto pt-3 flex justify-between border-t border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-slate-100 text-xs">
+                    <span>Total Earnings (A)</span>
                     <span>₹{(payroll.monthlyGross + (payroll.reimbursementTotal || 0)).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
 
               {/* Deductions Column */}
-              <div>
-                <div className="p-2 px-3.5 bg-slate-100 dark:bg-slate-800 font-extrabold text-xs border-b border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex justify-between">
-                  <span>ATTENDANCE DEDUCTIONS</span>
-                  <span>AMOUNT (₹)</span>
+              <div className="flex flex-col">
+                <div className="py-2 px-4 bg-slate-100/80 dark:bg-slate-800 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex justify-between">
+                  <span>Deductions</span>
+                  <span>Amount (₹)</span>
                 </div>
-                <div className="p-3 px-3.5 text-xs flex flex-col gap-2 min-h-[140px]">
+                <div className="p-4 text-xs flex flex-col gap-2.5 flex-1">
                   {payroll.totalLopDeduction > 0 ? (
                     <>
                       {payroll.absentDays > 0 && (
                         <div className="flex justify-between items-center text-rose-600 dark:text-rose-400">
-                          <div>
-                            <span className="font-semibold">Absent Deduction</span>
-                            <span className="text-[10px] text-slate-500 block">
-                              ({payroll.absentDays} {payroll.absentDays === 1 ? 'day' : 'days'} @ ₹{payroll.dailyRate}/day)
-                            </span>
-                          </div>
+                          <span>Absent ({payroll.absentDays}d)</span>
                           <span className="font-bold">-₹{payroll.absentDeduction.toLocaleString('en-IN')}</span>
                         </div>
                       )}
-
                       {payroll.halfDays > 0 && (
                         <div className="flex justify-between items-center text-amber-700 dark:text-amber-400">
-                          <div>
-                            <span className="font-semibold">Half-Day Deduction</span>
-                            <span className="text-[10px] text-slate-500 block">
-                              ({payroll.halfDays} {payroll.halfDays === 1 ? 'half-day' : 'half-days'} @ ₹{payroll.halfDayRate})
-                            </span>
-                          </div>
+                          <span>Half-Day ({payroll.halfDays})</span>
                           <span className="font-bold">-₹{payroll.halfDayDeduction.toLocaleString('en-IN')}</span>
                         </div>
                       )}
-
                       {payroll.unpaidLeaveDays > 0 && (
                         <div className="flex justify-between items-center text-purple-700 dark:text-purple-400">
-                          <div>
-                            <span className="font-semibold">Unpaid Leave (LOP)</span>
-                            <span className="text-[10px] text-slate-500 block">
-                              ({payroll.unpaidLeaveDays} {payroll.unpaidLeaveDays === 1 ? 'day' : 'days'} @ ₹{payroll.dailyRate}/day)
-                            </span>
-                          </div>
+                          <span>Unpaid Leave ({payroll.unpaidLeaveDays}d)</span>
                           <span className="font-bold">-₹{payroll.unpaidLeaveDeduction.toLocaleString('en-IN')}</span>
                         </div>
                       )}
                     </>
                   ) : (
-                    <div className="py-3 text-slate-500 italic text-[11px] leading-relaxed">
-                      ✔️ Full month attendance recorded. Zero Loss of Pay (LOP) deductions for {selectedMonthName}.
+                    <div className="py-2 text-slate-500 text-[11.5px]">
+                      No attendance deductions for {selectedMonthName}.
                     </div>
                   )}
 
-                  <div className="mt-auto pt-3 flex justify-between border-t-[1.5px] border-slate-300 dark:border-slate-700 font-extrabold text-rose-700 dark:text-rose-400 text-[13px]">
+                  <div className="mt-auto pt-3 flex justify-between border-t border-slate-200 dark:border-slate-700 font-bold text-rose-700 dark:text-rose-400 text-xs">
                     <span>Total Deductions (B)</span>
                     <span>{payroll.totalLopDeduction > 0 ? `-₹${payroll.totalLopDeduction.toLocaleString('en-IN')}` : '₹0'}</span>
                   </div>
@@ -870,50 +789,27 @@ export const PayslipModal = ({
               </div>
             </div>
 
-            {/* 4. Net Salary & Words Banner */}
-            <div className="p-3.5 sm:px-4 bg-emerald-50 dark:bg-emerald-950/40 border-[1.5px] border-emerald-300 dark:border-emerald-800 rounded-xl flex items-center justify-between mb-4 flex-wrap gap-2.5">
+            {/* 4. Net Salary Banner */}
+            <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg flex items-center justify-between mb-5 flex-wrap gap-2">
               <div>
-                <span className="text-[10.5px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                  NET TAKE-HOME SALARY PAYABLE (A - B)
-                </span>
-                <div className="text-[24px] font-black text-emerald-950 dark:text-emerald-100 leading-tight">
+                <div className="text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                  Net Salary Payable (A - B)
+                </div>
+                <div className="text-2xl font-black text-emerald-950 dark:text-emerald-100 leading-tight mt-0.5">
                   ₹{payroll.netSalary.toLocaleString('en-IN')}
                 </div>
-                <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 mt-0.5 italic">
-                  ({numberToWordsINR(payroll.netSalary)})
-                </div>
               </div>
-              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                <CheckCircle2 size={16} />
-                <span>Bank Transfer Disbursed</span>
+              <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 italic text-right">
+                {numberToWordsINR(payroll.netSalary)}
               </div>
             </div>
 
-            {/* 5. Authorization & Verification Footer */}
-            <div className="print-footer flex justify-between items-end pt-3 border-t border-slate-300 dark:border-slate-700 text-[10.5px] text-slate-500 dark:text-slate-400">
-              <div>
-                <p className="m-0 font-semibold text-slate-700 dark:text-slate-300">
-                  {companyInfo.footerNote || '* This is a computer-generated salary slip and does not require a physical signature.'}
-                </p>
-                <p className="mt-0.5 m-0 text-slate-400">
-                  Issued by {companyInfo.companyName || 'Inforag Technologies'} • Verified Official Payroll Record.
-                </p>
-              </div>
-
-              <div className="text-center min-w-[140px]">
-                <div className="inline-flex items-center gap-1 text-blue-900 dark:text-blue-300 text-[10px] font-bold mb-1">
-                  <FileCheck size={13} /> Digitally Signed & Sealed
-                </div>
-                <div className="w-32 border-b-[1.5px] border-slate-400 mx-auto mb-1"></div>
-                <span className="font-extrabold text-slate-800 dark:text-slate-200 text-xs">
-                  {companyInfo.signatoryTitle || 'Authorized HR Directorate'}
-                </span>
-                {companyInfo.signatoryName && (
-                  <div className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
-                    ({companyInfo.signatoryName})
-                  </div>
-                )}
-              </div>
+            {/* 5. Minimal Footer */}
+            <div className="print-footer flex justify-between items-center pt-3 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Computer-generated salary slip • {companyInfo.companyName || 'Inforag Technology'}</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                {companyInfo.signatoryTitle || 'Authorized Signatory'}
+              </span>
             </div>
 
           </div>
