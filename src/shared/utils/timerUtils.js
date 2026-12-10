@@ -1536,23 +1536,21 @@ export const getWorkerTotalSeconds = (task, user, nowMs = Date.now()) => {
  * Computes the combined total seconds logged across ALL unique assignees on a multi-assignee task.
  * Example: User A (1h) + User B (2h) = 3h against a 4h task budget.
  */
-export const getMultiAssigneeCombinedSeconds = (task, nowMs = Date.now()) => {
-  if (!task) return 0;
+const getUniqueTaskPeople = (task) => {
   const seenUsers = [];
   const candidates = [];
 
-  if (Array.isArray(task.assignees)) {
+  if (Array.isArray(task?.assignees)) {
     task.assignees.forEach(a => {
       if (a && typeof a === 'object') candidates.push(a);
     });
   }
-  if (Array.isArray(task.assignedToIds)) {
+  if (Array.isArray(task?.assignedToIds)) {
     task.assignedToIds.forEach(id => {
       if (id) candidates.push({ _id: String(id) });
     });
   }
 
-  // Deduplicate candidates so the same employee (_id + employeeCode) is never counted twice
   const uniquePeople = [];
   candidates.forEach(c => {
     const keys = [c._id, c.id, c.employeeCode, c.email].filter(Boolean).map(s => String(s).toLowerCase().trim());
@@ -1564,11 +1562,10 @@ export const getMultiAssigneeCombinedSeconds = (task, nowMs = Date.now()) => {
     }
   });
 
-  // Also include any worker key present in assigneeTimers/assigneeHours/assigneeSessions not in assignees array
   const extraKeys = new Set([
-    ...Object.keys(task.assigneeTimers || {}),
-    ...Object.keys(task.assigneeHours || {}),
-    ...Object.keys(task.assigneeSessions || {})
+    ...Object.keys(task?.assigneeTimers || {}),
+    ...Object.keys(task?.assigneeHours || {}),
+    ...Object.keys(task?.assigneeSessions || {})
   ]);
   extraKeys.forEach(k => {
     const lk = String(k).toLowerCase().trim();
@@ -1576,15 +1573,74 @@ export const getMultiAssigneeCombinedSeconds = (task, nowMs = Date.now()) => {
     const already = seenUsers.some(uKeys => uKeys.includes(lk));
     if (!already) {
       seenUsers.push([lk]);
-      uniquePeople.push({ _id: k });
+      const wt = task?.assigneeTimers?.[k];
+      uniquePeople.push({
+        _id: wt?.workerId || k,
+        employeeCode: wt?.workerCode || '',
+        name: wt?.workerName || ''
+      });
     }
   });
 
+  return uniquePeople;
+};
+
+export const getMultiAssigneeCombinedSeconds = (task, nowMs = Date.now()) => {
+  if (!task) return 0;
+  const uniquePeople = getUniqueTaskPeople(task);
   if (uniquePeople.length === 0) {
     return Number(task.accumulatedSeconds ?? task.timerSeconds ?? 0);
   }
-
   return uniquePeople.reduce((sum, person) => sum + getWorkerTotalSeconds(task, person, nowMs), 0);
+};
+
+export const getMultiAssigneeMemberBreakdown = (task, currentUser = null, nowMs = Date.now()) => {
+  if (!task) return [];
+  const uniquePeople = getUniqueTaskPeople(task);
+  const todayStr = getLocalDateString(new Date(nowMs));
+  const todayMidnight = new Date(nowMs);
+  todayMidnight.setHours(0, 0, 0, 0);
+  const todayMidnightMs = todayMidnight.getTime();
+  const myIds = new Set(
+    [currentUser?._id, currentUser?.id, currentUser?.employeeCode, currentUser?.email, currentUser?.username]
+      .filter(Boolean)
+      .map(s => String(s).trim().toLowerCase())
+  );
+
+  return uniquePeople.map((person, idx) => {
+    const pKeys = [person._id, person.id, person.employeeCode, person.email]
+      .filter(Boolean)
+      .map(s => String(s).trim().toLowerCase());
+    const isMe = pKeys.some(k => myIds.has(k));
+    const wt = getWorkerTaskTimer(task, person);
+    const isRunning = Boolean(
+      task.status !== 'completed' &&
+      !task.completedAt &&
+      wt?.timerRunning &&
+      (!wt.sessionDate || wt.sessionDate === todayStr) &&
+      (!wt.startedAt || Number(wt.startedAt) >= todayMidnightMs)
+    );
+    const baseToday = getWorkerDailySessionSeconds(task, person, todayStr);
+    const startTs = Number(wt?.startedAt || 0);
+    const liveElapsed = (isRunning && startTs >= todayMidnightMs && startTs <= nowMs)
+      ? Math.max(0, Math.floor((nowMs - startTs) / 1000))
+      : 0;
+    const todaySeconds = isRunning ? (baseToday + liveElapsed) : baseToday;
+    const totalSeconds = getWorkerTotalSeconds(task, person, nowMs);
+    const resolvedName = String(person.name || wt?.workerName || person.employeeCode || `Member ${idx + 1}`).trim();
+    const shortName = isMe ? 'You' : resolvedName.split(' ')[0];
+
+    return {
+      id: String(person._id || person.employeeCode || idx),
+      name: resolvedName,
+      shortName,
+      isMe,
+      isRunning,
+      todaySeconds,
+      totalSeconds,
+      isDone: isTaskCompletedForUser(task, person)
+    };
+  });
 };
 
 export const isTaskRunningForUser = (task, user) => {
@@ -1786,7 +1842,13 @@ export const getWorkerTaskView = (task, user, nowMs = Date.now()) => {
       const kLow = String(k).trim().toLowerCase();
       const wIdLow = String(wt.workerId || '').trim().toLowerCase();
       if (myIds.has(kLow) || (wIdLow && myIds.has(wIdLow))) continue;
-      const wName = String(wt.workerName || 'Teammate').trim();
+      const matchedAssignee = Array.isArray(task.assignees)
+        ? task.assignees.find(a =>
+            (a?._id && (String(a._id).toLowerCase() === kLow || (wIdLow && String(a._id).toLowerCase() === wIdLow))) ||
+            (a?.employeeCode && String(a.employeeCode).toLowerCase() === kLow)
+          )
+        : null;
+      const wName = String(wt.workerName || matchedAssignee?.name || 'Teammate').trim();
       const dedupeKey = (wIdLow || wName.toLowerCase());
       if (seenNames.has(dedupeKey)) continue;
       seenNames.add(dedupeKey);

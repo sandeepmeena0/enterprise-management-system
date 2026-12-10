@@ -24,7 +24,7 @@ import { canDeleteTask } from '../../../../shared/utils/permissionUtils';
 import { useConfirm, confirmDialog } from '../../../../shared/context/ConfirmContext';
 import { SnoozeTaskModal } from './SnoozeTaskModal';
 import { Pagination } from '../../../../shared/components/common/Pagination';
-import { getLocalDateString, getMultiAssigneeCombinedSeconds, getWorkerTaskView } from '../../../../shared/utils/timerUtils';
+import { getLocalDateString, getMultiAssigneeCombinedSeconds, getMultiAssigneeMemberBreakdown, getWorkerTaskView } from '../../../../shared/utils/timerUtils';
 
 const STATUS_CONFIG = {
   incomplete: { label: 'Incomplete', color: '#dc2626', bg: '#fef2f2', dot: '#ef4444' },
@@ -171,12 +171,13 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                 const view = getWorkerTaskView(task, currentUser);
                 const isMulti = view.isMulti;
                 const isMyRunning = view.isRunningByMe;
-                const activeWorkerName = isMyRunning
-                  ? (currentUser?.name || 'You')
-                  : (view.activeTeammates[0]?.workerName || task.assignedToName || 'Team Member');
                 const myTodaySecs = view.myTodaySeconds;
                 const myTotalSecs = view.myTotalSeconds;
-                const teamTotalSecs = isMulti ? getMultiAssigneeCombinedSeconds(task) : myTotalSecs;
+                const memberBreakdown = isMulti ? getMultiAssigneeMemberBreakdown(task, currentUser) : [];
+                const activeMembersToShow = memberBreakdown.filter(m => m.isRunning || m.totalSeconds > 0);
+                const teamTotalSecs = isMulti
+                  ? Math.max(getMultiAssigneeCombinedSeconds(task), memberBreakdown.reduce((s, m) => s + (m.totalSeconds || 0), 0))
+                  : myTotalSecs;
                 const myLiveText = formatSeconds(myTodaySecs);
 
                 return (
@@ -213,45 +214,54 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                           </span>
                         </span>
                       ) : isMyRunning ? (
-                        <div className={`inline-flex items-center gap-1.5 text-white py-0.5 px-2 rounded-full text-[11px] font-bold shadow-xs ${isMyRunning ? 'bg-sky-600 shadow-[0_2px_5px_rgba(2,132,199,0.35)]' : 'bg-emerald-600 shadow-[0_2px_5px_rgba(5,150,105,0.35)]'
-                          }`}>
-                          {/* Pause button */}
-                          <button
-                            title={isMyRunning ? "Pause Timer" : `Pause ${activeWorkerName}'s session`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              pauseTaskTimer(task._id);
-                            }}
-                            className="bg-white/25 border-none rounded-full w-4 h-4 flex items-center justify-center text-white cursor-pointer hover:bg-white/40 transition-colors"
-                          >
-                            <Pause size={8} fill="#ffffff" />
-                          </button>
+                        <div className="inline-flex flex-col items-start gap-1">
+                          <div className="inline-flex items-center gap-1.5 text-white py-0.5 px-2 rounded-full text-[11px] font-bold shadow-xs bg-sky-600 shadow-[0_2px_5px_rgba(2,132,199,0.35)]">
+                            {/* Pause button */}
+                            <button
+                              title="Pause Timer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                pauseTaskTimer(task._id);
+                              }}
+                              className="bg-white/25 border-none rounded-full w-4 h-4 flex items-center justify-center text-white cursor-pointer hover:bg-white/40 transition-colors"
+                            >
+                              <Pause size={8} fill="#ffffff" />
+                            </button>
 
-                          {/* Stop & Log button */}
-                          <button
-                            title="Stop Timer & Log to Timesheet"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              stopTaskTimer(task._id);
-                            }}
-                            className="bg-white/25 border-none rounded-full w-4 h-4 flex items-center justify-center text-white cursor-pointer hover:bg-white/40 transition-colors"
-                          >
-                            <Square size={7} fill="#ffffff" />
-                          </button>
+                            {/* Stop & Log button */}
+                            <button
+                              title="Stop Timer & Log to Timesheet"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                stopTaskTimer(task._id);
+                              }}
+                              className="bg-white/25 border-none rounded-full w-4 h-4 flex items-center justify-center text-white cursor-pointer hover:bg-white/40 transition-colors"
+                            >
+                              <Square size={7} fill="#ffffff" />
+                            </button>
 
-                          <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-                          </span>
-
-                          <span className="font-mono tracking-wide text-[11px]">
-                            ⏱️ {myLiveText}
-                          </span>
-
-                          {!isMyRunning && (
-                            <span className="text-[10px] font-semibold bg-black/20 px-1 py-px rounded max-w-[85px] overflow-hidden text-ellipsis whitespace-nowrap" title={`${activeWorkerName} is working`}>
-                              {activeWorkerName.split(' ')[0]}
+                            <span className="relative flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
                             </span>
+
+                            <span className="font-mono tracking-wide text-[11px]">
+                              ⏱️ {myLiveText}
+                            </span>
+                          </div>
+                          {isMulti && view.activeTeammates.length > 0 && (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {view.activeTeammates.map(tm => (
+                                <span
+                                  key={tm.workerId || tm.workerName}
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full"
+                                  title={`${tm.workerName} is currently working (${formatSeconds(tm.todaySeconds || 0)} today)`}
+                                >
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  {tm.workerName.split(' ')[0]} ({formatSeconds(tm.todaySeconds || 0)})
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
                       ) : task.snoozed ? (
@@ -295,12 +305,16 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                                 : (myTotalSecs > 0 ? 'Resume' : 'Start')}
                             </span>
                           </button>
-                          {isMulti && view.anyTeammateRunning && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full" title={`${activeWorkerName} is currently working on this task`}>
+                          {isMulti && view.activeTeammates.map(tm => (
+                            <span
+                              key={tm.workerId || tm.workerName}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full"
+                              title={`${tm.workerName} is currently working (${formatSeconds(tm.todaySeconds || 0)} today)`}
+                            >
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                              {activeWorkerName.split(' ')[0]}
+                              {tm.workerName.split(' ')[0]} ({formatSeconds(tm.todaySeconds || 0)})
                             </span>
-                          )}
+                          ))}
                         </div>
                       )}
                     </td>
@@ -311,15 +325,22 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                         <span className="text-[12.5px] font-semibold text-slate-900 leading-snug">
                           {task.title}
                         </span>
-                        {(isMyRunning || view.anyTeammateRunning) && (
-                          <span className={`text-[9.5px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs ${isMyRunning
-                              ? 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            }`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            {isMyRunning ? '🟢 You working now' : `🟢 ${activeWorkerName.split(' ')[0]} working now`}
+                        {isMyRunning && (
+                          <span className="text-[9.5px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
+                            You working now
                           </span>
                         )}
+                        {view.activeTeammates.map(tm => (
+                          <span
+                            key={tm.workerId || tm.workerName}
+                            className="text-[9.5px] font-extrabold py-px px-1.5 rounded-full border inline-flex items-center gap-1 shadow-xs bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            title={`${tm.workerName} is working now (${formatSeconds(tm.todaySeconds || 0)} today)`}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            {tm.workerName.split(' ')[0]} working now
+                          </span>
+                        ))}
                         {task.isPersonal && (
                           <span className="text-[9.5px] font-bold py-px px-1.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
                             🔒 Personal
@@ -338,6 +359,25 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                       </div>
                       <div className="text-[10.5px] font-bold text-slate-500 uppercase mt-px tracking-wider">
                         {task.projectName || 'General Work'}
+                        {isMulti && activeMembersToShow.length > 0 && (
+                          <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                            {activeMembersToShow.map(m => (
+                              <span
+                                key={m.id}
+                                className={`inline-flex items-center gap-1 text-[9.5px] font-semibold px-1.5 py-px rounded border ${
+                                  m.isRunning
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                }`}
+                                title={`${m.name}: ${formatSeconds(m.totalSeconds)} total`}
+                              >
+                                {m.isRunning && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                                <span>{m.shortName}:</span>
+                                <span className="font-mono font-bold">{formatSeconds(m.totalSeconds)}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </td>
 
@@ -421,6 +461,25 @@ export const TasksTable = ({ tasks: propTasks, onSelectTask }) => {
                                 width: `${Math.min(100, Math.round(((Number(task.timerSeconds) || ((Number(task.hoursLogged) || 0) * 3600)) / (Number(task.estimatedHours) * 3600)) * 100))}%`
                               }}
                             />
+                          </div>
+                        )}
+                        {isMulti && activeMembersToShow.length > 0 && (
+                          <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                            {activeMembersToShow.map(m => (
+                              <span
+                                key={m.id}
+                                className={`inline-flex items-center gap-1 text-[9.5px] font-semibold px-1.5 py-px rounded border ${
+                                  m.isRunning
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                }`}
+                                title={`${m.name}: ${formatSeconds(m.totalSeconds)} total`}
+                              >
+                                {m.isRunning && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                                <span>{m.shortName}:</span>
+                                <span className="font-mono font-bold">{formatSeconds(m.totalSeconds)}</span>
+                              </span>
+                            ))}
                           </div>
                         )}
                       </div>
