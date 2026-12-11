@@ -34,6 +34,7 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
   const { handleBackdropClick, handleCardClick } = useModalUX({ onClose, isOpen: Boolean(dayLog) });
 
   const [activeTab, setActiveTab] = useState('audit'); // 'audit' | 'tasks'
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   // Strictly filter out synthetic shift syncs so only actual tasks worked are displayed
   const tasksWorked = useMemo(() => {
@@ -440,7 +441,13 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
               {(dayLog.clockInSelfie || dayLog.clockInLocation) && (
                 <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5 overflow-hidden">
                   {dayLog.clockInSelfie ? (
-                    <img src={dayLog.clockInSelfie} alt="Clock In Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                    <img
+                      src={dayLog.clockInSelfie}
+                      alt="Clock In Selfie"
+                      onClick={() => setPreviewPhoto({ src: dayLog.clockInSelfie, title: `${dayLog.employeeName || 'Employee'} — Clock In Selfie` })}
+                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                      title="Click to enlarge"
+                    />
                   ) : (
                     <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
                       <Camera size={16} className="text-slate-500" />
@@ -467,7 +474,13 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
               {(dayLog.clockOutSelfie || dayLog.clockOutLocation) && (
                 <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5 overflow-hidden">
                   {dayLog.clockOutSelfie ? (
-                    <img src={dayLog.clockOutSelfie} alt="Clock Out Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                    <img
+                      src={dayLog.clockOutSelfie}
+                      alt="Clock Out Selfie"
+                      onClick={() => setPreviewPhoto({ src: dayLog.clockOutSelfie, title: `${dayLog.employeeName || 'Employee'} — Clock Out Selfie` })}
+                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                      title="Click to enlarge"
+                    />
                   ) : (
                     <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
                       <Camera size={16} className="text-slate-500" />
@@ -678,6 +691,32 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
           </button>
         </div>
       </div>
+
+      {previewPhoto && (
+        <div
+          onClick={() => setPreviewPhoto(null)}
+          className="fixed inset-0 z-[1300] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-[540px] w-full overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{previewPhoto.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center border-0 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="p-3 bg-slate-950 flex items-center justify-center">
+              <img src={previewPhoto.src} alt={previewPhoto.title} className="max-h-[75vh] w-auto rounded-lg object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

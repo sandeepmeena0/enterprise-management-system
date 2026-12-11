@@ -141,6 +141,7 @@ export const AttendancePage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [isMarkModalOpen, setIsMarkModalOpen] = useState(false);
   const [activityModalData, setActivityModalData] = useState(null);
+  const [previewPhoto, setPreviewPhoto] = useState(null);
   const [isForceClockOutOpen, setIsForceClockOutOpen] = useState(false);
 
   const months = [
@@ -793,7 +794,9 @@ export const AttendancePage = () => {
                                 <img
                                   src={record.clockInSelfie}
                                   alt="In"
-                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0"
+                                  onClick={() => setPreviewPhoto({ src: record.clockInSelfie, title: `${empName} — Clock In (${record.date})` })}
+                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                                  title="Click to enlarge"
                                 />
                               )}
                               {record.clockInLocation?.lat != null && (
@@ -820,7 +823,9 @@ export const AttendancePage = () => {
                                 <img
                                   src={record.clockOutSelfie}
                                   alt="Out"
-                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0"
+                                  onClick={() => setPreviewPhoto({ src: record.clockOutSelfie, title: `${empName} — Clock Out (${record.date})` })}
+                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                                  title="Click to enlarge"
                                 />
                               )}
                               {record.clockOutLocation?.lat != null && (
@@ -968,6 +973,32 @@ export const AttendancePage = () => {
         isOpen={isForceClockOutOpen}
         onClose={() => setIsForceClockOutOpen(false)}
       />
+
+      {previewPhoto && (
+        <div
+          onClick={() => setPreviewPhoto(null)}
+          className="fixed inset-0 z-[1300] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-[540px] w-full overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{previewPhoto.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold border-0 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-3 bg-slate-950 flex items-center justify-center">
+              <img src={previewPhoto.src} alt={previewPhoto.title} className="max-h-[75vh] w-auto rounded-lg object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
