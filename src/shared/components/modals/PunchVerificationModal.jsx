@@ -60,11 +60,31 @@ export const PunchVerificationModal = ({ isOpen, mode = 'clock_in', onConfirm, o
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const accuracy = Math.round(pos.coords.accuracy || 0);
+        let address = `${lat}, ${lng}`;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
+            { signal: ctrl.signal, headers: { Accept: 'application/json' } }
+          );
+          clearTimeout(timer);
+          if (geoRes.ok) {
+            const geoJson = await geoRes.json();
+            if (geoJson?.display_name) {
+              address = geoJson.display_name;
+            }
+          }
+        } catch (_) {}
         setLocation({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-          accuracy: Math.round(pos.coords.accuracy || 0),
+          lat,
+          lng,
+          accuracy,
+          address,
           capturedAt: new Date().toISOString()
         });
         setLoadingLocation(false);
@@ -221,8 +241,8 @@ export const PunchVerificationModal = ({ isOpen, mode = 'clock_in', onConfirm, o
               <MapPin size={15} className="shrink-0" />
               <div className="min-w-0">
                 {location ? (
-                  <div className="font-semibold truncate">
-                    Location Verified ({location.lat}, {location.lng}) • ±{location.accuracy}m
+                  <div className="font-semibold truncate" title={location.address || `${location.lat}, ${location.lng}`}>
+                    {location.address || `${location.lat}, ${location.lng}`} (&#177;{location.accuracy}m)
                   </div>
                 ) : locationError ? (
                   <div className="font-medium">{locationError}</div>

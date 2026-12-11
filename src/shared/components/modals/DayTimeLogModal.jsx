@@ -403,7 +403,7 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
                         className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
                       >
                         <MapPin size={11} className="shrink-0" />
-                        <span>{dayLog.clockInLocation.lat}, {dayLog.clockInLocation.lng}</span>
+                        <span>{dayLog.clockInLocation.address || `${dayLog.clockInLocation.lat}, ${dayLog.clockInLocation.lng}`}</span>
                       </a>
                     )}
                   </div>
@@ -429,7 +429,7 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
                         className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
                       >
                         <MapPin size={11} className="shrink-0" />
-                        <span>{dayLog.clockOutLocation.lat}, {dayLog.clockOutLocation.lng}</span>
+                        <span>{dayLog.clockOutLocation.address || `${dayLog.clockOutLocation.lat}, ${dayLog.clockOutLocation.lng}`}</span>
                       </a>
                     )}
                   </div>
@@ -512,7 +512,7 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
                         className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
                       >
                         <MapPin size={11} className="shrink-0" />
-                        <span>{dayLog.clockInLocation.lat}, {dayLog.clockInLocation.lng}</span>
+                        <span>{dayLog.clockInLocation.address || `${dayLog.clockInLocation.lat}, ${dayLog.clockInLocation.lng}`}</span>
                       </a>
                     )}
                   </div>
@@ -538,7 +538,7 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
                         className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
                       >
                         <MapPin size={11} className="shrink-0" />
-                        <span>{dayLog.clockOutLocation.lat}, {dayLog.clockOutLocation.lng}</span>
+                        <span>{dayLog.clockOutLocation.address || `${dayLog.clockOutLocation.lat}, ${dayLog.clockOutLocation.lng}`}</span>
                       </a>
                     )}
                   </div>

@@ -2297,6 +2297,11 @@ export const TimerProvider = ({ children }) => {
   const [punchVerifyMode, setPunchVerifyMode] = useState(null);
 
   const handleClockIn = () => {
+    const lastOutTs = Number(localStorage.getItem(`ems_timer_${userKey}_clock_out_timestamp`) || 0);
+    if (lastOutTs > 0 && Date.now() - lastOutTs < 60000) {
+      addToast('Please wait 1 minute after Clock Out before clocking in again.', 'warning');
+      return;
+    }
     setPunchVerifyMode('clock_in');
   };
 
@@ -2512,8 +2517,15 @@ export const TimerProvider = ({ children }) => {
         notes: isLateCheckIn
           ? (existingRec?.notes || `Late check-in by ${lateMins} mins (Shift Start: ${shiftStartTime}, Grace: ${graceMins}m) - Marked Half Day as per Company Policy`)
           : (existingRec?.notes || ''),
-        clockInLocation: verification?.location || existingRec?.clockInLocation || null,
-        clockInSelfie: verification?.selfie || existingRec?.clockInSelfie || '',
+        clockInLocation: existingRec?.clockInLocation || verification?.location || null,
+        clockInSelfie: existingRec?.clockInSelfie || verification?.selfie || '',
+        punchProof: verification ? {
+          type: 'clock_in',
+          time: nowStr,
+          timestamp: nowMs,
+          selfie: verification.selfie || '',
+          location: verification.location || null
+        } : undefined,
         updatedAt: new Date().toISOString()
       };
 
@@ -2745,7 +2757,14 @@ export const TimerProvider = ({ children }) => {
       overtimeSeconds: finalOvertimeSecs,
       isClockedIn: false,
       clockOutLocation: verification?.location || null,
-      clockOutSelfie: verification?.selfie || ''
+      clockOutSelfie: verification?.selfie || '',
+      punchProof: verification ? {
+        type: 'clock_out',
+        time: logoutStr,
+        timestamp: logoutTs,
+        selfie: verification.selfie || '',
+        location: verification.location || null
+      } : undefined
     }).catch(() => {});
 
     hrService.sendHeartbeat({

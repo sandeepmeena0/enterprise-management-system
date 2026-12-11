@@ -60,6 +60,7 @@ const AttendanceSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    punchProofs: [mongoose.Schema.Types.Mixed],
     workSeconds: {
       type: Number,
       default: 0

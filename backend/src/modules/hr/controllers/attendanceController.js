@@ -380,6 +380,10 @@ const markAttendance = asyncHandler(async (req, res) => {
   if (req.body.clockInSelfie !== undefined) updateFields.clockInSelfie = req.body.clockInSelfie;
   if (req.body.clockOutLocation !== undefined) updateFields.clockOutLocation = req.body.clockOutLocation;
   if (req.body.clockOutSelfie !== undefined) updateFields.clockOutSelfie = req.body.clockOutSelfie;
+  if (req.body.punchProof && typeof req.body.punchProof === 'object') {
+    const existingProofs = Array.isArray(existingRecord?.punchProofs) ? existingRecord.punchProofs : [];
+    updateFields.punchProofs = [...existingProofs, req.body.punchProof].slice(-20);
+  }
   if (req.body.isPaidLeave !== undefined) updateFields.isPaidLeave = Boolean(req.body.isPaidLeave);
   if (req.body.leavePayType !== undefined) updateFields.leavePayType = req.body.leavePayType;
   if (workSeconds !== undefined) updateFields.workSeconds = Number(workSeconds) || 0;
