@@ -787,11 +787,55 @@ export const AttendancePage = () => {
                           <span className={`font-bold font-mono text-[12.5px] ${clockInDisplay ? 'text-green-600' : 'text-slate-400 font-sans'}`}>
                             {clockInDisplay || '—'}
                           </span>
+                          {(record.clockInSelfie || record.clockInLocation) && (
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {record.clockInSelfie && (
+                                <img
+                                  src={record.clockInSelfie}
+                                  alt="In"
+                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0"
+                                />
+                              )}
+                              {record.clockInLocation?.lat != null && (
+                                <a
+                                  href={`https://maps.google.com/?q=${record.clockInLocation.lat},${record.clockInLocation.lng}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10.5px] text-blue-600 hover:underline truncate max-w-[140px]"
+                                  title={record.clockInLocation.address || `${record.clockInLocation.lat}, ${record.clockInLocation.lng}`}
+                                >
+                                  📍 {record.clockInLocation.address || `${record.clockInLocation.lat}, ${record.clockInLocation.lng}`}
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <span className={`font-bold font-mono text-[12.5px] ${clockOutDisplay ? 'text-red-600' : (record.status === 'present' ? 'text-green-600 font-sans' : 'text-slate-400 font-sans')}`}>
                             {clockOutDisplay || (record.status === 'present' ? '🟢 Active' : '—')}
                           </span>
+                          {(record.clockOutSelfie || record.clockOutLocation) && (
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {record.clockOutSelfie && (
+                                <img
+                                  src={record.clockOutSelfie}
+                                  alt="Out"
+                                  className="w-6 h-6 rounded object-cover border border-slate-200 shrink-0"
+                                />
+                              )}
+                              {record.clockOutLocation?.lat != null && (
+                                <a
+                                  href={`https://maps.google.com/?q=${record.clockOutLocation.lat},${record.clockOutLocation.lng}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[10.5px] text-blue-600 hover:underline truncate max-w-[140px]"
+                                  title={record.clockOutLocation.address || `${record.clockOutLocation.lat}, ${record.clockOutLocation.lng}`}
+                                >
+                                  📍 {record.clockOutLocation.address || `${record.clockOutLocation.lat}, ${record.clockOutLocation.lng}`}
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <div className="flex items-center gap-1.5">
@@ -822,6 +866,10 @@ export const AttendancePage = () => {
                               date: record.date,
                               status: record.status,
                               clockInTime: clockInDisplay,
+                              clockInSelfie: record.clockInSelfie || '',
+                              clockInLocation: record.clockInLocation || null,
+                              clockOutSelfie: record.clockOutSelfie || '',
+                              clockOutLocation: record.clockOutLocation || null,
                               clockOutTime: clockOutDisplay,
                               notes: record.notes,
                               readOnly: !hasEditAttendance,

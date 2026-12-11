@@ -1429,7 +1429,12 @@ export const TeamOperationsPage = () => {
       isClockedOut,
       punchSessions,
       breakHistory,
-      tasksWorked
+      tasksWorked,
+      clockInSelfie: attRec?.clockInSelfie || '',
+      clockInLocation: attRec?.clockInLocation || null,
+      clockOutSelfie: attRec?.clockOutSelfie || '',
+      clockOutLocation: attRec?.clockOutLocation || null,
+      punchProofs: Array.isArray(attRec?.punchProofs) ? attRec.punchProofs : []
     };
 
     setActiveDayLogTarget(logData);
