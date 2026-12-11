@@ -376,6 +376,10 @@ const markAttendance = asyncHandler(async (req, res) => {
   }
   if ('clockOutTime' in req.body) updateFields.clockOutTime = clockOutTime;
   if ('clockOutTimestamp' in req.body) updateFields.clockOutTimestamp = clockOutTimestamp;
+  if (req.body.clockInLocation !== undefined) updateFields.clockInLocation = req.body.clockInLocation;
+  if (req.body.clockInSelfie !== undefined) updateFields.clockInSelfie = req.body.clockInSelfie;
+  if (req.body.clockOutLocation !== undefined) updateFields.clockOutLocation = req.body.clockOutLocation;
+  if (req.body.clockOutSelfie !== undefined) updateFields.clockOutSelfie = req.body.clockOutSelfie;
   if (req.body.isPaidLeave !== undefined) updateFields.isPaidLeave = Boolean(req.body.isPaidLeave);
   if (req.body.leavePayType !== undefined) updateFields.leavePayType = req.body.leavePayType;
   if (workSeconds !== undefined) updateFields.workSeconds = Number(workSeconds) || 0;

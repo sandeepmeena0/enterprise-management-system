@@ -17,6 +17,7 @@ import { hrService } from '../../modules/hr/services/hrService';
 import { getCompanySettings, getShiftPolicyForDate } from '../services/companySettingsService';
 import { broadcastSyncEvent, SYNC_EVENTS } from '../services/realtimeSyncService';
 import { isSocketConnected } from '../services/socketService';
+import { PunchVerificationModal } from '../components/modals/PunchVerificationModal';
 import {
   getCanonicalTimerKey,
   getTimerMirrorKeys,
@@ -2293,7 +2294,13 @@ export const TimerProvider = ({ children }) => {
   /**
    * Clock In Handler (Starts shift or resumes existing shift with continuous hour tracking)
    */
+  const [punchVerifyMode, setPunchVerifyMode] = useState(null);
+
   const handleClockIn = () => {
+    setPunchVerifyMode('clock_in');
+  };
+
+  const executeClockIn = (verification = null) => {
     const today = getTodayStr();
     const nowStr = getIstTimeString();
     const todayMidnight = new Date();
@@ -2505,6 +2512,8 @@ export const TimerProvider = ({ children }) => {
         notes: isLateCheckIn
           ? (existingRec?.notes || `Late check-in by ${lateMins} mins (Shift Start: ${shiftStartTime}, Grace: ${graceMins}m) - Marked Half Day as per Company Policy`)
           : (existingRec?.notes || ''),
+        clockInLocation: verification?.location || existingRec?.clockInLocation || null,
+        clockInSelfie: verification?.selfie || existingRec?.clockInSelfie || '',
         updatedAt: new Date().toISOString()
       };
 
@@ -2656,7 +2665,11 @@ export const TimerProvider = ({ children }) => {
   /**
    * Clock Out Handler
    */
-  const handleClockOut = async () => {
+  const handleClockOut = () => {
+    setPunchVerifyMode('clock_out');
+  };
+
+  const executeClockOut = async (verification = null) => {
     if (!isClockedIn) {
       addToast({ title: 'Not Clocked In', message: 'You are not currently clocked in. Please clock in first.', type: 'warning' });
       return;
@@ -2730,7 +2743,9 @@ export const TimerProvider = ({ children }) => {
       clockOutTimestamp: logoutTs,
       workSeconds: finalSecs,
       overtimeSeconds: finalOvertimeSecs,
-      isClockedIn: false
+      isClockedIn: false,
+      clockOutLocation: verification?.location || null,
+      clockOutSelfie: verification?.selfie || ''
     }).catch(() => {});
 
     hrService.sendHeartbeat({
@@ -3094,6 +3109,20 @@ export const TimerProvider = ({ children }) => {
       }
     }}>
       {children}
+      <PunchVerificationModal
+        isOpen={Boolean(punchVerifyMode)}
+        mode={punchVerifyMode || 'clock_in'}
+        onCancel={() => setPunchVerifyMode(null)}
+        onConfirm={async (verification) => {
+          const activeMode = punchVerifyMode;
+          setPunchVerifyMode(null);
+          if (activeMode === 'clock_out') {
+            await executeClockOut(verification);
+          } else {
+            executeClockIn(verification);
+          }
+        }}
+      />
     </TimerContext.Provider>
   );
 };

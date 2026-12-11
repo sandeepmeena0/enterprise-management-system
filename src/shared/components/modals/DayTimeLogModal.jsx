@@ -23,7 +23,9 @@ import {
   Play,
   Pause,
   Palmtree,
-  Home
+  Home,
+  MapPin,
+  Camera
 } from 'lucide-react';
 import { getCollection, KEYS } from '../../services/storageService';
 import { useModalUX } from '../../hooks/useModalUX';
@@ -380,6 +382,62 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
             </div>
           </div>
 
+          {(dayLog.clockInSelfie || dayLog.clockInLocation || dayLog.clockOutSelfie || dayLog.clockOutLocation) && (
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(dayLog.clockInSelfie || dayLog.clockInLocation) && (
+                <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5">
+                  {dayLog.clockInSelfie ? (
+                    <img src={dayLog.clockInSelfie} alt="Clock In Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                      <Camera size={16} className="text-slate-500" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">Clock In Proof</div>
+                    {dayLog.clockInLocation?.lat != null && (
+                      <a
+                        href={`https://maps.google.com/?q=${dayLog.clockInLocation.lat},${dayLog.clockInLocation.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
+                      >
+                        <MapPin size={11} className="shrink-0" />
+                        <span>{dayLog.clockInLocation.lat}, {dayLog.clockInLocation.lng}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(dayLog.clockOutSelfie || dayLog.clockOutLocation) && (
+                <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5">
+                  {dayLog.clockOutSelfie ? (
+                    <img src={dayLog.clockOutSelfie} alt="Clock Out Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                      <Camera size={16} className="text-slate-500" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-rose-700 dark:text-rose-400">Clock Out Proof</div>
+                    {dayLog.clockOutLocation?.lat != null && (
+                      <a
+                        href={`https://maps.google.com/?q=${dayLog.clockOutLocation.lat},${dayLog.clockOutLocation.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
+                      >
+                        <MapPin size={11} className="shrink-0" />
+                        <span>{dayLog.clockOutLocation.lat}, {dayLog.clockOutLocation.lng}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Shift Details Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -432,6 +490,62 @@ export const DayTimeLogModal = ({ dayLog, onClose }) => {
               </div>
             </div>
           </div>
+
+          {(dayLog.clockInSelfie || dayLog.clockInLocation || dayLog.clockOutSelfie || dayLog.clockOutLocation) && (
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(dayLog.clockInSelfie || dayLog.clockInLocation) && (
+                <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5">
+                  {dayLog.clockInSelfie ? (
+                    <img src={dayLog.clockInSelfie} alt="Clock In Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                      <Camera size={16} className="text-slate-500" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">Clock In Proof</div>
+                    {dayLog.clockInLocation?.lat != null && (
+                      <a
+                        href={`https://maps.google.com/?q=${dayLog.clockInLocation.lat},${dayLog.clockInLocation.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
+                      >
+                        <MapPin size={11} className="shrink-0" />
+                        <span>{dayLog.clockInLocation.lat}, {dayLog.clockInLocation.lng}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(dayLog.clockOutSelfie || dayLog.clockOutLocation) && (
+                <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center gap-2.5">
+                  {dayLog.clockOutSelfie ? (
+                    <img src={dayLog.clockOutSelfie} alt="Clock Out Selfie" className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                      <Camera size={16} className="text-slate-500" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-rose-700 dark:text-rose-400">Clock Out Proof</div>
+                    {dayLog.clockOutLocation?.lat != null && (
+                      <a
+                        href={`https://maps.google.com/?q=${dayLog.clockOutLocation.lat},${dayLog.clockOutLocation.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline mt-0.5 truncate"
+                      >
+                        <MapPin size={11} className="shrink-0" />
+                        <span>{dayLog.clockOutLocation.lat}, {dayLog.clockOutLocation.lng}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Tab Selector */}
           <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">

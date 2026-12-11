@@ -44,6 +44,22 @@ const AttendanceSchema = new mongoose.Schema(
       type: Number,
       default: null
     },
+    clockInLocation: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
+    },
+    clockInSelfie: {
+      type: String,
+      default: ''
+    },
+    clockOutLocation: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
+    },
+    clockOutSelfie: {
+      type: String,
+      default: ''
+    },
     workSeconds: {
       type: Number,
       default: 0
