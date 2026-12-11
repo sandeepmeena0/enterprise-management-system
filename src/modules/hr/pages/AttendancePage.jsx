@@ -857,7 +857,7 @@ export const AttendancePage = () => {
                             )}
                           </div>
                         </td>
-                        <td className="text-slate-500 text-xs">{record.notes || '—'}</td>
+                        <td className="text-slate-500 text-xs max-w-[200px] truncate" title={record.notes || ''}>{record.notes || '—'}</td>
                         <td className="text-right">
                           <button
                             type="button"
