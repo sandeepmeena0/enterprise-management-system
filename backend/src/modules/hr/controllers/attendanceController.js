@@ -9,9 +9,30 @@ const { getIstDateString, getIstTimeString } = require('../../../shared/utils/da
 const liveTelemetryCache = new Map();
 
 // ⏱️ Auto-close past-day unclosed shifts (runs daily at midnight IST or upon request)
+const parseTimeStrToSecs = (str) => {
+  if (!str) return null;
+  const s = String(str).trim().toUpperCase();
+  const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/);
+  if (!m) return null;
+  let hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  const ss = m[3] ? parseInt(m[3], 10) : 0;
+  const mer = m[4];
+  if (mer === 'PM' && hh < 12) hh += 12;
+  if (mer === 'AM' && hh === 12) hh = 0;
+  return hh * 3600 + mm * 60 + ss;
+};
+
 const autoClosePastDayShifts = async () => {
   try {
     const todayStr = getIstDateString();
+    const openRecords = await Attendance.find({
+      date: { $lt: todayStr },
+      isClockedIn: true,
+      clockOutTime: null
+    });
+    if (!openRecords || openRecords.length === 0) return;
+
     let cfg = null;
     try {
       const CompanySettings = require('../../settings/models/CompanySettings');
@@ -20,24 +41,36 @@ const autoClosePastDayShifts = async () => {
     const shiftEnd = cfg?.shiftEndTime || '07:00 PM';
     const stdHours = cfg?.standardWorkHours !== undefined ? Number(cfg.standardWorkHours) : 9;
     const stdSecs = Math.round(stdHours * 3600);
-    await Attendance.updateMany(
-      {
-        date: { $lt: todayStr },
-        isClockedIn: true,
-        clockOutTime: null
-      },
-      {
-        $set: {
-          isClockedIn: false,
-          isOnBreak: false,
-          clockOutTime: shiftEnd,
-          clockOut: shiftEnd,
-          workSeconds: stdSecs,
-          totalWorkingHours: stdHours,
-          notes: `Auto-closed at midnight (${shiftEnd} company shift end)`
-        }
+    const endSecs = parseTimeStrToSecs(shiftEnd);
+
+    await Promise.all(openRecords.map(async (rec) => {
+      const startSecs = parseTimeStrToSecs(rec.clockInTime || rec.clockIn);
+      const breakSecs = Number(rec.breakSeconds) || 0;
+      let actualWorkSecs = Number(rec.workSeconds) || 0;
+
+      if (startSecs !== null && endSecs !== null && endSecs > startSecs) {
+        const spanSecs = Math.max(0, endSecs - startSecs - breakSecs);
+        actualWorkSecs = Math.min(spanSecs, stdSecs);
+      } else if (actualWorkSecs <= 0) {
+        actualWorkSecs = stdSecs;
       }
-    );
+
+      const actualHours = +(actualWorkSecs / 3600).toFixed(2);
+      await Attendance.updateOne(
+        { _id: rec._id },
+        {
+          $set: {
+            isClockedIn: false,
+            isOnBreak: false,
+            clockOutTime: shiftEnd,
+            clockOut: shiftEnd,
+            workSeconds: actualWorkSecs,
+            totalWorkingHours: actualHours,
+            notes: `Auto-closed at midnight (${shiftEnd} company shift end)`
+          }
+        }
+      );
+    }));
   } catch (err) {
     console.warn('[attendanceController] Auto-close past day shifts error:', err.message);
   }
