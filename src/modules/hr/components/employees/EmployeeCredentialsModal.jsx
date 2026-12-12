@@ -301,49 +301,6 @@ export const EmployeeCredentialsModal = ({ isOpen, onClose, employee }) => {
                   {hasRealPassword ? 'Live DB Password' : 'Encrypted'}
                 </span>
               </div>
-
-              <div className="mt-2.5 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={newAdminPass}
-                  onChange={(e) => setNewAdminPass(e.target.value)}
-                  placeholder="Enter new password for employee..."
-                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                />
-                <button
-                  type="button"
-                  disabled={updatingPass || newAdminPass.trim().length < 4}
-                  onClick={async () => {
-                    const pwd = newAdminPass.trim();
-                    if (pwd.length < 4) return;
-                    setUpdatingPass(true);
-                    try {
-                      const res = await fetch(`${API_BASE}/employees/${encodeURIComponent(empLookupId)}`, {
-                        method: 'PUT',
-                        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify({ password: pwd })
-                      });
-                      const json = await res.json().catch(() => null);
-                      if (!res.ok) throw new Error(json?.message || 'Failed to update password');
-                      setVaultCreds(prev => ({
-                        ...(prev || {}),
-                        password: pwd,
-                        passwordUpdatedAt: new Date().toISOString()
-                      }));
-                      setNewAdminPass('');
-                      setShowPassword(true);
-                      addToast(`Password updated for ${name}!`, 'success');
-                    } catch (err) {
-                      addToast(err?.message || 'Could not update password', 'error');
-                    } finally {
-                      setUpdatingPass(false);
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold border-0 cursor-pointer shrink-0"
-                >
-                  {updatingPass ? 'Saving...' : 'Change Password'}
-                </button>
-              </div>
             </div>
 
             {/* Field 5: Super Admin Vault & Historical Passwords Audit */}
