@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHR } from '../../../modules/hr/context/HRContext';
 import { useCRM } from '../../context/CRMContext';
 import { useCallAndScreen } from '../../context/CallAndScreenContext';
+import { FirstLoginPasswordModal } from '../modals/FirstLoginPasswordModal';
 import { useUserShiftStatus } from '../../../modules/crm/utils/useUserShiftStatus';
 import { IncomingCallModal } from '../../../modules/crm/components/messages/IncomingCallModal';
 import { IncomingScreenShareModal } from '../../../modules/crm/components/messages/IncomingScreenShareModal';
@@ -519,6 +520,29 @@ export const Layout = () => {
               Join{visibleCount > 1 ? ` (+${visibleCount - 1})` : ''}
             </span>
           </button>
+        );
+      })()}
+
+      {(() => {
+        const isFirstLoginPending = Boolean(
+          effectiveUser &&
+          !effectiveUser.passwordUpdatedAt &&
+          (effectiveUser.onboardingStatus === 'approved' || effectiveUser.isAdmin || effectiveUser.systemRole === 'admin') &&
+          sessionStorage.getItem('ems_skip_first_pwd_prompt') !== '1'
+        );
+        if (!isFirstLoginPending) return null;
+        return (
+          <FirstLoginPasswordModal
+            user={effectiveUser}
+            onSuccess={() => {
+              sessionStorage.setItem('ems_skip_first_pwd_prompt', '1');
+              window.location.reload();
+            }}
+            onDismiss={() => {
+              sessionStorage.setItem('ems_skip_first_pwd_prompt', '1');
+              window.dispatchEvent(new Event('resize'));
+            }}
+          />
         );
       })()}
     </div>
