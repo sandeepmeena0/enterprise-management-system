@@ -186,10 +186,11 @@ export const UploadDocumentModal = ({ isOpen, onClose, onDocumentUploaded }) => 
               <option value="Aadhaar Card">Aadhaar Card (National ID)</option>
               <option value="PAN Card">PAN Card (Tax Identification)</option>
               <option value="Graduation / Higher Qualification Marksheet">Graduation / Higher Qualification Marksheet</option>
+              <option value="Resume / CV">Resume / CV</option>
+              <option value="Bank Passbook">Bank Passbook / Cancelled Cheque</option>
               <option value="Offer Letter">Offer Letter (Signed)</option>
               <option value="Appointment Letter">Appointment Letter</option>
               <option value="Relieving / Experience Letter">Relieving / Experience Letter</option>
-              <option value="Bank Passbook / Cheque">Bank Passbook / Cancelled Cheque</option>
               <option value="Educational Certificates">Educational Degree Certificates</option>
               {canManage && <option value="Company Policy">Company Policy (All Employees)</option>}
               {canManage && <option value="Handbook">Employee Handbook (All Employees)</option>}
