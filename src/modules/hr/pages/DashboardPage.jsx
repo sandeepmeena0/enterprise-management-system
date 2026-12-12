@@ -2662,6 +2662,32 @@ export const DashboardPage = () => {
         </div>
       )}
 
+      {isUserAdminOrHR && (() => {
+        const pendingKycEmps = (employees || []).filter(e => ['pending_review', 'pending_approval', 'pending_documents'].includes(e?.onboardingStatus));
+        if (pendingKycEmps.length === 0) return null;
+        return (
+          <div
+            onClick={() => navigate('/documentation')}
+            className="mb-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md flex items-center justify-between gap-3 cursor-pointer hover:from-indigo-700 hover:to-blue-700 transition-all"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-base shrink-0">📄</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-extrabold truncate">
+                  {pendingKycEmps.length} Employee Document Verification Pending
+                </div>
+                <div className="text-[11px] text-indigo-100 truncate">
+                  {pendingKycEmps.map(e => e.name).slice(0, 3).join(', ')}{pendingKycEmps.length > 3 ? ` +${pendingKycEmps.length - 3} more` : ''} — Click to review & verify
+                </div>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold shrink-0">
+              Verify Now →
+            </span>
+          </div>
+        );
+      })()}
+
       {/* ─────────────────────────────────────────────────────────────────────────
           WELCOME & SHIFT CLOCK BAR (Reference UI Top Strip)
       ───────────────────────────────────────────────────────────────────────── */}
@@ -2994,32 +3020,6 @@ export const DashboardPage = () => {
                 ))}
               </div>
             )}
-
-            {isUserAdminOrHR && (() => {
-              const pendingKycEmps = (employees || []).filter(e => ['pending_review', 'pending_approval', 'pending_documents'].includes(e?.onboardingStatus));
-              if (pendingKycEmps.length === 0) return null;
-              return (
-                <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-md border border-indigo-200 dark:border-indigo-900/60 flex flex-col gap-1.5">
-                  <div className="text-[11px] font-extrabold text-indigo-800 dark:text-indigo-300 flex items-center justify-between">
-                    <span>📄 Pending KYC Verification ({pendingKycEmps.length})</span>
-                    <span onClick={() => navigate('/documentation')} className="cursor-pointer underline">Review →</span>
-                  </div>
-                  {pendingKycEmps.slice(0, 2).map(emp => (
-                    <div
-                      key={emp._id || emp.employeeCode}
-                      onClick={() => navigate('/documentation')}
-                      className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded border border-indigo-100 dark:border-indigo-900/40 cursor-pointer gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[11.5px] font-bold text-slate-900 dark:text-white truncate">{emp.name}</div>
-                        <div className="text-[10px] text-slate-500 truncate">{emp.employeeCode || 'New'} • {emp.department || 'General'}</div>
-                      </div>
-                      <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">Verify →</span>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
 
             {pendingLeaveRequestsForMe.length > 0 && (
               <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-md border border-amber-200 dark:border-amber-900/60 flex flex-col gap-1.5">
