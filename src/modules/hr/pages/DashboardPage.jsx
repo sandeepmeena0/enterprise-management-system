@@ -2995,6 +2995,32 @@ export const DashboardPage = () => {
               </div>
             )}
 
+            {isUserAdminOrHR && (() => {
+              const pendingKycEmps = (employees || []).filter(e => e.onboardingStatus === 'pending_approval');
+              if (pendingKycEmps.length === 0) return null;
+              return (
+                <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-md border border-indigo-200 dark:border-indigo-900/60 flex flex-col gap-1.5">
+                  <div className="text-[11px] font-extrabold text-indigo-800 dark:text-indigo-300 flex items-center justify-between">
+                    <span>📄 Pending KYC Verification ({pendingKycEmps.length})</span>
+                    <span onClick={() => navigate('/documentation')} className="cursor-pointer underline">Review →</span>
+                  </div>
+                  {pendingKycEmps.slice(0, 2).map(emp => (
+                    <div
+                      key={emp._id || emp.employeeCode}
+                      onClick={() => navigate('/documentation')}
+                      className="flex items-center justify-between py-1.5 px-2 bg-white dark:bg-slate-800 rounded border border-indigo-100 dark:border-indigo-900/40 cursor-pointer gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-bold text-slate-900 dark:text-white truncate">{emp.name}</div>
+                        <div className="text-[10px] text-slate-500 truncate">{emp.employeeCode || 'New'} • {emp.department || 'General'}</div>
+                      </div>
+                      <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 shrink-0">Verify →</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {pendingLeaveRequestsForMe.length > 0 && (
               <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-md border border-amber-200 dark:border-amber-900/60 flex flex-col gap-1.5">
                 <div className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-between">

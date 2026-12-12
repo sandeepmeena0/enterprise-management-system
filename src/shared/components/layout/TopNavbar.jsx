@@ -228,6 +228,9 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
   const pendingResignationsList = canSeeResignationAlerts
     ? (resignations || []).filter(r => r?.status === 'pending')
     : [];
+  const pendingKycList = (currentSystemRole === 'admin' || currentSystemRole === 'hr')
+    ? (employees || []).filter(e => e?.onboardingStatus === 'pending_approval')
+    : [];
 
   const myResignation = useMemo(() => {
     const myId = String(currentUser?._id || currentUser?.id || '');
@@ -241,7 +244,7 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
   }, [resignations, currentUser]);
   const hasMyResignationAlert = Boolean(myResignation && (myResignation.status === 'approved' || myResignation.status === 'rejected'));
 
-  const totalNotifications = pendingResignationsList.length + (hasMyResignationAlert ? 1 : 0) + myPendingTasks.length + openTicketsList.length + todayBirthdaysList.length + upcomingBirthdaysList.length + todayAnnivList.length + upcomingAnnivList.length;
+  const totalNotifications = pendingKycList.length + pendingResignationsList.length + (hasMyResignationAlert ? 1 : 0) + myPendingTasks.length + openTicketsList.length + todayBirthdaysList.length + upcomingBirthdaysList.length + todayAnnivList.length + upcomingAnnivList.length;
 
 
   // Search Results
@@ -475,6 +478,24 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
                 </div>
 
                 <div className="max-h-[65vh] sm:max-h-[300px] overflow-y-auto p-1.5 divide-y divide-slate-100 dark:divide-slate-800">
+                  {pendingKycList.length > 0 && (
+                    <div className="p-2">
+                      <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1">
+                        📄 PENDING KYC VERIFICATION ({pendingKycList.length})
+                      </div>
+                      {pendingKycList.slice(0, 3).map(emp => (
+                        <div
+                          key={emp._id || emp.employeeCode}
+                          onClick={() => { setShowNotifications(false); navigate('/documentation'); }}
+                          className="p-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors truncate"
+                          title={`Review KYC for ${emp.name}`}
+                        >
+                          🪪 {emp.name} ({emp.employeeCode || 'New'}) — Verify Docs
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {myPendingTasks.length > 0 && (
                     <div className="p-2">
                       <div className="text-[11px] font-bold text-sky-500 mb-1">

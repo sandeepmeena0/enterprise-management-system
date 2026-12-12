@@ -398,7 +398,15 @@ export const CRMProvider = ({ children }) => {
       const senderEmail = String(message.senderEmail || '').toLowerCase();
 
       const isFromMe = (myId && senderId === myId) || (myCode && senderCode === myCode) || (myEmail && senderEmail === myEmail);
-      if (!isFromMe) {
+      const isSystemOrWelcome =
+        senderId === 'system' ||
+        message.type === 'system' ||
+        /^(?:🎉\s*)?welcome\b/i.test(String(message.text || '').trim());
+      const isOnboardingLocked =
+        currentUser.onboardingStatus &&
+        currentUser.onboardingStatus !== 'approved' &&
+        !['admin', 'hr'].includes(String(currentUser.role || '').toLowerCase());
+      if (!isFromMe && !isSystemOrWelcome && !isOnboardingLocked) {
         playChatNotificationSound();
       }
     };

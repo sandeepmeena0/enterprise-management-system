@@ -56,6 +56,8 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
     name: '',
     role: '',
     department: '',
+    reportingTo: '',
+    reportingToName: '',
     email: '',
     phone: '',
     dob: '',
@@ -148,6 +150,8 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
         name: targetEmp.name || 'Employee',
         role: targetEmp.role || 'Senior Specialist',
         department: targetEmp.department || 'IT & Software Development',
+        reportingTo: targetEmp.reportingTo || '',
+        reportingToName: targetEmp.reportingToName || '',
         email: targetEmp.email || 'employee@company.com',
         phone: targetEmp.phone || '',
         dob: targetEmp.dob || '',
@@ -447,11 +451,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                 <label className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
                   Full Name *
                 </label>
-                {isActorAdmin ? (
-                  <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold bg-blue-100 dark:bg-blue-950/60 px-1.5 py-0.5 rounded">
-                    👑 Admin Direct Edit
-                  </span>
-                ) : (
+                {!isActorAdmin && (
                   <button
                     type="button"
                     onClick={() => {
@@ -484,14 +484,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                 <label className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
                   Designation / Role *
                 </label>
-                {canEditRole ? (
-                  <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded ${isActorAdmin
-                      ? 'text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/60'
-                      : 'text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60'
-                    }`}>
-                    {isActorAdmin ? '👑 Admin (Full Access)' : '💼 HR Access'}
-                  </span>
-                ) : (
+                {!canEditRole && (
                   <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-semibold">
                     🔒 Read-only
                   </span>
@@ -604,11 +597,7 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
                 <label className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
                   Email Address *
                 </label>
-                {isActorAdmin ? (
-                  <span className="text-[10px] text-blue-700 dark:text-blue-300 font-bold bg-blue-100 dark:bg-blue-950/60 px-1.5 py-0.5 rounded">
-                    👑 Admin Direct Edit
-                  </span>
-                ) : (
+                {!isActorAdmin && (
                   <button
                     type="button"
                     onClick={() => {
@@ -635,6 +624,44 @@ export const EditProfileModal = ({ isOpen, onClose, employee = null }) => {
               />
             </div>
           </div>
+
+          {/* Reporting To (Team Lead / Manager) */}
+          {canEditRole && (
+            <div>
+              <label className="block text-[13px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Reporting To (Team Lead / Manager)
+              </label>
+              <select
+                value={formData.reportingTo || ''}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  const manager = (employees || []).find(
+                    (emp) => String(emp._id) === selectedId || String(emp.employeeCode) === selectedId
+                  );
+                  setFormData((prev) => ({
+                    ...prev,
+                    reportingTo: selectedId,
+                    reportingToName: manager ? manager.name : ''
+                  }));
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[13.5px] text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600 font-medium"
+              >
+                <option value="">Auto-Match by Department (Default)</option>
+                {(employees || [])
+                  .filter((emp) => {
+                    if (String(emp._id) === String(targetEmp?._id)) return false;
+                    const r = String(emp.role || '').toLowerCase();
+                    const sr = String(emp.systemRole || '').toLowerCase();
+                    return sr === 'admin' || sr === 'team_lead' || sr === 'hr' || emp.isAdmin || r.includes('lead') || r.includes('tl') || r.includes('manager') || r.includes('head');
+                  })
+                  .map((emp) => (
+                    <option key={emp._id || emp.employeeCode} value={emp._id || emp.employeeCode}>
+                      {emp.name} — {emp.role || 'Team Lead'} ({emp.department || 'General'})
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
 
           {/* Phone Number & Date of Birth (Auto Birthday Events Engine) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
