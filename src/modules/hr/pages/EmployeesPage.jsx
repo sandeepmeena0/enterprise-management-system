@@ -207,6 +207,23 @@ export const EmployeesPage = () => {
       }
     }
     return true;
+  }).sort((a, b) => {
+    const getRoleRank = (emp) => {
+      const sr = String(emp?.systemRole || '').toLowerCase();
+      const r = String(emp?.role || '').toLowerCase();
+      const code = String(emp?.employeeCode || '').toUpperCase();
+      if (sr === 'admin' || emp?.isAdmin || code.startsWith('ADM-') || r.includes('admin')) return 0;
+      if (sr === 'hr' || /\bhr\b/.test(r) || r.includes('human resource')) return 1;
+      if (sr === 'team_leader' || r.includes('team lead') || /\btl\b/.test(r) || r.includes('manager') || r.includes('head')) return 2;
+      return 3;
+    };
+    const rankDiff = getRoleRank(a) - getRoleRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    return String(a?.employeeCode || a?.name || '').localeCompare(
+      String(b?.employeeCode || b?.name || ''),
+      undefined,
+      { numeric: true, sensitivity: 'base' }
+    );
   });
 
   const totalEntries = filteredEmployees.length;
