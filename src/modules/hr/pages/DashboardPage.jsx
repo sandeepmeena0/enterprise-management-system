@@ -2996,7 +2996,7 @@ export const DashboardPage = () => {
             )}
 
             {isUserAdminOrHR && (() => {
-              const pendingKycEmps = (employees || []).filter(e => ['pending_review', 'pending_approval'].includes(e?.onboardingStatus));
+              const pendingKycEmps = (employees || []).filter(e => ['pending_review', 'pending_approval', 'pending_documents'].includes(e?.onboardingStatus));
               if (pendingKycEmps.length === 0) return null;
               return (
                 <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-md border border-indigo-200 dark:border-indigo-900/60 flex flex-col gap-1.5">
