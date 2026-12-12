@@ -43,6 +43,19 @@ export const SalaryIncrementModal = ({
   const { updateEmployee, currentUser } = useHR();
 
   const [companyInfo, setCompanyInfo] = useState(getCompanySettings());
+  const [bankName, setBankName] = useState(employee?.bankDetails?.bankName || employee?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState(employee?.bankDetails?.accountNumber || employee?.accountNumber || '');
+  const [ifscCode, setIfscCode] = useState(employee?.bankDetails?.ifscCode || employee?.ifscCode || '');
+  const [upiId, setUpiId] = useState(employee?.bankDetails?.upiId || employee?.upiId || '');
+
+  useEffect(() => {
+    if (isOpen && employee) {
+      setBankName(employee?.bankDetails?.bankName || employee?.bankName || '');
+      setAccountNumber(employee?.bankDetails?.accountNumber || employee?.accountNumber || '');
+      setIfscCode(employee?.bankDetails?.ifscCode || employee?.ifscCode || '');
+      setUpiId(employee?.bankDetails?.upiId || employee?.upiId || '');
+    }
+  }, [isOpen, employee]);
 
   useEffect(() => {
     const updateInfo = () => setCompanyInfo(getCompanySettings());
@@ -194,8 +207,19 @@ export const SalaryIncrementModal = ({
 
     // 3. Persist permanently to MongoDB Atlas & HR Context
     if (employee?._id && typeof updateEmployee === 'function') {
+      const cleanBank = {
+        bankName: bankName.trim(),
+        accountNumber: accountNumber.trim(),
+        ifscCode: ifscCode.trim().toUpperCase(),
+        upiId: upiId.trim()
+      };
       updateEmployee(employee._id, {
         ...employee,
+        ...cleanBank,
+        bankDetails: {
+          ...(employee.bankDetails || {}),
+          ...cleanBank
+        },
         salary: updatedSalaryObject,
         startingSalary: updatedSalaryObject.monthlyGross,
         annualCTC: updatedSalaryObject.annualCTC
@@ -509,6 +533,61 @@ export const SalaryIncrementModal = ({
                 </div>
               </div>
             )}
+
+            {/* Bank & UPI Payout Details */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <CreditCard size={14} className="text-blue-600" />
+                  Bank &amp; UPI Payout Details
+                </span>
+                <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                  Saved to employee profile
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Bank Name</label>
+                  <input
+                    type="text"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="e.g. HDFC Bank / SBI"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Account Number</label>
+                  <input
+                    type="text"
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value)}
+                    placeholder="e.g. 50100234567890"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">IFSC Code</label>
+                  <input
+                    type="text"
+                    value={ifscCode}
+                    onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. HDFC0001234"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 uppercase outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">UPI ID</label>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="e.g. name@upi / 9876543210@ybl"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600"
+                  />
+                </div>
+              </div>
+            </div>
 
             {/* Step 4: Comparison Banner */}
             <div className={`p-4 sm:px-5 rounded-xl border-[1.5px] flex items-center justify-between flex-wrap gap-3 ${
