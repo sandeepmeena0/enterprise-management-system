@@ -388,10 +388,26 @@ export const MessagesPage = () => {
   // Clean and deduplicate messages to eliminate duplicate keys and repeated bubbles
   const displayMessages = useMemo(() => {
     if (!activeConv || !Array.isArray(activeConv.messages)) return [];
+    const targetUser = inspectedUser || currentUser;
+    const isTargetAdmin = String(targetUser?.systemRole || '').toLowerCase() === 'admin' || Boolean(targetUser?.isAdmin);
+    let joinCutoffMs = 0;
+    if (!isTargetAdmin && !isAuditMode && targetUser) {
+      if (targetUser.createdAt) {
+        const cMs = new Date(targetUser.createdAt).getTime();
+        if (!Number.isNaN(cMs) && cMs > 0) joinCutoffMs = cMs - 60000;
+      } else if (targetUser.joiningDate) {
+        const jMs = new Date(`${String(targetUser.joiningDate).slice(0, 10)}T00:00:00`).getTime();
+        if (!Number.isNaN(jMs) && jMs > 0) joinCutoffMs = jMs;
+      }
+    }
     const seenKeys = new Set();
     const deduped = [];
     for (const msg of activeConv.messages) {
       if (!msg) continue;
+      if (joinCutoffMs > 0 && msg.createdAt) {
+        const msgMs = new Date(typeof msg.createdAt === 'number' || /^\d+$/.test(String(msg.createdAt)) ? Number(msg.createdAt) : msg.createdAt).getTime();
+        if (!Number.isNaN(msgMs) && msgMs < joinCutoffMs) continue;
+      }
       const key = msg.id || `${msg.senderId || ''}_${msg.createdAt || ''}_${msg.text || ''}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
@@ -408,7 +424,7 @@ export const MessagesPage = () => {
       });
     }
     return deduped;
-  }, [activeConv?.messages, chatSearchQuery]);
+  }, [activeConv?.messages, chatSearchQuery, inspectedUser, currentUser, isAuditMode]);
 
   // Typing event listener & auto-reset on conversation change
   useEffect(() => {
