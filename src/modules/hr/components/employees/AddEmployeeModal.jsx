@@ -100,6 +100,7 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
   const [customRoles, setCustomRoles] = useState(() => getCustomDesignations(DEFAULT_ROLES));
   const [showNewRoleInput, setShowNewRoleInput] = useState(false);
   const [newRoleInput, setNewRoleInput] = useState('');
+  const [showRoleDropdown, setShowRoleDropdown] = useState(false);
 
   const [preUploadedDocs, setPreUploadedDocs] = useState([]);
   const step3EnteredAtRef = React.useRef(0);
@@ -855,35 +856,122 @@ export const AddEmployeeModal = ({ isOpen, onClose }) => {
                       </button>
                     </div>
                   ) : (
-                    <>
-                      <input
-                        type="text"
-                        list="role-options-list"
-                        placeholder="Select or type designation"
-                        value={formData.role}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const lower = val.toLowerCase();
-                          const isTlRole = lower.includes('team lead') || /\btl\b/.test(lower) || lower.includes('technical lead') || lower.includes('marketing lead');
-                          setFormData(prev => {
-                            const shouldPromoteToTL = isTlRole && prev.systemRole === 'team_member' && canCreateTargetRole(currentUser, 'team_leader');
-                            return {
-                              ...prev,
-                              role: val,
-                              ...(shouldPromoteToTL ? {
-                                systemRole: 'team_leader',
-                                permissions: { ...(DEFAULT_MODULE_PERMISSIONS.team_leader || {}) }
-                              } : {})
-                            };
-                          });
-                        }}
-                        className="filter-input w-full h-10 pl-3"
-                      />
-                      <datalist id="role-options-list">
-                        {customRoles.map(r => <option key={r} value={r}>{r}</option>)}
-                        {availableRoles.map(r => <option key={r.id} value={r.name}>{r.category}</option>)}
-                      </datalist>
-                    </>
+                    <div className="relative">
+                      <div className="relative flex items-center">
+                        <input
+                          type="text"
+                          placeholder="Select or type designation (e.g. Web Developer)"
+                          value={formData.role}
+                          onFocus={() => setShowRoleDropdown(true)}
+                          onBlur={() => setTimeout(() => setShowRoleDropdown(false), 160)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setShowRoleDropdown(true);
+                            const lower = val.toLowerCase();
+                            const isTlRole = lower.includes('team lead') || /\btl\b/.test(lower) || lower.includes('technical lead') || lower.includes('marketing lead');
+                            setFormData(prev => {
+                              const shouldPromoteToTL = isTlRole && prev.systemRole === 'team_member' && canCreateTargetRole(currentUser, 'team_leader');
+                              return {
+                                ...prev,
+                                role: val,
+                                ...(shouldPromoteToTL ? {
+                                  systemRole: 'team_leader',
+                                  permissions: { ...(DEFAULT_MODULE_PERMISSIONS.team_leader || {}) }
+                                } : {})
+                              };
+                            });
+                          }}
+                          className="filter-input w-full h-10 pl-3 pr-8"
+                        />
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setShowRoleDropdown(prev => !prev);
+                          }}
+                          className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-transparent border-0 cursor-pointer text-xs px-1"
+                          tabIndex={-1}
+                          title="Toggle designations"
+                        >
+                          ▾
+                        </button>
+                      </div>
+                      {showRoleDropdown && (() => {
+                        const commonRoles = [
+                          'Web Developer',
+                          'Full Stack Developer',
+                          'Frontend Developer',
+                          'Backend Developer',
+                          'UI/UX Designer',
+                          'Digital Marketing Executive',
+                          'SEO Executive',
+                          'Content Writer',
+                          'Sales Executive',
+                          'Business Development',
+                          'Team Leader',
+                          'Project Manager',
+                          'HR Executive',
+                          'HR Manager',
+                          'Administrator'
+                        ];
+                        const allOptions = Array.from(new Set([
+                          ...customRoles,
+                          ...commonRoles,
+                          ...availableRoles.map(r => r.name)
+                        ].filter(Boolean)));
+                        const q = (formData.role || '').trim().toLowerCase();
+                        const filtered = q ? allOptions.filter(r => r.toLowerCase().includes(q)) : allOptions;
+                        const exactMatch = allOptions.some(r => r.toLowerCase() === q);
+
+                        return (
+                          <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg py-1">
+                            {filtered.map((roleName) => (
+                              <button
+                                key={roleName}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  const lower = roleName.toLowerCase();
+                                  const isTlRole = lower.includes('team lead') || /\btl\b/.test(lower) || lower.includes('technical lead') || lower.includes('marketing lead');
+                                  setFormData(prev => {
+                                    const shouldPromoteToTL = isTlRole && prev.systemRole === 'team_member' && canCreateTargetRole(currentUser, 'team_leader');
+                                    return {
+                                      ...prev,
+                                      role: roleName,
+                                      ...(shouldPromoteToTL ? {
+                                        systemRole: 'team_leader',
+                                        permissions: { ...(DEFAULT_MODULE_PERMISSIONS.team_leader || {}) }
+                                      } : {})
+                                    };
+                                  });
+                                  setShowRoleDropdown(false);
+                                }}
+                                className={`w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between border-0 cursor-pointer transition-colors ${
+                                  formData.role === roleName
+                                    ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold'
+                                    : 'bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                                }`}
+                              >
+                                <span>{roleName}</span>
+                                {formData.role === roleName && <span className="text-blue-600 text-[11px]">✓</span>}
+                              </button>
+                            ))}
+                            {q && !exactMatch && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setShowRoleDropdown(false);
+                                }}
+                                className="w-full text-left px-3 py-2 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30 hover:bg-blue-100/70 border-0 border-t border-slate-100 dark:border-slate-700 cursor-pointer"
+                              >
+                                + Use custom role: &quot;{formData.role.trim()}&quot;
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
                   )}
                 </div>
 
