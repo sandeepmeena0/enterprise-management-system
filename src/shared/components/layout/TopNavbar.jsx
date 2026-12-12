@@ -229,7 +229,7 @@ export const TopNavbar = ({ onToggleMobileMenu = () => { } }) => {
     ? (resignations || []).filter(r => r?.status === 'pending')
     : [];
   const pendingKycList = (currentSystemRole === 'admin' || currentSystemRole === 'hr')
-    ? (employees || []).filter(e => e?.onboardingStatus === 'pending_approval')
+    ? (employees || []).filter(e => ['pending_review', 'pending_approval'].includes(e?.onboardingStatus))
     : [];
 
   const myResignation = useMemo(() => {
