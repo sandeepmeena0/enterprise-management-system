@@ -1391,7 +1391,7 @@ export const DEFAULT_MODULE_PERMISSIONS = {
     viewAllTickets: false,
     viewAllAttendance: false,
     viewAllLeaves: false,
-    createTasks: false,
+    createTasks: true,
     approveLeaves: false,
     accessCRM: false,
     accessFinance: false,
